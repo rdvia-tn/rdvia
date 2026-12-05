@@ -22,15 +22,18 @@ const COLUMNS = [
   "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "page", "referrer"
 ];
 
-// Spreadsheet formula injection guard (OWASP): free text starting with = + - @ TAB CR is prefixed with '.
+// Spreadsheet formula injection guard (OWASP): free text is prefixed with ' when it starts with a control
+// character (TAB, CR, LF, ...) or with = + - @ (also full-width) after any leading whitespace/control chars,
+// e.g. "\n=HYPERLINK(...)" from a crafted utm_* URL parameter.
 // `whatsapp` is excluded: the rules only accept + followed by digits.
 const SAFE = new Set(["whatsapp", "created_at", "consent"]);
+const FORMULA = /^[\x00-\x1f]|^[\s\x00-\x1f]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/;
 function cell(key, value) {
   let s;
   if (value == null) s = "";
   else if (typeof value.toDate === "function") s = value.toDate().toISOString();
   else s = String(value);
-  if (!SAFE.has(key) && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (!SAFE.has(key) && FORMULA.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
