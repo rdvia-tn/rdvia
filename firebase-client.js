@@ -2,8 +2,8 @@
 // Firebase JS SDK (modular) pinned to 13.4.0, loaded as ES modules from gstatic: app, firestore, app-check only.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getFirestore, connectFirestoreEmulator, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
-import { firebaseConfig, RECAPTCHA_V3_SITE_KEY, EMULATOR, useEmulator, appCheckDebug } from "./firebase-config.js?v=__VERSION__";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js";
+import { firebaseConfig, RECAPTCHA_ENTERPRISE_SITE_KEY, EMULATOR, useEmulator, appCheckDebug } from "./firebase-config.js?v=__VERSION__";
 
 const WRITE_TIMEOUT_MS = 10000;
 // Must match firestore.rules.
@@ -13,9 +13,9 @@ const UTM_MAX = 200;
 
 const app = initializeApp(useEmulator ? { ...firebaseConfig, projectId: EMULATOR.projectId, apiKey: "demo-key" } : firebaseConfig);
 
-// App Check (reCAPTCHA v3). Skipped against the demo emulator project: there is no real app to exchange tokens with,
+// App Check with Fraud Defense (reCAPTCHA Enterprise). Skipped against the demo emulator project: there is no real app to exchange tokens with,
 // and the Firestore emulator does not enforce App Check.
-if (RECAPTCHA_V3_SITE_KEY && !useEmulator) {
+if (RECAPTCHA_ENTERPRISE_SITE_KEY && !useEmulator) {
   if (appCheckDebug) {
     // Local testing against the real project: a fixed token from localStorage, or `true` to have the SDK
     // print a new one to the console. Register it in console → App Check → Apps → Manage debug tokens.
@@ -23,7 +23,7 @@ if (RECAPTCHA_V3_SITE_KEY && !useEmulator) {
     try { token = localStorage.getItem("rdvia_appcheck_debug"); } catch (e) { /* ignore */ }
     self.FIREBASE_APPCHECK_DEBUG_TOKEN = token || true;
   }
-  initializeAppCheck(app, { provider: new ReCaptchaV3Provider(RECAPTCHA_V3_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_ENTERPRISE_SITE_KEY), isTokenAutoRefreshEnabled: true });
 }
 
 const db = getFirestore(app);

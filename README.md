@@ -2,14 +2,14 @@
 
 Waitlist page in EN/FR/AR for testing whether small businesses in Tunisia want Rdvia, an AI receptionist for phone calls and WhatsApp.
 
-Plain HTML + CSS + vanilla JS, no build step. Served by **Firebase Hosting**; sign-ups go straight from the browser to **Firestore** (no backend, works on the free Spark plan), guarded by strict security rules and **App Check** (reCAPTCHA v3).
+Plain HTML + CSS + vanilla JS, no build step. Served by **Firebase Hosting**; sign-ups go straight from the browser to **Firestore** (no backend server), guarded by strict security rules and **App Check** with Fraud Defense (reCAPTCHA Enterprise). Firebase project: `rdvia-b824f`.
 
 ## Files
 - `index.html`: markup, SEO/OG/hreflang tags, analytics consent banner
 - `style.css`: styles, mobile-first, CSS logical properties for RTL
 - `script.js`: config, language switching, form validation and submission, spam filtering, consent-gated analytics
 - `i18n.js`: all text in all three languages (edit copy here)
-- `firebase-config.js`: Firebase web config, reCAPTCHA v3 site key, emulator settings
+- `firebase-config.js`: Firebase web config, Fraud Defense (reCAPTCHA Enterprise) site key, emulator settings
 - `firebase-client.js`: Firestore + App Check (SDK 13.4.0 from gstatic), loaded on demand by `script.js`
 - `firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`: Firebase config
 - `tests/firestore.rules.test.mjs`: security rules tests
@@ -71,12 +71,14 @@ Collection `waitlist`, document ID = WhatsApp number in E.164 (`+21620123456`).
 
 **Fallback**: while `firebase-config.js` still contains `REPLACE_WITH…` values, the live site uses the old path: `FORM_ENDPOINT` in `script.js` (Formspree, Tally, a webhook, or a Google Apps Script web app), or preview mode if that is empty. For a Google Apps Script web app also set `FORM_NO_CORS = true`: Apps Script sends no CORS headers, so the default CORS request fails.
 
-## App Check (reCAPTCHA v3)
-1. Google Cloud console → **Security → reCAPTCHA** (or https://www.google.com/recaptcha/admin) → create a **v3 / score-based** key. Domains: your domain, `<project-id>.web.app`, `<project-id>.firebaseapp.com`, plus `localhost` if you test App Check locally.
-2. Firebase console → **App Check → Apps** → your web app → **reCAPTCHA v3** → paste the **secret key** → Save.
-3. Put the **site key** in `firebase-config.js` → `RECAPTCHA_V3_SITE_KEY`.
-4. Local testing against the real project (`http://127.0.0.1:5000/?prod=1`): on localhost the SDK runs in debug mode and prints a debug token in the browser console. Register it in **App Check → Apps → ⋮ → Manage debug tokens**. To reuse a fixed token, run `localStorage.setItem("rdvia_appcheck_debug", "<token>")` in the console. Never register debug tokens you don't control.
-5. Deploy, then watch **App Check → APIs → Cloud Firestore** metrics for a few days. When almost all requests are *verified*, click **Enforce**. Enforcement can take up to 15 minutes to apply.
+## App Check (Fraud Defense, formerly reCAPTCHA Enterprise)
+reCAPTCHA Classic (v3) is deprecated in App Check, so the client uses `ReCaptchaEnterpriseProvider`.
+1. Firebase console → **App Check → Apps** → your web app → **Fraud Defense** → Save (status *Registered*). Leave the reCAPTCHA (Classic) form empty.
+2. Google Cloud console → **Security → Fraud Defense → Keys** → open the key used by App Check. Platform **Website**, score-based (no checkbox challenge). Domains: `rdvia-b824f.web.app`, `rdvia-b824f.firebaseapp.com`, your custom domain, and `localhost` if you test App Check locally.
+3. Put its **site key** (public) in `firebase-config.js` → `RECAPTCHA_ENTERPRISE_SITE_KEY`.
+4. Cost: Fraud Defense needs the Blaze plan and is free up to 10,000 assessments a month. Set a budget alert (Google Cloud console → **Billing → Budgets & alerts**).
+5. Local testing against the real project (`http://127.0.0.1:5000/?prod=1`): on localhost the SDK runs in debug mode and prints a debug token in the browser console. Register it in **App Check → Apps → ⋮ → Manage debug tokens**. To reuse a fixed token, run `localStorage.setItem("rdvia_appcheck_debug", "<token>")` in the console. Never register debug tokens you don't control.
+6. Deploy, then watch **App Check → APIs → Cloud Firestore** metrics for a few days. When almost all requests are *verified*, click **Enforce**. Enforcement can take up to 15 minutes to apply.
 
 The Firestore emulator does not enforce App Check, and App Check is skipped for the `demo-rdvia` project.
 
@@ -106,13 +108,13 @@ No Firestore data roles: the deploy account can't read sign-ups or create the da
 
 Manual deploy from your machine (after `firebase login`):
 ```bash
-npx firebase deploy --only firestore:rules,hosting --project <project-id>
+npx firebase deploy --only firestore:rules,hosting --project rdvia-b824f
 ```
 A manual deploy skips the `__VERSION__` stamping; prefer CI.
 
 ## Export sign-ups
 ```bash
-GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json FIREBASE_PROJECT_ID=<project-id> npm run export -- waitlist.csv
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json FIREBASE_PROJECT_ID=rdvia-b824f npm run export -- waitlist.csv
 ```
 Writes a UTF-8 CSV with BOM (Excel shows Arabic correctly), sorted by `created_at`. The key needs read access to Firestore, e.g. **Cloud Datastore Viewer** (`roles/datastore.viewer`). Use a separate key from the deploy account and keep it out of the repo (`service-account*.json` is git-ignored). Against the emulator: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_PROJECT_ID=demo-rdvia npm run export`.
 
@@ -131,11 +133,10 @@ GA4 via gtag only (no Firebase Analytics, to avoid double counting). `cta_click`
 Set in `firebase.json` for every response: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and a CSP allowing only self, Google Fonts, the gstatic Firebase SDK, Firestore and App Check endpoints, reCAPTCHA, GA4, and the local Firestore emulator. If you add a third-party script, update the CSP.
 
 ## Remaining placeholders
-1. `firebase-config.js`: web config (`REPLACE_WITH_…`) and `RECAPTCHA_V3_SITE_KEY`.
-2. `.firebaserc`: `REPLACE_WITH_PROJECT_ID`.
-3. `script.js`: `GA_ID` (your GA4 measurement ID, `G-…`). Empty = no analytics and no consent banner.
-4. `index.html`: replace `https://rdvia.example` (canonical, hreflang, og:url) with your domain, and `contact@rdvia.example`.
-5. Optional: add `og.png` (1200×630) and uncomment the `og:image` tag.
-6. Testimonials: add only real quotes (see above).
+1. `firebase-config.js`: `apiKey`, `messagingSenderId`, `appId` (`REPLACE_WITH_…`) and `RECAPTCHA_ENTERPRISE_SITE_KEY`.
+2. `script.js`: `GA_ID` (your GA4 measurement ID, `G-…`). Empty = no analytics and no consent banner.
+3. `index.html`: replace `https://rdvia.example` (canonical, hreflang, og:url) with your domain, and `contact@rdvia.example`.
+4. Optional: add `og.png` (1200×630) and uncomment the `og:image` tag.
+5. Testimonials: add only real quotes (see above).
 
 Custom domain: Firebase console → **Hosting → Add custom domain**, then update the URLs in `index.html`.

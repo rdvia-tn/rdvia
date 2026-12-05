@@ -3,15 +3,16 @@
 // While any value still starts with "REPLACE_WITH", the live site falls back to FORM_ENDPOINT / preview mode (script.js).
 export const firebaseConfig = {
   apiKey: "REPLACE_WITH_API_KEY",
-  authDomain: "REPLACE_WITH_PROJECT_ID.firebaseapp.com",
-  projectId: "REPLACE_WITH_PROJECT_ID",
-  storageBucket: "REPLACE_WITH_PROJECT_ID.firebasestorage.app",
+  authDomain: "rdvia-b824f.firebaseapp.com",
+  projectId: "rdvia-b824f",
+  storageBucket: "rdvia-b824f.firebasestorage.app",
   messagingSenderId: "REPLACE_WITH_SENDER_ID",
   appId: "REPLACE_WITH_APP_ID"
 };
 
-// reCAPTCHA v3 site key used by App Check (console → App Check → Apps → your web app). Empty = App Check off.
-export const RECAPTCHA_V3_SITE_KEY = "";
+// Fraud Defense (reCAPTCHA Enterprise) site key used by App Check. Empty = App Check off.
+// Google Cloud console → Security → Fraud Defense → Keys (the key registered in Firebase console → App Check).
+export const RECAPTCHA_ENTERPRISE_SITE_KEY = "";
 
 // Local development: on localhost/127.0.0.1 the page writes to the Firestore emulator (npm run dev).
 // Add ?prod=1 to the local URL to write to the real project instead (uses an App Check debug token).
