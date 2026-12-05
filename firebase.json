@@ -8,6 +8,7 @@
       "firestore.rules",
       "firestore.indexes.json",
       "**/.*",
+      "**/.*/**",
       "**/node_modules/**",
       "package.json",
       "package-lock.json",
@@ -15,7 +16,7 @@
       "CLAUDE.md",
       "scripts/**",
       "tests/**",
-      "*.log", "firestore-debug.log",
+      "*.log",
       "*.csv"
     ],
     "headers": [
