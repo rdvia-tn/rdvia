@@ -20,7 +20,7 @@ Plain HTML + CSS + vanilla JS, no build step. Served by **Firebase Hosting**; si
 Only `index.html`, `style.css`, `script.js`, `i18n.js`, `favicon.svg`, `firebase-config.js` and `firebase-client.js` are deployed (`hosting.ignore` in `firebase.json`).
 
 ## Local development
-Requires Node 20+ and Java 21+ (Firestore emulator).
+Requires Node 24.12+ and Java 21+ (Firestore emulator).
 
 ```bash
 npm install
@@ -69,7 +69,7 @@ Collection `waitlist`, document ID = WhatsApp number in E.164 (`+21620123456`).
 
 **Trade-off**: an App Check rejection is also `permission-denied`, so once enforcement is on, a visitor whose App Check token fails (e.g. an ad blocker blocking reCAPTCHA) sees success but is not stored. Check App Check metrics before enforcing (below).
 
-**Fallback**: while `firebase-config.js` still contains `REPLACE_WITH…` values, the live site uses the old path: `FORM_ENDPOINT` in `script.js`, or preview mode if that is empty.
+**Fallback**: while `firebase-config.js` still contains `REPLACE_WITH…` values, the live site uses the old path: `FORM_ENDPOINT` in `script.js` (Formspree, Tally, a webhook, or a Google Apps Script web app), or preview mode if that is empty. For a Google Apps Script web app also set `FORM_NO_CORS = true`: Apps Script sends no CORS headers, so the default CORS request fails.
 
 ## App Check (reCAPTCHA v3)
 1. Google Cloud console → **Security → reCAPTCHA** (or https://www.google.com/recaptcha/admin) → create a **v3 / score-based** key. Domains: your domain, `<project-id>.web.app`, `<project-id>.firebaseapp.com`, plus `localhost` if you test App Check locally.
