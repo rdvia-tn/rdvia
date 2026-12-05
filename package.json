@@ -3,7 +3,7 @@
   "private": true,
   "description": "Dev-only tooling (emulators, rules tests, export). Not deployed; the site itself has no build step.",
   "engines": {
-    "node": ">=20"
+    "node": ">=24.12.0"
   },
   "scripts": {
     "dev": "firebase emulators:start --project demo-rdvia",
