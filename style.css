@@ -163,7 +163,7 @@ section { padding-block: 48px; }
 
 /* Consent checkbox */
 .field--check { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: start; }
-.field--check input { inline-size: 20px; block-size: 20px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+.field--check input { min-block-size: 0; padding: 0; border: 0; inline-size: 20px; block-size: 20px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
 .field--check label { font-weight: 400; font-size: 14px; line-height: 1.5; color: var(--ink-2); margin: 0; cursor: pointer; }
 .field--check .err { grid-column: 1 / -1; }
 .field--check [aria-invalid="true"] { outline: 2px solid var(--err); outline-offset: 2px; }

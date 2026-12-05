@@ -47,8 +47,11 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
     document.head.appendChild(s);
   }
   function clearGACookies() {
-    const host = location.hostname;
-    const domains = ["", host, "." + host, "." + host.split(".").slice(-2).join(".")];
+    // GA sets cookies on the registrable domain (e.g. .example.com.tn), so try every suffix of the host;
+    // the browser ignores public suffixes like .com.tn.
+    const labels = location.hostname.split(".");
+    const domains = [""];
+    for (let i = 0; i < labels.length - 1; i++) { const d = labels.slice(i).join("."); domains.push(d, "." + d); }
     document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter((n) => /^_ga/.test(n)).forEach((n) =>
       domains.forEach((d) => { document.cookie = n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" + (d ? "; domain=" + d : ""); })
     );
