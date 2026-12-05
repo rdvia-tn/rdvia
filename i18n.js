@@ -1,6 +1,6 @@
 /* Rdvia — all visible copy lives here. Edit text, never markup.
    Keys used in index.html via data-i18n / data-i18n-placeholder / data-i18n-aria-label.
-   Arrays (stats, steps, testimonials, businessTypes) are rendered by script.js. */
+   Arrays (chat, stats, steps, businessTypes) are rendered by script.js. */
 window.I18N = {
   en: {
     metaTitle: "Rdvia: your AI receptionist for calls & WhatsApp, 24/7",
@@ -34,13 +34,6 @@ window.I18N = {
       { title: "Rdvia answers and books", text: "Clients call or message; Rdvia replies in their language and fills your agenda." },
       { title: "Fewer no-shows, deposits paid", text: "Automatic reminders and deposits keep clients coming." }
     ],
-    testimonialsLabel: "Early feedback",
-    testimonialsNote: "Sample quotes, to be replaced with real interview quotes.",
-    testimonials: [
-      { quote: "Half my day is answering the phone between patients. If something took calls and WhatsApp for me, I'd finally focus on the chair.", who: "Dr. Sana", role: "Dentist, Tunis" },
-      { quote: "Clients book on WhatsApp at midnight, and I only reply the next morning. Half of them have already booked somewhere else by then.", who: "Ines", role: "Salon owner, Sousse" },
-      { quote: "People sign up, then disappear. A reminder plus a small deposit would change how many actually show up.", who: "Karim", role: "Gym manager, Ariana" }
-    ],
     formTitle: "Join the early-access list",
     fWhatsapp: "WhatsApp number",
     fWhatsappHint: "International format, e.g.",
@@ -57,6 +50,12 @@ window.I18N = {
     errWhatsappFormat: "Use international format: + then country code and number.",
     errTypeRequired: "Please choose your business type.",
     errEmail: "This email doesn't look right.",
+    consent: "I agree that Rdvia may contact me on WhatsApp (and by email, if given) about the launch. I can ask for my data to be deleted at any time.",
+    errConsent: "Please tick the box to join the list.",
+    cookieText: "We use Google Analytics cookies to measure how this page performs. Do you accept?",
+    cookieAccept: "Accept",
+    cookieDecline: "Decline",
+    cookieSettings: "Cookie settings",
     errSubmit: "Something went wrong. Please try again in a moment.",
     successTitle: "You're on the list!",
     successText: "We'll message you on WhatsApp.",
@@ -97,13 +96,6 @@ window.I18N = {
       { title: "Rdvia répond et réserve", text: "Vos clients appellent ou écrivent ; Rdvia répond dans leur langue et remplit votre agenda." },
       { title: "Moins d'absences, acomptes encaissés", text: "Rappels automatiques et acomptes pour des clients au rendez-vous." }
     ],
-    testimonialsLabel: "Premiers retours",
-    testimonialsNote: "Citations d'exemple, à remplacer par de vraies citations d'entretiens.",
-    testimonials: [
-      { quote: "La moitié de ma journée, je réponds au téléphone entre deux patients. Si quelque chose gérait les appels et WhatsApp à ma place, je pourrais enfin me concentrer sur le fauteuil.", who: "Dr Sana", role: "Dentiste, Tunis" },
-      { quote: "Les clientes réservent sur WhatsApp à minuit, et je ne réponds que le lendemain matin. La moitié a déjà réservé ailleurs entre-temps.", who: "Ines", role: "Gérante de salon, Sousse" },
-      { quote: "Les gens s'inscrivent, puis disparaissent. Un rappel et un petit acompte changeraient vraiment le nombre de personnes qui viennent.", who: "Karim", role: "Gérant de salle de sport, Ariana" }
-    ],
     formTitle: "Rejoignez la liste d'accès anticipé",
     fWhatsapp: "Numéro WhatsApp",
     fWhatsappHint: "Format international, ex.",
@@ -120,6 +112,12 @@ window.I18N = {
     errWhatsappFormat: "Format international : + puis indicatif et numéro.",
     errTypeRequired: "Choisissez votre type d'activité.",
     errEmail: "Cet e-mail ne semble pas valide.",
+    consent: "J'accepte que Rdvia me contacte sur WhatsApp (et par e-mail, s'il est indiqué) au sujet du lancement. Je peux demander la suppression de mes données à tout moment.",
+    errConsent: "Cochez la case pour rejoindre la liste.",
+    cookieText: "Nous utilisons des cookies Google Analytics pour mesurer les performances de cette page. Acceptez-vous ?",
+    cookieAccept: "Accepter",
+    cookieDecline: "Refuser",
+    cookieSettings: "Paramètres des cookies",
     errSubmit: "Une erreur est survenue. Réessayez dans un instant.",
     successTitle: "Vous êtes sur la liste !",
     successText: "Nous vous écrirons sur WhatsApp.",
@@ -160,13 +158,6 @@ window.I18N = {
       { title: "Rdvia يردّ ويحجز", text: "العميل يتصل أو يراسل، وRdvia يردّ بلغته ويملأ جدولك." },
       { title: "غياب أقل، عربون مدفوع", text: "تذكيرات تلقائية وعربون يضمنان حضور العملاء." }
     ],
-    testimonialsLabel: "آراء أولية",
-    testimonialsNote: "اقتباسات نموذجية، ستُستبدل باقتباسات حقيقية من المقابلات.",
-    testimonials: [
-      { quote: "نصف يومي أقضيه في الرد على الهاتف بين مريض وآخر. لو كان هناك من يتولى المكالمات وواتساب عني، لتفرغت أخيرًا لعملي على الكرسي.", who: "د. سناء", role: "طبيبة أسنان، تونس" },
-      { quote: "الحريفات يحجزن على واتساب في منتصف الليل، ولا أردّ إلا في الصباح. نصفهن يكنّ قد حجزن في مكان آخر.", who: "إيناس", role: "صاحبة صالون، سوسة" },
-      { quote: "الناس يسجّلون ثم يختفون. تذكير مع عربون صغير سيغيّر فعلًا عدد من يحضرون.", who: "كريم", role: "مدير نادٍ رياضي، أريانة" }
-    ],
     formTitle: "سجّل في قائمة الوصول المبكر",
     fWhatsapp: "رقم واتساب",
     fWhatsappHint: "بالصيغة الدولية، مثال:",
@@ -183,6 +174,12 @@ window.I18N = {
     errWhatsappFormat: "استعمل الصيغة الدولية: + ثم رمز البلد والرقم.",
     errTypeRequired: "يرجى اختيار نوع النشاط.",
     errEmail: "يبدو أن البريد الإلكتروني غير صحيح.",
+    consent: "أوافق على أن تتواصل معي Rdvia عبر واتساب (وعبر البريد الإلكتروني إن أدخلته) بخصوص الإطلاق. يمكنني طلب حذف بياناتي في أي وقت.",
+    errConsent: "يرجى وضع علامة في الخانة للتسجيل في القائمة.",
+    cookieText: "نستعمل ملفات تعريف الارتباط من Google Analytics لقياس أداء هذه الصفحة. هل توافق؟",
+    cookieAccept: "موافق",
+    cookieDecline: "رفض",
+    cookieSettings: "إعدادات ملفات تعريف الارتباط",
     errSubmit: "حدث خطأ. حاول مرة أخرى بعد قليل.",
     successTitle: "أنت الآن في القائمة!",
     successText: "سنراسلك على واتساب.",

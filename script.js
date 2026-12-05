@@ -6,9 +6,14 @@
 const FORM_ENDPOINT = "";
 // Google Apps Script web apps don't return CORS headers: set true for them (response can't be read, so any send counts as success).
 const FORM_NO_CORS = false;
+// Google Analytics 4 measurement ID, e.g. "G-ABC123XYZ". Empty = analytics off and no consent banner.
+// GA loads only after the visitor clicks "Accept" in the consent banner.
+const GA_ID = "";
 const DEFAULT_LANG = "fr";
 const SUPPORTED = ["en", "fr", "ar"];
 const STORAGE_KEY = "rdvia_lang";
+const CONSENT_KEY = "rdvia_analytics"; // "granted" | "denied"
+const MIN_FILL_MS = 2000; // submits faster than this after page load are treated as bots
 const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
 // ============================================
 
@@ -21,16 +26,37 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
   let lang = DEFAULT_LANG;
   const shownErrors = {}; // fieldId -> i18n key, so errors re-translate on language switch
 
-  // ----- Analytics -----
-  function track(name, params = {}) {
-    try { if (typeof window.gtag === "function") window.gtag("event", name, { language: lang, ...params }); } catch (e) { /* ignore */ }
-  }
-
   // ----- Storage (may be unavailable) -----
   const store = {
-    get() { try { return localStorage.getItem(STORAGE_KEY); } catch (e) { return null; } },
-    set(v) { try { localStorage.setItem(STORAGE_KEY, v); } catch (e) { /* ignore */ } }
+    get(k = STORAGE_KEY) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(v, k = STORAGE_KEY) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
   };
+
+  // ----- Analytics (consent-gated) -----
+  let gaLoaded = false;
+  function loadGA() {
+    if (gaLoaded || !GA_ID) return;
+    gaLoaded = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag("js", new Date());
+    window.gtag("config", GA_ID);
+    const s = document.createElement("script");
+    s.async = true;
+    s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(GA_ID);
+    document.head.appendChild(s);
+  }
+  function clearGACookies() {
+    const host = location.hostname;
+    const domains = ["", host, "." + host, "." + host.split(".").slice(-2).join(".")];
+    document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter((n) => /^_ga/.test(n)).forEach((n) =>
+      domains.forEach((d) => { document.cookie = n + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/" + (d ? "; domain=" + d : ""); })
+    );
+  }
+  function track(name, params = {}) {
+    if (!gaLoaded) return;
+    try { window.gtag("event", name, { language: lang, ...params }); } catch (e) { /* ignore */ }
+  }
 
   // ----- Language detection: ?lang= → saved choice → browser → French -----
   function detectLang() {
@@ -69,11 +95,6 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
 
     $("#steps-list").innerHTML = t.steps
       .map((s, i) => `<li class="step"><div class="step__icon">${ICONS[i] || ICONS[0]}</div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></li>`)
-      .join("");
-
-    // TODO replace with real interview quotes (edit i18n.js).
-    $("#quotes-list").innerHTML = t.testimonials
-      .map((q) => `<li><figure class="quote"><blockquote>${esc(q.quote)}</blockquote><figcaption><strong>${esc(q.who)}</strong>${esc(q.role)}</figcaption></figure></li>`)
       .join("");
   }
 
@@ -136,6 +157,9 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
   const form = $("#signup-form");
   const type = $("#f-type");
   const email = $("#f-email");
+  const consent = $("#f-consent");
+  const honeypot = $("#f-website");
+  const loadedAt = Date.now();
 
   function setError(input, errId, key) {
     shownErrors[errId] = key || "";
@@ -166,12 +190,19 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
     return !key;
   }
 
+  function validateConsent() {
+    const key = consent.checked ? "" : "errConsent";
+    setError(consent, "f-consent-err", key);
+    return !key;
+  }
+
   // Validate on blur; clear as soon as a field becomes valid
   phone.addEventListener("blur", validatePhone);
   type.addEventListener("change", validateType);
   email.addEventListener("blur", validateEmail);
   phone.addEventListener("input", () => { if (shownErrors["f-whatsapp-err"]) validatePhone(); });
   email.addEventListener("input", () => { if (shownErrors["f-email-err"]) validateEmail(); });
+  consent.addEventListener("change", validateConsent);
 
   function utm() {
     const out = {};
@@ -208,9 +239,9 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
     e.preventDefault();
     shownErrors["form-err"] = "";
     formErr.textContent = "";
-    const ok = [validatePhone(), validateType(), validateEmail()];
+    const ok = [validatePhone(), validateType(), validateEmail(), validateConsent()];
     if (ok.includes(false)) {
-      const firstBad = [phone, type, email][ok.indexOf(false)];
+      const firstBad = [phone, type, email, consent][ok.indexOf(false)];
       firstBad.focus();
       return;
     }
@@ -220,6 +251,7 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
       business_type: type.value,
       business_name: $("#f-name").value.trim(),
       email: email.value.trim(),
+      consent: true,
       language: lang,
       page: location.href.split("#")[0],
       referrer: document.referrer || "",
@@ -230,9 +262,13 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
     submitBtn.disabled = true;
     submitLabel.removeAttribute("data-i18n");
     submitLabel.textContent = I18N[lang].sending;
+    // Bots: honeypot filled or submitted too fast. Show success, send nothing.
+    const isBot = honeypot.value !== "" || Date.now() - loadedAt < MIN_FILL_MS;
     try {
-      await send(payload);
-      track("signup_success", { business_type: payload.business_type });
+      if (isBot) await new Promise((r) => setTimeout(r, 500));
+      else await send(payload);
+      // Only count real submissions (not bots, not preview mode)
+      if (!isBot && FORM_ENDPOINT) track("signup_success", { business_type: payload.business_type });
       form.hidden = true;
       const ok = $("#signup-success");
       ok.hidden = false;
@@ -247,6 +283,27 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
       submitLabel.textContent = I18N[lang].cta;
     }
   });
+
+  // ----- Analytics consent banner -----
+  const banner = $("#cookie-banner");
+  const settingsBtn = $("#cookie-settings");
+  function setConsent(value) {
+    const wasLoaded = gaLoaded;
+    store.set(value, CONSENT_KEY);
+    banner.hidden = true;
+    if (value === "granted") loadGA();
+    else if (wasLoaded) { clearGACookies(); location.reload(); } // stop GA that is already running
+    else clearGACookies();
+  }
+  if (GA_ID) {
+    settingsBtn.hidden = false;
+    settingsBtn.addEventListener("click", () => { banner.hidden = false; $("#cookie-accept").focus(); });
+    $("#cookie-accept").addEventListener("click", () => setConsent("granted"));
+    $("#cookie-decline").addEventListener("click", () => setConsent("denied"));
+    const choice = store.get(CONSENT_KEY);
+    if (choice === "granted") loadGA();
+    else if (choice !== "denied") banner.hidden = false;
+  }
 
   // ----- Init -----
   $("#year").textContent = String(new Date().getFullYear());

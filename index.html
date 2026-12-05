@@ -33,14 +33,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600&family=Poppins:wght@600&display=swap">
   <link rel="stylesheet" href="style.css">
 
-  <!-- Google Analytics 4: replace G-XXXXXXXXXX (also in script.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){ dataLayer.push(arguments); }
-    gtag('js', new Date());
-    gtag('config', 'G-XXXXXXXXXX');
-  </script>
+  <!-- Google Analytics 4: set GA_ID in script.js. It loads only after the visitor accepts the consent banner. -->
 </head>
 <body>
   <a class="skip" href="#signup" data-i18n="cta">Rejoindre la liste d'accès</a>
@@ -100,17 +93,7 @@
       </div>
     </section>
 
-    <!-- 4. TESTIMONIALS -->
-    <!-- TODO replace with real interview quotes (edit `testimonials` in i18n.js), then remove the sample note below. -->
-    <section class="quotes" aria-labelledby="quotes-title">
-      <div class="wrap">
-        <h2 id="quotes-title" class="label label--light" data-i18n="testimonialsLabel">Premiers retours</h2>
-        <ul class="quotes__grid" id="quotes-list"></ul>
-        <p class="footnote footnote--light" data-i18n="testimonialsNote">Citations d'exemple, à remplacer par de vraies citations d'entretiens.</p>
-      </div>
-    </section>
-
-    <!-- 5. FINAL CTA + SIGN-UP FORM -->
+    <!-- 4. FINAL CTA + SIGN-UP FORM -->
     <section class="signup" id="signup" aria-labelledby="signup-title">
       <div class="wrap signup__in">
         <div class="signup__copy">
@@ -154,6 +137,18 @@
               <p class="err" id="f-email-err" aria-live="polite"></p>
             </div>
 
+            <!-- Honeypot: humans never see or fill this; bots that do are silently dropped -->
+            <div class="hp" aria-hidden="true">
+              <label for="f-website">Website</label>
+              <input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
+
+            <div class="field field--check">
+              <input id="f-consent" name="consent" type="checkbox" required aria-describedby="f-consent-err">
+              <label for="f-consent" data-i18n="consent">J'accepte que Rdvia me contacte sur WhatsApp (et par e-mail, s'il est indiqué) au sujet du lancement. Je peux demander la suppression de mes données à tout moment.</label>
+              <p class="err" id="f-consent-err" aria-live="polite"></p>
+            </div>
+
             <p class="err err--form" id="form-err" role="alert"></p>
             <button class="btn btn--lg btn--block" type="submit" data-cta="form">
               <span data-i18n="cta">Rejoindre la liste d'accès</span>
@@ -175,9 +170,18 @@
       <a class="logo logo--sm" href="#top" aria-label="Rdvia"><span class="logo__a">Rdv</span><span class="logo__b">ia</span></a>
       <p class="footer__contact"><span data-i18n="footerContact">Contact</span> <a href="mailto:contact@rdvia.example" dir="ltr">contact@rdvia.example</a></p>
       <p class="footer__privacy" data-i18n="footerPrivacy">Vos coordonnées servent uniquement à vous prévenir du lancement.</p>
+      <button type="button" class="linklike" id="cookie-settings" data-i18n="cookieSettings" hidden>Paramètres des cookies</button>
       <p class="footer__copy">© <span id="year">2026</span> Rdvia. <span data-i18n="footerRights">Tous droits réservés.</span></p>
     </div>
   </footer>
+
+  <div class="cookie" id="cookie-banner" role="region" data-i18n-aria-label="cookieSettings" aria-label="Paramètres des cookies" hidden>
+    <p data-i18n="cookieText">Nous utilisons des cookies Google Analytics pour mesurer les performances de cette page. Acceptez-vous ?</p>
+    <div class="cookie__btns">
+      <button type="button" class="btn btn--sm btn--ghost" id="cookie-decline" data-i18n="cookieDecline">Refuser</button>
+      <button type="button" class="btn btn--sm" id="cookie-accept" data-i18n="cookieAccept">Accepter</button>
+    </div>
+  </div>
 
   <script src="i18n.js"></script>
   <script src="script.js"></script>
