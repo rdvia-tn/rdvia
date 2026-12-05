@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - uses: actions/setup-java@v4 # Firestore emulator
         with:
@@ -34,8 +34,8 @@ jobs:
 
   deploy:
     needs: test
-    # Skipped until the project variable is set (see README → CI/CD).
-    if: vars.FIREBASE_PROJECT_ID != ''
+    # Live deploys only from main (a manual run can pick any ref); skipped until the project variable is set.
+    if: github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT_ID != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - name: Deploy Firestore rules
