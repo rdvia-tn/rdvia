@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "firebase emulators:start --project demo-rdvia",
-    "test": "firebase emulators:exec --only firestore --project demo-rdvia \"node --test tests/\"",
+    "test": "firebase emulators:exec --only firestore --project demo-rdvia \"node --test tests/*.test.mjs\"",
     "check": "node --check script.js && node --check i18n.js && node --check firebase-config.js && node --check firebase-client.js && htmlhint index.html && node .github/scripts/check-i18n.cjs",
     "export": "node scripts/export-waitlist.mjs"
   },

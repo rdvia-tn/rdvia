@@ -15,7 +15,7 @@
       "CLAUDE.md",
       "scripts/**",
       "tests/**",
-      "*.log",
+      "*.log", "firestore-debug.log",
       "*.csv"
     ],
     "headers": [
