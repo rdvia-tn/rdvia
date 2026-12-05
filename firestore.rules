@@ -27,6 +27,7 @@ service cloud.firestore {
         && d.business_type in ['clinic', 'dentist', 'salon', 'garage', 'gym']
         && isStr(d.business_name, 120)
         && isStr(d.email, 254)
+        && (d.email == '' || d.email.matches('[^\\s@]+@[^\\s@]+[.][^\\s@]{2,}'))  // same as script.js validateEmail
         && d.consent == true
         && d.language in ['en', 'fr', 'ar']
         && isStr(d.page, 500)

@@ -60,7 +60,11 @@ describe("create", () => {
   test("bad language enum is denied", () => assertFails(setDoc(ref(), valid({ language: "de" }))));
   test("oversized business_name is denied", () => assertFails(setDoc(ref(), valid({ business_name: "x".repeat(121) }))));
   test("business_name at the limit is allowed", () => assertSucceeds(setDoc(ref(), valid({ business_name: "x".repeat(120) }))));
-  test("oversized email is denied", () => assertFails(setDoc(ref(), valid({ email: "x".repeat(255) }))));
+  test("valid email is allowed", () => assertSucceeds(setDoc(ref(), valid({ email: "salma@clinique.tn" }))));
+  test("oversized email is denied", () => assertFails(setDoc(ref(), valid({ email: "a@" + "x".repeat(250) + ".tn" }))));
+  for (const bad of ["not-an-email", "a@b", "a@b.c", "a b@c.tn", "a@@c.tn", " a@c.tn"]) {
+    test(`malformed email "${bad}" is denied`, () => assertFails(setDoc(ref(), valid({ email: bad }))));
+  }
   test("oversized utm string is denied", () => assertFails(setDoc(ref(), valid({ utm_campaign: "x".repeat(201) }))));
   test("oversized page is denied", () => assertFails(setDoc(ref(), valid({ page: "x".repeat(501) }))));
   test("extra field is denied", () => assertFails(setDoc(ref(), valid({ is_admin: true }))));
