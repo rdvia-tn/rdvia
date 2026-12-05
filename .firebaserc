@@ -1,6 +1,6 @@
 {
   "projects": {
-    "default": "REPLACE_WITH_PROJECT_ID",
+    "default": "rdvia-b824f",
     "demo": "demo-rdvia"
   }
 }
