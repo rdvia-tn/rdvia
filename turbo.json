@@ -15,7 +15,12 @@
     "check": {},
     "test": {
       "dependsOn": ["^build"],
-      "outputs": ["coverage/**"]
+      "outputs": ["coverage/**"],
+      "inputs": ["$TURBO_DEFAULT$"]
+    },
+    "@rdvia/infra#test": {
+      "dependsOn": ["^build", "@rdvia/functions#test"],
+      "outputs": []
     }
   }
 }

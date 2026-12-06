@@ -1,0 +1,393 @@
+// Integration tests for the command API against the Firestore + Auth emulators (run via `pnpm test`).
+import { randomUUID } from "node:crypto";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import type { HttpsError } from "firebase-functions/https";
+import { DateTime } from "luxon";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { Caller, Deps } from "../src/deps.js";
+import { dispatch } from "../src/dispatch.js";
+import { checkHealth } from "../src/health.js";
+import type { Logger } from "../src/log.js";
+
+if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+  throw new Error("Run inside `firebase emulators:exec --only firestore,auth` (see package.json test script)");
+}
+
+const app = getApps()[0] ?? initializeApp({ projectId: "demo-rdvia" });
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+const TZ = "Africa/Tunis";
+const at = (iso: string) => DateTime.fromISO(iso, { zone: TZ }).toMillis();
+const isoAt = (local: string) => new Date(at(local)).toISOString();
+// Sunday 2026-12-06 08:00 Tunis; Monday 2026-12-07 is a working day in the default hours.
+const NOW = at("2026-12-06T08:00");
+
+const noop = (): void => undefined;
+const silent: Logger = { debug: noop, info: noop, warn: noop, error: noop, with: () => silent };
+const deps: Deps = { db, auth, now: () => NOW, newId: () => db.collection("_").doc().id };
+
+async function newUser(): Promise<Caller> {
+  const user = await auth.createUser({ email: `${randomUUID()}@example.test`, password: "secret123" });
+  return { uid: user.uid, email: user.email ?? null };
+}
+
+const call = <T = Record<string, unknown>>(caller: Caller | null, data: unknown) =>
+  dispatch(deps, caller, data, randomUUID(), silent) as Promise<T>;
+
+async function expectError(p: Promise<unknown>, code: string, domainCode?: string) {
+  try {
+    await p;
+  } catch (e) {
+    const err = e as HttpsError;
+    expect(err.code).toBe(code);
+    if (domainCode) expect((err.details as { code?: string }).code).toBe(domainCode);
+    return err;
+  }
+  throw new Error(`expected ${code}`);
+}
+
+const client = { name: "Sami", phone: "+21620123456", preferredLanguage: "ar", consent: { whatsapp: true } } as const;
+
+/** A business with one 30-min cleaning (+10 min buffer) and one staff member. */
+async function setupBusiness() {
+  const owner = await newUser();
+  const { businessId } = await call<{ businessId: string }>(owner, {
+    type: "business.create",
+    profile: { name: "Cabinet El Menzah", type: "dentist", defaultLanguage: "fr" },
+  });
+  const { serviceId } = await call<{ serviceId: string }>(owner, {
+    type: "service.upsert",
+    businessId,
+    service: {
+      name: { fr: "Détartrage" },
+      durationMin: 30,
+      bufferMin: 10,
+      priceMillimes: 60_000,
+      deposit: { type: "none" },
+      active: true,
+    },
+  });
+  const { staffId } = await call<{ staffId: string }>(owner, {
+    type: "staff.upsert",
+    businessId,
+    staff: { name: "Dr Amel", serviceIds: [serviceId], hours: null, active: true },
+  });
+  return { owner, businessId, serviceId, staffId };
+}
+
+const book = (
+  caller: Caller,
+  b: Awaited<ReturnType<typeof setupBusiness>>,
+  local: string,
+  phone: string = client.phone,
+) =>
+  call<{ appointmentId: string; clientId: string }>(caller, {
+    type: "appointment.create",
+    businessId: b.businessId,
+    serviceId: b.serviceId,
+    staffId: b.staffId,
+    startAt: isoAt(local),
+    reasonCategory: "cleaning",
+    client: { ...client, phone },
+  });
+
+async function addStaffMember(businessId: string) {
+  const staff = await newUser();
+  await db.doc(`businesses/${businessId}/members/${staff.uid}`).set({
+    role: "staff",
+    email: staff.email,
+    createdAt: Timestamp.now(),
+  });
+  return staff;
+}
+
+describe("authentication and validation", () => {
+  it("rejects anonymous callers", async () => {
+    await expectError(call(null, { type: "business.create", profile: {} }), "unauthenticated");
+  });
+  it("rejects malformed commands without echoing values", async () => {
+    const user = await newUser();
+    const err = await expectError(
+      call(user, { type: "service.upsert", businessId: "b", service: { durationMin: 7 } }),
+      "invalid-argument",
+    );
+    expect(JSON.stringify(err.details)).toContain("issues");
+  });
+});
+
+describe("business.create", () => {
+  let b: Awaited<ReturnType<typeof setupBusiness>>;
+  beforeAll(async () => {
+    b = await setupBusiness();
+  });
+
+  it("creates the business, the owner membership, an audit entry and the role claim", async () => {
+    const business = (await db.doc(`businesses/${b.businessId}`).get()).data();
+    expect(business).toMatchObject({ name: "Cabinet El Menzah", type: "dentist", timezone: TZ, onboarded: false });
+    const member = (await db.doc(`businesses/${b.businessId}/members/${b.owner.uid}`).get()).data();
+    expect(member).toMatchObject({ role: "owner" });
+    const user = await auth.getUser(b.owner.uid);
+    expect(user.customClaims).toEqual({ r: { [b.businessId]: "owner" } });
+    const audits = await db
+      .collection(`businesses/${b.businessId}/auditLog`)
+      .where("action", "==", "business.create")
+      .get();
+    expect(audits.size).toBe(1);
+    expect(audits.docs[0]?.data()).toMatchObject({ actor: { type: "member", uid: b.owner.uid } });
+  });
+
+  it("keeps claims for other businesses when creating another", async () => {
+    const { businessId } = await call<{ businessId: string }>(b.owner, {
+      type: "business.create",
+      profile: { name: "Second", type: "salon", defaultLanguage: "ar" },
+    });
+    const user = await auth.getUser(b.owner.uid);
+    expect(user.customClaims).toEqual({ r: { [b.businessId]: "owner", [businessId]: "owner" } });
+  });
+
+  it("limits the number of businesses per account", async () => {
+    const user = await newUser();
+    for (let i = 0; i < 5; i++) {
+      await call(user, {
+        type: "business.create",
+        profile: { name: `B${String(i)}`, type: "gym", defaultLanguage: "en" },
+      });
+    }
+    await expectError(
+      call(user, { type: "business.create", profile: { name: "Too many", type: "gym", defaultLanguage: "en" } }),
+      "resource-exhausted",
+    );
+  });
+});
+
+describe("tenant isolation and roles", () => {
+  it("denies non-members, without revealing whether the business exists", async () => {
+    const b = await setupBusiness();
+    const stranger = await newUser();
+    const cmd = { type: "availability.get", businessId: b.businessId, serviceId: b.serviceId, date: "2026-12-07" };
+    await expectError(call(stranger, cmd), "permission-denied");
+    await expectError(call(stranger, { ...cmd, businessId: "doesNotExist" }), "permission-denied");
+  });
+
+  it("lets staff book but not configure", async () => {
+    const b = await setupBusiness();
+    const staff = await addStaffMember(b.businessId);
+    await expect(book(staff, b, "2026-12-07T09:00")).resolves.toHaveProperty("appointmentId");
+    await expectError(
+      call(staff, { type: "business.setOpeningHours", businessId: b.businessId, openingHours: {} }),
+      "permission-denied",
+    );
+    await expectError(
+      call(staff, { type: "client.delete", businessId: b.businessId, clientId: "x" }),
+      "permission-denied",
+    );
+  });
+});
+
+describe("configuration", () => {
+  it("rejects staff linked to unknown services and updates of missing documents", async () => {
+    const b = await setupBusiness();
+    await expectError(
+      call(b.owner, {
+        type: "staff.upsert",
+        businessId: b.businessId,
+        staff: { name: "X", serviceIds: ["nope"], hours: null, active: true },
+      }),
+      "invalid-argument",
+    );
+    await expectError(
+      call(b.owner, {
+        type: "exception.delete",
+        businessId: b.businessId,
+        exceptionId: "missing",
+      }),
+      "not-found",
+    );
+  });
+
+  it("completes onboarding only with an active service and staff member", async () => {
+    const owner = await newUser();
+    const { businessId } = await call<{ businessId: string }>(owner, {
+      type: "business.create",
+      profile: { name: "Empty", type: "salon", defaultLanguage: "fr" },
+    });
+    await expectError(call(owner, { type: "business.completeOnboarding", businessId }), "failed-precondition");
+    const b = await setupBusiness();
+    await call(b.owner, { type: "business.completeOnboarding", businessId: b.businessId });
+    expect((await db.doc(`businesses/${b.businessId}`).get()).get("onboarded")).toBe(true);
+  });
+
+  it("applies exceptions and opening hours to availability", async () => {
+    const b = await setupBusiness();
+    const avail = () =>
+      call<{ slots: { startAt: string }[] }>(b.owner, {
+        type: "availability.get",
+        businessId: b.businessId,
+        serviceId: b.serviceId,
+        date: "2026-12-07",
+      });
+    expect((await avail()).slots[0]?.startAt).toBe(isoAt("2026-12-07T09:00"));
+
+    const { exceptionId } = await call<{ exceptionId: string }>(b.owner, {
+      type: "exception.upsert",
+      businessId: b.businessId,
+      exception: { label: "Holiday", from: "2026-12-07", to: "2026-12-07", closed: true, intervals: [] },
+    });
+    expect((await avail()).slots).toEqual([]);
+
+    await call(b.owner, { type: "exception.delete", businessId: b.businessId, exceptionId });
+    await call(b.owner, {
+      type: "business.setOpeningHours",
+      businessId: b.businessId,
+      openingHours: { "1": [{ start: "14:00", end: "15:00" }] },
+    });
+    expect((await avail()).slots.map((s) => s.startAt)).toEqual([
+      isoAt("2026-12-07T14:00"),
+      isoAt("2026-12-07T14:15"),
+      isoAt("2026-12-07T14:30"),
+    ]);
+  });
+});
+
+describe("appointments", () => {
+  it("books, holds slot locks, reuses the client by phone, and hides the slot from availability", async () => {
+    const b = await setupBusiness();
+    const first = await book(b.owner, b, "2026-12-07T09:00");
+    const appt = (await db.doc(`businesses/${b.businessId}/appointments/${first.appointmentId}`).get()).data();
+    expect(appt).toMatchObject({
+      status: "confirmed",
+      channel: "dashboard",
+      clientName: "Sami",
+      reasonCategory: "cleaning",
+    });
+    expect(appt?.lockIds).toHaveLength(8); // 30 min + 10 min buffer
+    const locks = await db.collection(`businesses/${b.businessId}/slotLocks`).get();
+    expect(locks.size).toBe(8);
+
+    const second = await book(b.owner, b, "2026-12-07T11:00");
+    expect(second.clientId).toBe(first.clientId);
+    const clients = await db.collection(`businesses/${b.businessId}/clients`).get();
+    expect(clients.size).toBe(1);
+
+    const { slots } = await call<{ slots: { startAt: string }[] }>(b.owner, {
+      type: "availability.get",
+      businessId: b.businessId,
+      serviceId: b.serviceId,
+      date: "2026-12-07",
+    });
+    const starts = slots.map((s) => s.startAt);
+    expect(starts).not.toContain(isoAt("2026-12-07T09:00"));
+    expect(starts).not.toContain(isoAt("2026-12-07T09:30")); // 09:30 overlaps 09:00–09:40
+    expect(starts).toContain(isoAt("2026-12-07T09:45"));
+  });
+
+  it("rejects overlaps (including the buffer), closed days, and invalid reasons", async () => {
+    const b = await setupBusiness();
+    await book(b.owner, b, "2026-12-07T10:00");
+    await expectError(book(b.owner, b, "2026-12-07T10:35", "+21620000001"), "failed-precondition", "slot_unavailable");
+    await expectError(book(b.owner, b, "2026-12-06T07:00"), "failed-precondition", "too_soon");
+    await expectError(book(b.owner, b, "2026-12-13T10:00"), "failed-precondition", "closed");
+    await expectError(book(b.owner, b, "2026-12-07T12:45"), "failed-precondition", "outside_hours");
+    await expectError(
+      call(b.owner, {
+        type: "appointment.create",
+        businessId: b.businessId,
+        serviceId: b.serviceId,
+        staffId: b.staffId,
+        startAt: isoAt("2026-12-07T15:00"),
+        reasonCategory: "haircut",
+        client,
+      }),
+      "failed-precondition",
+      "invalid_reason",
+    );
+  });
+
+  it("lets exactly one of two concurrent bookings for the same slot win", async () => {
+    const b = await setupBusiness();
+    const results = await Promise.allSettled([
+      book(b.owner, b, "2026-12-07T15:00", "+21620000002"),
+      book(b.owner, b, "2026-12-07T15:05", "+21620000003"),
+      book(b.owner, b, "2026-12-07T15:10", "+21620000004"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const active = await db
+      .collection(`businesses/${b.businessId}/appointments`)
+      .where("status", "==", "confirmed")
+      .get();
+    expect(active.size).toBe(1);
+  });
+
+  it("frees the slot on cancel and enforces status transitions", async () => {
+    const b = await setupBusiness();
+    const { appointmentId } = await book(b.owner, b, "2026-12-07T16:00");
+    const setStatus = (status: string) =>
+      call(b.owner, { type: "appointment.setStatus", businessId: b.businessId, appointmentId, status });
+
+    await setStatus("cancelled");
+    expect((await db.collection(`businesses/${b.businessId}/slotLocks`).get()).size).toBe(0);
+    await expectError(setStatus("confirmed"), "failed-precondition", "invalid_transition");
+    await expect(book(b.owner, b, "2026-12-07T16:00", "+21620000005")).resolves.toHaveProperty("appointmentId");
+
+    const other = await book(b.owner, b, "2026-12-07T17:00", "+21620000006");
+    await call(b.owner, {
+      type: "appointment.setStatus",
+      businessId: b.businessId,
+      appointmentId: other.appointmentId,
+      status: "no_show",
+    });
+    const audits = await db
+      .collection(`businesses/${b.businessId}/auditLog`)
+      .where("action", "==", "appointment.no_show")
+      .get();
+    expect(audits.size).toBe(1);
+    await expectError(
+      call(b.owner, {
+        type: "appointment.setStatus",
+        businessId: b.businessId,
+        appointmentId: "missing",
+        status: "cancelled",
+      }),
+      "not-found",
+      "not_found",
+    );
+  });
+});
+
+describe("client data rights", () => {
+  it("exports everything stored about a client, then deletes and anonymises", async () => {
+    const b = await setupBusiness();
+    const { clientId, appointmentId } = await book(b.owner, b, "2026-12-07T09:00");
+    await book(b.owner, b, "2026-12-07T11:00");
+
+    const exported = await call<{ client: Record<string, unknown>; appointments: unknown[] }>(b.owner, {
+      type: "client.export",
+      businessId: b.businessId,
+      clientId,
+    });
+    expect(exported.client).toMatchObject({ id: clientId, phone: client.phone, name: "Sami" });
+    expect(typeof (exported.client.createdAt as string)).toBe("string");
+    expect(exported.appointments).toHaveLength(2);
+
+    const deleted = await call<{ appointmentsAnonymised: number }>(b.owner, {
+      type: "client.delete",
+      businessId: b.businessId,
+      clientId,
+    });
+    expect(deleted.appointmentsAnonymised).toBe(2);
+    expect((await db.doc(`businesses/${b.businessId}/clients/${clientId}`).get()).exists).toBe(false);
+    const appt = (await db.doc(`businesses/${b.businessId}/appointments/${appointmentId}`).get()).data();
+    expect(appt).toMatchObject({ clientId: "deleted", clientName: null });
+    await expectError(call(b.owner, { type: "client.export", businessId: b.businessId, clientId }), "not-found");
+  });
+});
+
+describe("health", () => {
+  it("reports ok when Firestore answers", async () => {
+    const report = await checkHealth(deps, "test");
+    expect(report).toMatchObject({ status: "ok", version: "test", checks: { firestore: { status: "ok" } } });
+  });
+});

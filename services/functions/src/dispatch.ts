@@ -1,0 +1,79 @@
+import { HttpsError } from "firebase-functions/https";
+import { commandSchema, type Command, type CommandResults, type CommandType } from "@rdvia/shared";
+import { requireRole } from "./authz.js";
+import type { Caller, Ctx, Deps } from "./deps.js";
+import { invalidArgument, toHttpsError } from "./errors.js";
+import { createAppointment, getAvailability, setAppointmentStatus } from "./handlers/appointments.js";
+import {
+  completeOnboarding,
+  createBusiness,
+  setOpeningHours,
+  setSettings,
+  updateProfile,
+} from "./handlers/business.js";
+import { deleteClient, exportClient } from "./handlers/clients.js";
+import { deleteException, upsertException, upsertService, upsertStaff } from "./handlers/config.js";
+import { createLogger, type Logger } from "./log.js";
+
+type Handlers = { [K in CommandType]: (ctx: Ctx, cmd: Extract<Command, { type: K }>) => Promise<CommandResults[K]> };
+
+const handlers: Handlers = {
+  "business.create": createBusiness,
+  "business.update": updateProfile,
+  "business.setSettings": setSettings,
+  "business.setOpeningHours": setOpeningHours,
+  "business.completeOnboarding": completeOnboarding,
+  "service.upsert": upsertService,
+  "staff.upsert": upsertStaff,
+  "exception.upsert": upsertException,
+  "exception.delete": deleteException,
+  "availability.get": getAvailability,
+  "appointment.create": createAppointment,
+  "appointment.setStatus": setAppointmentStatus,
+  "client.export": exportClient,
+  "client.delete": deleteClient,
+};
+
+/**
+ * Entry point of the command API: authenticate, validate, authorise, run, log. Every outcome is logged once
+ * with the correlation id, command type, business id and duration (no personal data).
+ */
+export async function dispatch(
+  deps: Deps,
+  caller: Caller | null,
+  data: unknown,
+  correlationId: string,
+  baseLogger: Logger = createLogger({ correlationId }),
+): Promise<unknown> {
+  const started = Date.now();
+  let log = baseLogger;
+  try {
+    if (!caller) throw new HttpsError("unauthenticated", "Sign in required");
+    log = log.with({ uid: caller.uid });
+
+    const parsed = commandSchema.safeParse(data);
+    if (!parsed.success) throw invalidArgument(parsed.error);
+    const cmd = parsed.data;
+    log = log.with({ command: cmd.type, ...("businessId" in cmd ? { businessId: cmd.businessId } : {}) });
+
+    if ("businessId" in cmd) await requireRole({ ...deps, caller, correlationId, log }, cmd.businessId, cmd.type);
+
+    const ctx: Ctx = { ...deps, caller, correlationId, log };
+    const run = handlers[cmd.type] as (ctx: Ctx, cmd: Command) => Promise<unknown>;
+    const result = await run(ctx, cmd);
+    log.info("command ok", { durationMs: Date.now() - started });
+    return result;
+  } catch (err) {
+    const httpsError = toHttpsError(err, correlationId);
+    const fields = { durationMs: Date.now() - started, errorCode: httpsError.code };
+    if (httpsError.code === "internal") {
+      log.error("command failed", {
+        ...fields,
+        error: err instanceof Error ? (err.stack ?? err.message) : String(err),
+      });
+    } else {
+      log.warn("command rejected", { ...fields, reason: httpsError.message });
+    }
+    throw httpsError;
+  }
+}
