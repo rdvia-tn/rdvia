@@ -293,7 +293,10 @@ describe("processInbound", () => {
     const s = await setup();
     const provider = new ScriptedProvider([{ stop: "end", content: [{ type: "text", text: "Bonjour Sami !" }] }]);
     s.d.setLlm(provider);
+    // Each webhook delivery is stored at its own receive time (a frozen clock would tie on createdAt).
+    s.d.setNow(NOW - 1);
     const first = await s.receive("Bonjour", { ts: NOW - 2000 });
+    s.d.setNow(NOW);
     const second = await s.receive("je voudrais un rdv", { ts: NOW - 1000 });
     expect(await run(s.d, first)).toBe("superseded");
     expect(await run(s.d, second)).toBe("replied");
