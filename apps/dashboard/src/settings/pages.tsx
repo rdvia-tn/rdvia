@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card } from "../components/ui";
+import { ExceptionsEditor } from "./ExceptionsEditor";
 import { HoursForm } from "./HoursForm";
 import { ServicesEditor } from "./ServicesEditor";
 import { StaffEditor } from "./StaffEditor";
@@ -36,8 +37,13 @@ export function StaffPage() {
 export function HoursPage() {
   const { t } = useTranslation();
   return (
-    <Page title={t("hours.title")} intro={t("hours.intro")}>
-      <HoursForm />
-    </Page>
+    <div className="flex flex-col gap-8">
+      <Page title={t("hours.title")} intro={t("hours.intro")}>
+        <HoursForm />
+      </Page>
+      <Page title={t("exceptions.title")} intro={t("exceptions.intro")}>
+        <ExceptionsEditor />
+      </Page>
+    </div>
   );
 }

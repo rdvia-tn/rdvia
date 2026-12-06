@@ -9,6 +9,9 @@ import { Layout } from "./Layout";
 import { firebase } from "./lib/firebase";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { HoursPage, ServicesPage, StaffPage } from "./settings/pages";
+import { InboxPage } from "./inbox/InboxPage";
+import { JoinPage } from "./team/JoinPage";
+import { TeamPage } from "./team/TeamPage";
 
 export function App() {
   const { t } = useTranslation();
@@ -59,6 +62,7 @@ function AppRoutes() {
     return (
       <Routes>
         <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="/join" element={<JoinPage />} />
         <Route path="*" element={<Navigate to="/onboarding" replace />} />
       </Routes>
     );
@@ -67,11 +71,15 @@ function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/agenda" element={<AgendaPage />} />
+        <Route path="/inbox" element={<InboxPage />} />
+        <Route path="/inbox/:conversationId" element={<InboxPage />} />
+        <Route path="/join" element={<JoinPage />} />
         {role === "owner" && (
           <>
             <Route path="/services" element={<ServicesPage />} />
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/hours" element={<HoursPage />} />
+            <Route path="/team" element={<TeamPage />} />
           </>
         )}
         <Route path="*" element={<Navigate to="/agenda" replace />} />
