@@ -4,3 +4,4 @@ node_modules/
 waitlist-*.csv
 service-account*.json
 firestore-debug.log
+firebase.dev.json

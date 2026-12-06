@@ -6,9 +6,9 @@
     "node": ">=24.12.0"
   },
   "scripts": {
-    "dev": "firebase emulators:start --project demo-rdvia",
+    "dev": "node scripts/dev-config.mjs && firebase emulators:start --project demo-rdvia --config firebase.dev.json",
     "test": "firebase emulators:exec --only firestore --project demo-rdvia \"node --test tests/*.test.mjs\"",
-    "check": "node --check script.js && node --check i18n.js && node --check firebase-config.js && node --check firebase-client.js && htmlhint index.html && node .github/scripts/check-i18n.cjs",
+    "check": "node --check script.js && node --check i18n.js && node --check firebase-config.js && node --check firebase-client.js && node --check scripts/dev-config.mjs && htmlhint index.html && node .github/scripts/check-i18n.cjs",
     "export": "node scripts/export-waitlist.mjs"
   },
   "devDependencies": {
