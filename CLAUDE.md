@@ -1,12 +1,13 @@
 # CLAUDE.md
 
-Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. See `README.md`, `docs/architecture.md` and `docs/adr/`.
+Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Phase 1 (local, not deployed): owner dashboard, `api` command function, scheduling engine. See `README.md`, `docs/architecture.md` and `docs/adr/`.
 
 ## Layout
 
 - `apps/landing`: live static page. Its own rules are in `apps/landing/CLAUDE.md` (vanilla only, no build step).
-- `packages/*`: pure TypeScript domain packages (`@rdvia/<name>`). No Firebase or vendor SDK imports outside adapter folders.
-- `services/functions` (Phase 1+): Cloud Functions 2nd gen, region `europe-west1`.
+- `apps/dashboard`: React + Vite + Tailwind owner app (`apps/dashboard/README.md`). Strings in `@rdvia/i18n`, logical (RTL-safe) utilities only, writes only through the `api` callable.
+- `packages/*`: pure TypeScript domain packages (`@rdvia/<name>`: shared, scheduling, i18n). No Firebase or vendor SDK imports outside adapter folders.
+- `services/functions`: Cloud Functions 2nd gen, Node 24, region `europe-west1`, bundled with esbuild into `dist/` (ADR-0005). One `api` callable takes the commands defined in `@rdvia/shared`.
 - `infra/`: Firestore rules, rules tests, indexes, emulator and export scripts. `firebase.json` and `.firebaserc` stay at the repo root.
 - `docs/adr/`: MADR decisions. Structural changes need an ADR in the same PR.
 
@@ -29,7 +30,7 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 ## Commands
 
 - `pnpm install`
-- `pnpm dev`: emulators (page http://127.0.0.1:5000, UI http://127.0.0.1:4000)
-- `pnpm test`: Vitest + Firestore rules tests (emulator; needs Java 21+)
+- `pnpm dev`: emulators + functions watcher + dashboard (dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, UI http://127.0.0.1:4000)
+- `pnpm test`: Vitest, functions integration tests and Firestore rules tests (emulators; needs Java 21+)
 - `pnpm lint` / `pnpm typecheck` / `pnpm check` / `pnpm build` / `pnpm format:check`
 - One package: `pnpm --filter @rdvia/<name> <task>`
