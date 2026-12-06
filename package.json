@@ -1,21 +1,22 @@
 {
-  "name": "rdvia-landing-dev",
+  "name": "rdvia",
   "private": true,
-  "description": "Dev-only tooling (emulators, rules tests, export). Not deployed; the site itself has no build step.",
+  "description": "Rdvia platform monorepo: landing page, dashboard, Cloud Functions and shared packages.",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": ">=24.12.0"
   },
   "scripts": {
-    "dev": "node infra/scripts/dev-config.mjs && firebase emulators:start --project demo-rdvia --config firebase.dev.json",
-    "test": "firebase emulators:exec --only firestore --project demo-rdvia \"node --test infra/tests/*.test.mjs\"",
-    "check": "node --check apps/landing/script.js && node --check apps/landing/i18n.js && node --check apps/landing/firebase-config.js && node --check apps/landing/firebase-client.js && node --check infra/scripts/dev-config.mjs && htmlhint apps/landing/index.html && node apps/landing/scripts/check-i18n.cjs",
-    "export": "node infra/scripts/export-waitlist.mjs"
+    "dev": "pnpm --filter @rdvia/infra dev",
+    "build": "turbo run build",
+    "check": "turbo run check",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:rules": "pnpm --filter @rdvia/infra test",
+    "export": "pnpm --filter @rdvia/infra export --"
   },
   "devDependencies": {
-    "@firebase/rules-unit-testing": "6.0.0",
-    "firebase": "13.4.0",
-    "firebase-admin": "14.5.1",
-    "firebase-tools": "15.38.1",
-    "htmlhint": "1.9.2"
+    "turbo": "2.11.14"
   }
 }

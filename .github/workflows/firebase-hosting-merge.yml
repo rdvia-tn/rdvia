@@ -18,19 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          cache: npm
+          node-version-file: .nvmrc
+          cache: pnpm
       - uses: actions/setup-java@v4 # Firestore emulator
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
       - name: Checks (JS syntax, HTML lint, i18n keys)
-        run: npm run check
+        run: pnpm check
       - name: Firestore rules tests (emulator)
-        run: npm test
+        run: pnpm test
 
   deploy:
     needs: test
@@ -42,11 +43,12 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Deploy Firestore rules
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -55,7 +57,7 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          npx firebase deploy --only firestore:rules --project "$PROJECT_ID" --non-interactive
+          pnpm --filter @rdvia/infra exec firebase deploy --only firestore:rules --project "$PROJECT_ID" --non-interactive
       - name: Stamp asset versions (cache busting)
         run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       - uses: FirebaseExtended/action-hosting-deploy@v0

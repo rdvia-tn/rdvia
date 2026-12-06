@@ -16,19 +16,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          cache: npm
+          node-version-file: .nvmrc
+          cache: pnpm
       - uses: actions/setup-java@v4 # Firestore emulator
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
       - name: Checks (JS syntax, HTML lint, i18n keys)
-        run: npm run check
+        run: pnpm check
       - name: Firestore rules tests (emulator)
-        run: npm test
+        run: pnpm test
 
   preview:
     needs: test
