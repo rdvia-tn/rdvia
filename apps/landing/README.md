@@ -11,38 +11,37 @@ Plain HTML + CSS + vanilla JS, no build step. Served by **Firebase Hosting**; si
 - `i18n.js`: all text in all three languages (edit copy here)
 - `firebase-config.js`: Firebase web config, Fraud Defense (reCAPTCHA Enterprise) site key, emulator settings
 - `firebase-client.js`: Firestore + App Check (SDK 13.4.0 from gstatic), loaded on demand by `script.js`
-- `firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`: Firebase config
-- `tests/firestore.rules.test.mjs`: security rules tests
-- `scripts/export-waitlist.mjs`: export sign-ups to CSV
-- `package.json`: dev tooling only (emulators, tests, export). Not deployed.
-- `.github/workflows/`: CI/CD (see below); `.github/scripts/check-i18n.cjs` fails CI if a language is missing a key
+- `scripts/check-i18n.cjs`: fails CI if a language is missing a key
+- `package.json`: workspace package `@rdvia/landing` (check and lint tasks only). Not deployed.
+
+Elsewhere in the repo: `firebase.json` and `.firebaserc` (root), `infra/firestore.rules`, `infra/firestore.indexes.json`, `infra/tests/firestore.rules.test.mjs` (security rules tests), `infra/scripts/export-waitlist.mjs` (export sign-ups to CSV), `.github/workflows/` (CI/CD).
 
 Only `index.html`, `style.css`, `script.js`, `i18n.js`, `favicon.svg`, `firebase-config.js` and `firebase-client.js` are deployed (`hosting.ignore` in `firebase.json`).
 
 ## Local development
-Requires Node 24.12+ and Java 21+ (Firestore emulator).
+Requires Node 24.12+, pnpm and Java 21+ (Firestore emulator). Run commands from the repo root.
 
 ```bash
-npm install
+pnpm install
 ```
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
 - Page: http://127.0.0.1:5000 (add `?lang=en|fr|ar` to force a language)
 - Emulator UI (see sign-ups under Firestore → `waitlist`): http://127.0.0.1:4000
 
-`npm run dev` generates `firebase.dev.json` (see Security headers) and runs `firebase emulators:start --project demo-rdvia --config firebase.dev.json`. The `demo-` project never touches real Firebase. On `localhost`/`127.0.0.1` the page always writes to the Firestore emulator; add `?prod=1` to write to the real project instead (needs the real config + an App Check debug token, see below).
+`pnpm dev` generates `firebase.dev.json` (see Security headers) and runs `firebase emulators:start --project demo-rdvia --config firebase.dev.json`. The `demo-` project never touches real Firebase. On `localhost`/`127.0.0.1` the page always writes to the Firestore emulator; add `?prod=1` to write to the real project instead (needs the real config + an App Check debug token, see below).
 
 ## Tests
 ```bash
-npm test
+pnpm test:rules
 ```
-Starts the Firestore emulator and runs `tests/*.test.mjs` with the Node test runner: valid create, duplicate, missing/extra fields, bad enums, oversized strings, wrong types, ID mismatch, `consent: false`, client-set `created_at`, and denied get/list/update/delete.
+Starts the Firestore emulator and runs `infra/tests/*.test.mjs` with the Node test runner: valid create, duplicate, missing/extra fields, bad enums, oversized strings, wrong types, ID mismatch, `consent: false`, client-set `created_at`, and denied get/list/update/delete.
 
 ```bash
-npm run check
+pnpm check
 ```
 JS syntax, `htmlhint`, i18n key check (same as CI).
 
@@ -61,7 +60,7 @@ Collection `waitlist`, document ID = WhatsApp number in E.164 (`+21620123456`).
 | `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` | optional, string ≤ 200 |
 | `created_at` | must equal `request.time` (`serverTimestamp()`) |
 
-`firestore.rules` allows **create only** with exactly these keys; every read, list, update and delete from clients is denied, and everything else is denied by default. The client clamps strings to these limits before writing.
+`infra/firestore.rules` allows **create only** with exactly these keys; every read, list, update and delete from clients is denied, and everything else is denied by default. The client clamps strings to these limits before writing.
 
 **Duplicates**: a second sign-up with the same number is an update, which the rules deny. The client treats that `permission-denied` as success, so the form never reveals whether a number is already on the list. `signup_success` is not sent for duplicates.
 
@@ -82,43 +81,8 @@ reCAPTCHA Classic (v3) is deprecated in App Check, so the client uses `ReCaptcha
 
 The Firestore emulator does not enforce App Check, and App Check is skipped for the `demo-rdvia` project.
 
-## Deploy (CI/CD)
-- `.github/workflows/firebase-hosting-pr.yml`: on every PR, `npm run check` + `npm test`, then a Hosting **preview channel** (expires after 7 days, URL posted as a PR comment). Skipped for PRs from forks.
-- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), `npm run check` + `npm test`, then `firebase deploy --only firestore:rules` and Hosting **live**.
-- Both stamp `?v=__VERSION__` in `index.html`, `script.js` and `firebase-client.js` with the commit SHA, so CSS/JS/SVG can be cached for a year (`immutable`) while `index.html` is `no-cache`.
-- Deploy jobs are skipped until `FIREBASE_PROJECT_ID` is set, so the tests still run before then.
-
-GitHub settings (**Settings → Secrets and variables → Actions**):
-
-| Kind | Name | Value |
-|---|---|---|
-| Secret | `FIREBASE_SERVICE_ACCOUNT` | the deploy service account's JSON key (whole file) |
-| Variable | `FIREBASE_PROJECT_ID` | your Firebase project ID |
-
-Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM**):
-
-| Role | ID | Why |
-|---|---|---|
-| Firebase Hosting Admin | `roles/firebasehosting.admin` | deploy live + preview channels |
-| Firebase Rules Admin | `roles/firebaserules.admin` | deploy `firestore.rules` |
-| API Keys Viewer | `roles/serviceusage.apiKeysViewer` | required by CLI deploys |
-| Service Usage Consumer | `roles/serviceusage.serviceUsageConsumer` | CLI checks that APIs are enabled |
-
-No Firestore data roles: the deploy account can't read sign-ups or create the database. Firebase Authentication Admin, which `firebase init hosting:github` also grants, is left out because the site uses no Auth (the CLI only logs a warning). Cloud Run Viewer is only needed for Hosting rewrites to Cloud Run/Functions.
-
-Manual deploy from your machine (after `firebase login`):
-```bash
-npx firebase deploy --only firestore:rules,hosting --project rdvia-b824f
-```
-A manual deploy skips the `__VERSION__` stamping; prefer CI.
-
-## Export sign-ups
-```bash
-GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json FIREBASE_PROJECT_ID=rdvia-b824f npm run export -- waitlist.csv
-```
-Writes a UTF-8 CSV with BOM (Excel shows Arabic correctly), sorted by `created_at`. The key needs read access to Firestore, e.g. **Cloud Datastore Viewer** (`roles/datastore.viewer`). Use a separate key from the deploy account and keep it out of the repo (`service-account*.json` is git-ignored). Against the emulator: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_PROJECT_ID=demo-rdvia npm run export`.
-
-If Excel drops the leading `+` of the numbers, import with **Data → From Text/CSV** and set the `whatsapp` column to Text.
+## Deploy
+CI deploys this folder to Firebase Hosting: a preview channel on every PR, live on push to `main`. Workflows, service account roles, secrets and the waitlist export are documented in [`infra/README.md`](../../infra/README.md).
 
 ## Consent, privacy and spam
 - **Signup consent**: a required checkbox; stored as `consent: true`.
@@ -130,7 +94,7 @@ If Excel drops the leading `+` of the numbers, import with **Data → From Text/
 GA4 (`G-BFF86Z2Q9R`, set as `GA_ID` in `script.js`) via gtag only (no Firebase Analytics, to avoid double counting). `cta_click` (cta_location), `language_switch` (from_language, to_language), `signup_success` (business_type; only after a real write, never bots, preview mode or duplicates). Every event includes `language`. No events are sent before consent.
 
 ## Security headers
-Set in `firebase.json` for every response: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and a CSP allowing only self, Google Fonts, the gstatic Firebase SDK, Firestore and App Check endpoints, reCAPTCHA and GA4. If you add a third-party script, update the CSP. `npm run dev` serves `firebase.dev.json` instead (generated by `scripts/dev-config.mjs`, git-ignored): the same config with the local Firestore emulator added to `connect-src`.
+Set in the root `firebase.json` for every response: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and a CSP allowing only self, Google Fonts, the gstatic Firebase SDK, Firestore and App Check endpoints, reCAPTCHA and GA4. If you add a third-party script, update the CSP. `pnpm dev` serves `firebase.dev.json` instead (generated by `infra/scripts/dev-config.mjs`, git-ignored): the same config with the local Firestore emulator added to `connect-src`.
 
 ## Remaining placeholders
 1. `index.html`: replace `https://rdvia.example` (canonical, hreflang, og:url) with your domain, and `contact@rdvia.example`.
