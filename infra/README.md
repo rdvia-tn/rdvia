@@ -9,6 +9,7 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 - `tests/waitlist.rules.test.mjs`, `tests/tenant.rules.test.mjs`: rules tests for every collection on the Firestore emulator (Vitest)
 - `scripts/dev-config.mjs`: writes `firebase.dev.json` (git-ignored) for `pnpm dev`: `firebase.json` + the local emulators (Firestore, Auth, Functions) in each Hosting site's CSP
 - `scripts/export-waitlist.mjs`: export `waitlist` to CSV
+- `scripts/link-whatsapp-number.mjs`: connect a WhatsApp phone number id to a business (routing for the webhook)
 - `package.json`: pins `firebase-tools`, `firebase-admin`, `firebase` and `@firebase/rules-unit-testing`
 
 ## Commands (from the repo root)
@@ -24,8 +25,10 @@ pnpm test:rules   # rules tests (starts the Firestore emulator; needs Java 21+)
 | Hosting: landing   | http://127.0.0.1:5000                                                                                 |
 | Hosting: dashboard | http://127.0.0.1:5005 (serves `apps/dashboard/dist`: `pnpm --filter @rdvia/dashboard build:emulator`) |
 | Dashboard (Vite)   | http://127.0.0.1:5173                                                                                 |
-| Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health}                                            |
+| Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health,whatsappWebhook,processInbound}             |
 | Firestore / Auth   | 127.0.0.1:8080 / 127.0.0.1:9099                                                                       |
+| Cloud Tasks        | 127.0.0.1:9499 (queue for `processInbound`)                                                           |
+| Mock Graph API     | http://127.0.0.1:9988 (`pnpm --filter @rdvia/functions mock:graph`; prints the replies)               |
 
 The emulators use the `demo-rdvia` project ID, which never touches real Firebase resources.
 
@@ -42,13 +45,15 @@ The dashboard has no production site yet: creating one (`firebase hosting:sites:
 
 ## Environment variables
 
-The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) are documented in `apps/dashboard/.env.example`; the functions read none yet. The export script uses:
+The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) are documented in `apps/dashboard/.env.example`. The functions' parameters are in `services/functions/.env.example` and their secrets in `services/functions/.secret.local.example` (see [WhatsApp setup](#whatsapp-setup-manual-steps)). The scripts use:
 
 | Variable                         | Used by | Value                                                                                                              |
 | -------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | `GOOGLE_APPLICATION_CREDENTIALS` | export  | Path to a service-account key with Firestore read access (never commit it; `service-account*.json` is git-ignored) |
 | `FIREBASE_PROJECT_ID`            | export  | Project to read from (else `GOOGLE_CLOUD_PROJECT`, else the key's project)                                         |
 | `FIRESTORE_EMULATOR_HOST`        | export  | `127.0.0.1:8080` to read from the emulator instead                                                                 |
+
+`link-whatsapp-number.mjs` uses the same three variables and needs write access; it refuses a real project without `--yes`.
 
 ## Deploy (CI/CD)
 
@@ -92,3 +97,34 @@ GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json FIREBASE_PROJECT_ID=rdvia-b824f
 Writes a UTF-8 CSV with BOM (Excel shows Arabic correctly), sorted by `created_at`. The key needs read access to Firestore, e.g. **Cloud Datastore Viewer** (`roles/datastore.viewer`). Use a separate key from the deploy account and keep it out of the repo (`service-account*.json` is git-ignored). Against the emulator: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_PROJECT_ID=demo-rdvia pnpm export`.
 
 If Excel drops the leading `+` of the numbers, import with **Data → From Text/CSV** and set the `whatsapp` column to Text.
+
+## Local WhatsApp flow
+
+```bash
+pnpm dev                                               # emulators (incl. Cloud Tasks) + mock Graph API + dashboard
+# create a business in the dashboard, copy its id from the Emulator UI, then:
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_PROJECT_ID=demo-rdvia pnpm --filter @rdvia/infra link-whatsapp <businessId> 1234567890 +21670000000
+pnpm --filter @rdvia/functions simulate -- --number 1234567890 "Bonjour, un détartrage lundi matin ?"
+```
+
+Without an Anthropic key the assistant hands every conversation to the team (offline provider) and the reply appears in the mock Graph output and in `/inbox`. To try the real model locally, put `ANTHROPIC_API_KEY=…` in `services/functions/.secret.local` (git-ignored); each message then costs API usage.
+
+## WhatsApp setup (manual steps)
+
+Nothing below is automated: each step creates resources, costs money or touches production. Confirm the details in Meta's docs, which change often.
+
+1. **Meta app and WhatsApp Business Account.** Create a Meta app with the WhatsApp product, a WABA and a business phone number ([about the platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/about-the-platform)). Note the **phone number id**, the **app secret** and a **system user access token** with `whatsapp_business_messaging`.
+2. **Blaze plan and APIs.** Cloud Functions 2nd gen, Cloud Tasks and Secret Manager need the Blaze (pay-as-you-go) plan on the project. This is a billing decision.
+3. **Secrets** (Secret Manager; run once per project):
+   ```bash
+   firebase functions:secrets:set WHATSAPP_APP_SECRET --project <project>
+   firebase functions:secrets:set WHATSAPP_VERIFY_TOKEN --project <project>   # any long random string
+   firebase functions:secrets:set WHATSAPP_ACCESS_TOKEN --project <project>
+   firebase functions:secrets:set ANTHROPIC_API_KEY --project <project>
+   ```
+4. **Parameters**: copy `services/functions/.env.example` to `services/functions/.env.<project>`; check `WHATSAPP_GRAPH_VERSION` against the [Graph API changelog](https://developers.facebook.com/docs/graph-api/changelog/versions).
+5. **Deploy the functions and indexes** (prod only with approval): `firebase deploy --only functions,firestore:indexes --project <project>`. The first deploy of a task queue function creates the Cloud Tasks queue. The deploy service account then also needs the Functions, Cloud Tasks and Secret Manager roles listed in the [Firebase docs](https://firebase.google.com/docs/functions/task-functions).
+6. **Webhook**: in the Meta app, set the callback URL to the `whatsappWebhook` URL printed by the deploy, the verify token from step 3, and subscribe to the `messages` field ([create a webhook endpoint](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint)).
+7. **Link the number** to the business: `GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> pnpm --filter @rdvia/infra link-whatsapp <businessId> <phoneNumberId> <+216…> --yes`.
+8. **Retention**: create TTL policies on the `expireAt` field for the `messages` collection group, `webhookEvents` and `providerMessages` ([TTL docs](https://firebase.google.com/docs/firestore/ttl)), e.g. `gcloud firestore fields ttls update expireAt --collection-group=messages --enable-ttl --project <project>`.
+9. **Monitoring**: alert on log entries `inbound processing failed` with `last=true` and on new `deadLetters` documents.

@@ -2,23 +2,25 @@
 
 AI receptionist for clinics, dentists, beauty salons, garages and gyms in Tunisia: answers WhatsApp messages and phone calls 24/7, books appointments, sends reminders, collects deposits and reduces no-shows.
 
-This is the monorepo for the whole platform. Live today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built and tested locally (Phase 1, not deployed yet): the owner dashboard, the Cloud Functions command API and the scheduling engine. The AI agent and channels arrive phase by phase (see [docs/architecture.md](docs/architecture.md)).
+This is the monorepo for the whole platform. Live today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built and tested locally (Phases 1-2, not deployed yet): the owner dashboard (agenda, inbox, team), the Cloud Functions command API, the scheduling engine, the WhatsApp webhook with its task queue, and the AI receptionist agent. Reminders, deposits and voice arrive phase by phase (see [docs/architecture.md](docs/architecture.md)).
 
 ## Layout
 
 ```
 apps/landing/         static waitlist page (vanilla, no build step)          → apps/landing/README.md
 apps/dashboard/       owner dashboard: React + Vite + Tailwind, en/fr/ar RTL → apps/dashboard/README.md
-services/functions/   Cloud Functions (Node 24, europe-west1): `api` command callable, `health`
+services/functions/   Cloud Functions (Node 24, europe-west1): `api`, `health`, `whatsappWebhook`, `processInbound` → services/functions/README.md
 packages/shared/      domain constants, zod schemas, record shapes, command API
 packages/scheduling/  pure availability and booking engine (timezone-aware)
+packages/channels/    ChannelProvider + WhatsApp Cloud API adapter            → packages/channels/README.md
+packages/agent/       receptionist agent: prompt, tools, loop, Claude adapter, evals → packages/agent/README.md
 packages/i18n/        dashboard translations (en, fr, ar)
 infra/                Firestore rules + tests, indexes, emulator and export scripts → infra/README.md
 docs/                 architecture.md, adr/ (MADR)
 firebase.json         Firebase CLI config (hosting targets, firestore, functions, emulators)
 ```
 
-Planned: `apps/mobile`, `packages/{agent,channels,payments}`.
+Planned: `apps/mobile`, `packages/payments`.
 
 ## Prerequisites
 
@@ -32,17 +34,17 @@ Planned: `apps/mobile`, `packages/{agent,channels,payments}`.
 pnpm install
 ```
 
-| Command                             | What                                                                                                                                         |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                          | Emulators + functions watcher + dashboard: dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000 |
-| `pnpm test`                         | All tests (Vitest per package, functions integration and Firestore rules on the emulators)                                                   |
-| `pnpm test:rules`                   | Firestore rules tests only                                                                                                                   |
-| `pnpm lint`                         | ESLint                                                                                                                                       |
-| `pnpm typecheck`                    | `tsc --noEmit` per TS package                                                                                                                |
-| `pnpm check`                        | Landing checks (JS syntax, htmlhint, i18n keys) + infra script syntax                                                                        |
-| `pnpm build`                        | Build packages, the functions bundle and the dashboard                                                                                       |
-| `pnpm format` / `pnpm format:check` | Prettier                                                                                                                                     |
-| `pnpm export out.csv`               | Export waitlist sign-ups (see `infra/README.md`)                                                                                             |
+| Command                             | What                                                                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                          | Emulators (incl. Cloud Tasks) + functions watcher + dashboard + mock WhatsApp Graph API: dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000 |
+| `pnpm test`                         | All tests (Vitest per package, functions integration and Firestore rules on the emulators)                                                                                                 |
+| `pnpm test:rules`                   | Firestore rules tests only                                                                                                                                                                 |
+| `pnpm lint`                         | ESLint                                                                                                                                                                                     |
+| `pnpm typecheck`                    | `tsc --noEmit` per TS package                                                                                                                                                              |
+| `pnpm check`                        | Landing checks (JS syntax, htmlhint, i18n keys) + infra script syntax                                                                                                                      |
+| `pnpm build`                        | Build packages, the functions bundle and the dashboard                                                                                                                                     |
+| `pnpm format` / `pnpm format:check` | Prettier                                                                                                                                                                                   |
+| `pnpm export out.csv`               | Export waitlist sign-ups (see `infra/README.md`)                                                                                                                                           |
 
 Run one package: `pnpm --filter @rdvia/shared test`.
 
@@ -57,5 +59,5 @@ Deploy settings, service account roles and secrets: [infra/README.md](infra/READ
 ## Docs
 
 - [Architecture](docs/architecture.md): context diagram, data model, SLOs, environments
-- [ADRs](docs/adr/): tooling, Firebase backend, provider interfaces, functions runtime and command API, data model and tenancy
+- [ADRs](docs/adr/): tooling, Firebase backend, provider interfaces, functions runtime and command API, data model and tenancy, WhatsApp messaging pipeline, receptionist agent
 - [CLAUDE.md](CLAUDE.md): conventions for contributors and AI agents

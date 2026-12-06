@@ -1,6 +1,6 @@
 # @rdvia/dashboard
 
-Owner dashboard: email/password sign-in, onboarding (business profile → services → staff → opening hours) and the agenda (day view per staff member, week view per day). React 19 + Vite + Tailwind 4, translations from `@rdvia/i18n` (en, fr, ar with right-to-left layout).
+Owner dashboard: email/password sign-in, onboarding (business profile → services → staff → opening hours), the agenda (day view per staff member, week view per day), the WhatsApp inbox with handoff (`/inbox`), team invitations (`/team`, owner; accepted at `/join`) and closures / special hours on the hours page. React 19 + Vite + Tailwind 4, translations from `@rdvia/i18n` (en, fr, ar with right-to-left layout).
 
 ## Run
 
@@ -20,7 +20,9 @@ pnpm dev
 
 - **Reads**: live Firestore queries under `businesses/{businessId}/…`, allowed by `infra/firestore.rules` for members of that business. The business comes from the `r` custom claim (`businessId → role`).
 - **Writes**: only through the `api` callable function (`src/lib/api.ts`), with the commands and zod schemas from `@rdvia/shared`. The dashboard validates with the same schemas before sending; the server validates again and checks the role.
-- After creating a business, the ID token is refreshed so the new owner claim reaches the rules.
+- After creating a business or accepting an invitation, the ID token is refreshed so the new role claim reaches the rules.
+- Inbox replies go through `conversation.reply`; the UI explains the 24-hour window (`src/inbox/logic.ts`) but the server decides.
+- Invitation links carry the secret token in the URL fragment (`/join#b=…&i=…&t=…`), which browsers never send to the server.
 
 ## Conventions
 
