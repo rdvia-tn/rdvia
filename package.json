@@ -1,0 +1,21 @@
+{
+  "name": "rdvia-landing-dev",
+  "private": true,
+  "description": "Dev-only tooling (emulators, rules tests, export). Not deployed; the site itself has no build step.",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "dev": "firebase emulators:start --project demo-rdvia",
+    "test": "firebase emulators:exec --only firestore --project demo-rdvia \"node --test tests/*.test.mjs\"",
+    "check": "node --check script.js && node --check i18n.js && node --check firebase-config.js && node --check firebase-client.js && htmlhint index.html && node .github/scripts/check-i18n.cjs",
+    "export": "node scripts/export-waitlist.mjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.4.0",
+    "firebase-admin": "14.5.1",
+    "firebase-tools": "15.38.1",
+    "htmlhint": "1.9.2"
+  }
+}

@@ -1,0 +1,52 @@
+# Checks + Firestore rules tests on every PR, then a Firebase Hosting preview channel.
+name: Deploy to Firebase Hosting preview (PR)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4 # Firestore emulator
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Checks (JS syntax, HTML lint, i18n keys)
+        run: npm run check
+      - name: Firestore rules tests (emulator)
+        run: npm test
+
+  preview:
+    needs: test
+    # Secrets are not available to PRs from forks; also skipped until the project variable is set.
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.FIREBASE_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write # preview URL comment
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp asset versions (cache busting)
+        run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" index.html script.js firebase-client.js
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          expires: 7d
+          firebaseToolsVersion: 15.38.1

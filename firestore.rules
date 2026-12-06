@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Waitlist: browsers may only CREATE one well-formed sign-up per WhatsApp number.
+// No client can read, list, update or delete. Export with the Admin SDK (scripts/export-waitlist.mjs).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /waitlist/{id} {
+      allow create: if isValidSignup(id, request.resource.data);
+      allow read, update, delete: if false;  // a duplicate number is an update => denied
+    }
+
+    // Deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidSignup(id, d) {
+      let required = ['whatsapp', 'business_type', 'business_name', 'email', 'consent',
+                      'language', 'page', 'referrer', 'created_at'];
+      let optional = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+      return d.keys().hasAll(required)
+        && d.keys().hasOnly(required.concat(optional))
+        && d.whatsapp is string
+        && d.whatsapp == id
+        && d.whatsapp.matches('^[+][1-9][0-9]{7,14}$')
+        && d.business_type in ['clinic', 'dentist', 'salon', 'garage', 'gym']
+        && isStr(d.business_name, 120)
+        && isStr(d.email, 254)
+        && (d.email == '' || d.email.matches('[^\\s@]+@[^\\s@]+[.][^\\s@]{2,}'))  // same as script.js validateEmail
+        && d.consent == true
+        && d.language in ['en', 'fr', 'ar']
+        && isStr(d.page, 500)
+        && isStr(d.referrer, 500)
+        && optStr(d, 'utm_source') && optStr(d, 'utm_medium') && optStr(d, 'utm_campaign')
+        && optStr(d, 'utm_content') && optStr(d, 'utm_term')
+        && d.created_at == request.time;
+    }
+
+    function isStr(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    function optStr(d, k) {
+      return !d.keys().hasAny([k]) || isStr(d[k], 200);
+    }
+  }
+}

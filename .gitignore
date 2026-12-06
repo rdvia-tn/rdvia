@@ -1,0 +1,6 @@
+node_modules/
+*.log
+.firebase/
+waitlist-*.csv
+service-account*.json
+firestore-debug.log

@@ -2,7 +2,7 @@
 
 // ===== CONFIG: replace before going live =====
 // Formspree: "https://formspree.io/f/xxxxxxx" | Tally / Make / Zapier webhook URL | Google Apps Script web-app URL.
-// Empty string = preview mode (no request is sent, success is simulated).
+// Used only when Firebase is not configured (see firebase-config.js). Empty string = preview mode (no request is sent, success is simulated).
 const FORM_ENDPOINT = "";
 // Google Apps Script web apps don't return CORS headers: set true for them (response can't be read, so any send counts as success).
 const FORM_NO_CORS = false;
@@ -216,15 +216,29 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
     return out;
   }
 
+  // ----- Firebase (Firestore + App Check), loaded on demand from firebase-config.js / firebase-client.js -----
+  let firebaseLoad = null;
+  function loadFirebase() {
+    if (!firebaseLoad) {
+      firebaseLoad = import("./firebase-config.js?v=__VERSION__")
+        .then((cfg) => (cfg.firebaseEnabled ? import("./firebase-client.js?v=__VERSION__") : null))
+        .catch((err) => { firebaseLoad = null; throw err; }); // allow a retry on the next submit
+    }
+    return firebaseLoad;
+  }
+
+  // Returns true when the sign-up was really stored (Firestore or FORM_ENDPOINT), false for preview / duplicates.
   async function send(payload) {
+    const fb = await loadFirebase();
+    if (fb) return (await fb.saveSignup(payload)) === "created";
     if (!FORM_ENDPOINT) {
-      console.info("[Rdvia] Preview mode: FORM_ENDPOINT is empty, nothing sent.", payload);
+      console.info("[Rdvia] Preview mode: Firebase not configured and FORM_ENDPOINT is empty, nothing sent.", payload);
       await new Promise((r) => setTimeout(r, 500));
-      return;
+      return false;
     }
     if (FORM_NO_CORS) {
       await fetch(FORM_ENDPOINT, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
-      return;
+      return true;
     }
     const res = await fetch(FORM_ENDPOINT, {
       method: "POST",
@@ -232,7 +246,11 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
       body: JSON.stringify(payload)
     });
     if (!res.ok) throw new Error("HTTP " + res.status);
+    return true;
   }
+
+  // Warm up Firebase/App Check when the visitor starts filling the form.
+  form.addEventListener("focusin", () => { loadFirebase().catch(() => { /* retried on submit */ }); }, { once: true });
 
   const formErr = $("#form-err");
   const submitBtn = form.querySelector('button[type="submit"]');
@@ -268,10 +286,11 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
     // Bots: honeypot filled or submitted too fast. Show success, send nothing.
     const isBot = honeypot.value !== "" || Date.now() - loadedAt < MIN_FILL_MS;
     try {
+      let stored = false;
       if (isBot) await new Promise((r) => setTimeout(r, 500));
-      else await send(payload);
-      // Only count real submissions (not bots, not preview mode)
-      if (!isBot && FORM_ENDPOINT) track("signup_success", { business_type: payload.business_type });
+      else stored = await send(payload);
+      // Only count real submissions (not bots, preview mode or duplicates)
+      if (stored) track("signup_success", { business_type: payload.business_type });
       form.hidden = true;
       const ok = $("#signup-success");
       ok.hidden = false;
