@@ -8,7 +8,7 @@ const FORM_ENDPOINT = "";
 const FORM_NO_CORS = false;
 // Google Analytics 4 measurement ID, e.g. "G-ABC123XYZ". Empty = analytics off and no consent banner.
 // GA loads only after the visitor clicks "Accept" in the consent banner.
-const GA_ID = "";
+const GA_ID = "G-BFF86Z2Q9R";
 const DEFAULT_LANG = "fr";
 const SUPPORTED = ["en", "fr", "ar"];
 const STORAGE_KEY = "rdvia_lang";

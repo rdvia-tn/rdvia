@@ -127,15 +127,14 @@ If Excel drops the leading `+` of the numbers, import with **Data → From Text/
 - **Testimonials**: removed. Made-up quotes skew a validation test. Add a section back only with real interview quotes, with permission.
 
 ## Analytics events
-GA4 via gtag only (no Firebase Analytics, to avoid double counting). `cta_click` (cta_location), `language_switch` (from_language, to_language), `signup_success` (business_type; only after a real write, never bots, preview mode or duplicates). Every event includes `language`. No events are sent before consent.
+GA4 (`G-BFF86Z2Q9R`, set as `GA_ID` in `script.js`) via gtag only (no Firebase Analytics, to avoid double counting). `cta_click` (cta_location), `language_switch` (from_language, to_language), `signup_success` (business_type; only after a real write, never bots, preview mode or duplicates). Every event includes `language`. No events are sent before consent.
 
 ## Security headers
 Set in `firebase.json` for every response: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and a CSP allowing only self, Google Fonts, the gstatic Firebase SDK, Firestore and App Check endpoints, reCAPTCHA, GA4, and the local Firestore emulator. If you add a third-party script, update the CSP.
 
 ## Remaining placeholders
-1. `script.js`: `GA_ID` (your GA4 measurement ID, `G-…`). Empty = no analytics and no consent banner.
-2. `index.html`: replace `https://rdvia.example` (canonical, hreflang, og:url) with your domain, and `contact@rdvia.example`.
-3. Optional: add `og.png` (1200×630) and uncomment the `og:image` tag.
-4. Testimonials: add only real quotes (see above).
+1. `index.html`: replace `https://rdvia.example` (canonical, hreflang, og:url) with your domain, and `contact@rdvia.example`.
+2. Optional: add `og.png` (1200×630) and uncomment the `og:image` tag.
+3. Testimonials: add only real quotes (see above).
 
 Custom domain: Firebase console → **Hosting → Add custom domain**, then update the URLs in `index.html`.
