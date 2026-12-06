@@ -11,6 +11,14 @@ import {
   staffInputSchema,
   weeklyHoursSchema,
 } from "./schemas.js";
+import { CONVERSATION_MODES, MAX_TEXT_LENGTH } from "./messaging.js";
+
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254)
+  .regex(/^[^\s@]+@[^\s@]+[.][^\s@]{2,}$/, "invalid email");
 
 /**
  * Commands accepted by the `api` callable function. Every write to tenant data goes through one of these:
@@ -78,6 +86,36 @@ export const commandSchema = z.discriminatedUnion("type", [
 
   z.object({ type: z.literal("client.export"), ...tenant, clientId: idSchema }).strict(),
   z.object({ type: z.literal("client.delete"), ...tenant, clientId: idSchema }).strict(),
+
+  z
+    .object({
+      type: z.literal("conversation.reply"),
+      ...tenant,
+      conversationId: idSchema,
+      text: z.string().trim().min(1).max(MAX_TEXT_LENGTH),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("conversation.setMode"),
+      ...tenant,
+      conversationId: idSchema,
+      mode: z.enum(CONVERSATION_MODES),
+    })
+    .strict(),
+  z.object({ type: z.literal("conversation.markRead"), ...tenant, conversationId: idSchema }).strict(),
+
+  z.object({ type: z.literal("invitation.create"), ...tenant, email: emailSchema.nullable() }).strict(),
+  z.object({ type: z.literal("invitation.revoke"), ...tenant, invitationId: idSchema }).strict(),
+  /** Accepting is done by someone who is not a member yet: no top-level businessId, so no role check. */
+  z
+    .object({
+      type: z.literal("invitation.accept"),
+      invitation: z.object({ businessId: idSchema, invitationId: idSchema }).strict(),
+      token: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, "invalid token"),
+    })
+    .strict(),
+  z.object({ type: z.literal("member.remove"), ...tenant, uid: z.string().min(1).max(128) }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -94,6 +132,9 @@ export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType
   "exception.delete",
   "client.export",
   "client.delete",
+  "invitation.create",
+  "invitation.revoke",
+  "member.remove",
 ]);
 
 export interface Slot {
@@ -116,8 +157,20 @@ export interface CommandResults {
   "availability.get": { slots: Slot[] };
   "appointment.create": { appointmentId: string; clientId: string };
   "appointment.setStatus": { ok: true };
-  "client.export": { client: Record<string, unknown>; appointments: Record<string, unknown>[] };
-  "client.delete": { ok: true; appointmentsAnonymised: number };
+  "client.export": {
+    client: Record<string, unknown>;
+    appointments: Record<string, unknown>[];
+    /** Conversations with this client, each with its messages. */
+    conversations: Record<string, unknown>[];
+  };
+  "client.delete": { ok: true; appointmentsAnonymised: number; conversationsDeleted: number };
+  "conversation.reply": { messageId: string };
+  "conversation.setMode": { ok: true };
+  "conversation.markRead": { ok: true };
+  "invitation.create": { invitationId: string; token: string; expiresAt: string };
+  "invitation.revoke": { ok: true };
+  "invitation.accept": { businessId: string };
+  "member.remove": { ok: true };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
@@ -133,5 +186,11 @@ export const DOMAIN_ERROR_CODES = [
   "invalid_reason",
   "invalid_transition",
   "not_found",
+  "window_closed",
+  "send_failed",
+  "no_recipient",
+  "invitation_invalid",
+  "membership_limit",
+  "cannot_remove_member",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];
