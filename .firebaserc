@@ -2,5 +2,24 @@
   "projects": {
     "default": "rdvia-b824f",
     "demo": "demo-rdvia"
+  },
+  "targets": {
+    "rdvia-b824f": {
+      "hosting": {
+        "landing": [
+          "rdvia-b824f"
+        ]
+      }
+    },
+    "demo-rdvia": {
+      "hosting": {
+        "landing": [
+          "demo-rdvia"
+        ],
+        "dashboard": [
+          "demo-rdvia-dashboard"
+        ]
+      }
+    }
   }
 }
