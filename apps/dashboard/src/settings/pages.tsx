@@ -1,0 +1,43 @@
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Card } from "../components/ui";
+import { HoursForm } from "./HoursForm";
+import { ServicesEditor } from "./ServicesEditor";
+import { StaffEditor } from "./StaffEditor";
+
+function Page({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-4">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      {intro && <p className="text-sm text-slate-600">{intro}</p>}
+      <Card>{children}</Card>
+    </div>
+  );
+}
+
+export function ServicesPage() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t("services.title")}>
+      <ServicesEditor />
+    </Page>
+  );
+}
+
+export function StaffPage() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t("staff.title")}>
+      <StaffEditor />
+    </Page>
+  );
+}
+
+export function HoursPage() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t("hours.title")} intro={t("hours.intro")}>
+      <HoursForm />
+    </Page>
+  );
+}

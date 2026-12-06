@@ -1,6 +1,7 @@
 // ESLint flat config for the whole monorepo.
 import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
+import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -47,6 +48,14 @@ export default defineConfig([
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
+  },
+
+  // Dashboard (React): hooks rules, including the React Compiler checks. Warnings fail CI like errors.
+  {
+    files: ["apps/dashboard/**/*.{ts,tsx}"],
+    extends: [reactHooks.configs.flat["recommended-latest"]],
+    languageOptions: { globals: { ...globals.browser } },
+    rules: { "react-hooks/exhaustive-deps": "error" },
   },
 
   // Formatting is Prettier's job.

@@ -1,0 +1,45 @@
+{
+  "name": "@rdvia/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Owner dashboard: sign-in, onboarding (services, staff, opening hours) and the agenda. React + Vite + Tailwind, en/fr/ar with RTL.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode emulator",
+    "build": "vite build",
+    "build:emulator": "vite build --mode emulator",
+    "preview": "vite preview --mode emulator",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/cairo": "5.3.0",
+    "@fontsource-variable/inter": "5.3.0",
+    "@rdvia/i18n": "workspace:*",
+    "@rdvia/scheduling": "workspace:*",
+    "@rdvia/shared": "workspace:*",
+    "firebase": "13.4.0",
+    "i18next": "27.2.11",
+    "luxon": "3.7.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.3",
+    "react-router": "8.5.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
+    "@types/luxon": "3.7.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "jsdom": "31.0.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { rolesFromClaims } from "./auth/AuthProvider";
+import { authErrorKey } from "./auth/LoginPage";
+import { pickBusiness, type Service, type Staff } from "./business/BusinessProvider";
+import { canBook, firstOpenStep } from "./onboarding/OnboardingPage";
+import { draftFrom, parseDraft } from "./settings/ServicesEditor";
+
+describe("roles from custom claims", () => {
+  it("keeps valid roles only", () => {
+    expect(rolesFromClaims({ r: { b1: "owner", b2: "staff", b3: "admin", b4: 1 } })).toEqual({
+      b1: "owner",
+      b2: "staff",
+    });
+    expect(rolesFromClaims({})).toEqual({});
+    expect(rolesFromClaims({ r: "owner" })).toEqual({});
+  });
+
+  it("picks the saved business if still allowed, else the first", () => {
+    expect(pickBusiness({ b: "owner", a: "staff" }, "b")).toBe("b");
+    expect(pickBusiness({ b: "owner", a: "staff" }, "gone")).toBe("a");
+    expect(pickBusiness({}, null)).toBeNull();
+  });
+});
+
+describe("auth errors", () => {
+  it.each([
+    ["auth/invalid-credential", "auth.errors.invalidCredentials"],
+    ["auth/email-already-in-use", "auth.errors.emailInUse"],
+    ["auth/network-request-failed", "errors.network"],
+    ["auth/whatever", "errors.generic"],
+  ])("%s", (code, key) => {
+    expect(authErrorKey({ code })).toBe(key);
+  });
+});
+
+const service = (id: string, active = true) => ({ id, active }) as Service;
+const member = (serviceIds: string[], active = true) => ({ id: "s", serviceIds, active }) as Staff;
+
+describe("onboarding progress", () => {
+  it("needs an active staff member offering an active service", () => {
+    expect(canBook([service("a")], [member(["a"])])).toBe(true);
+    expect(canBook([service("a", false)], [member(["a"])])).toBe(false);
+    expect(canBook([service("a")], [member(["a"], false)])).toBe(false);
+    expect(canBook([service("a")], [member(["b"])])).toBe(false);
+  });
+
+  it("resumes at the first step left to do", () => {
+    expect(firstOpenStep(false, [], [])).toBe("profile");
+    expect(firstOpenStep(true, [], [])).toBe("services");
+    expect(firstOpenStep(true, [service("a")], [])).toBe("staff");
+    expect(firstOpenStep(true, [service("a")], [member(["a"])])).toBe("hours");
+  });
+});
+
+describe("service form", () => {
+  const draft = { ...draftFrom(), names: { en: "", fr: "Détartrage", ar: "" }, price: "60" };
+
+  it("builds a valid service from a draft", () => {
+    expect(parseDraft({ ...draft, depositType: "fixed", depositAmount: "20" })).toEqual({
+      ok: true,
+      value: {
+        name: { fr: "Détartrage" },
+        durationMin: 30,
+        bufferMin: 0,
+        priceMillimes: 60_000,
+        deposit: { type: "fixed", amountMillimes: 20_000 },
+        active: true,
+      },
+    });
+  });
+
+  it("reports the invalid fields", () => {
+    const result = parseDraft({ ...draft, names: { en: "", fr: " ", ar: "" }, duration: "7", price: "abc" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect([...result.fields].sort()).toEqual(["durationMin", "name", "priceMillimes"]);
+    const deposit = parseDraft({ ...draft, depositType: "fixed", depositAmount: "100" }); // more than the price
+    expect(deposit.ok ? [] : [...deposit.fields]).toEqual(["deposit"]);
+  });
+});
