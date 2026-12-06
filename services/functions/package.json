@@ -2,7 +2,7 @@
   "name": "@rdvia/functions",
   "version": "0.0.0",
   "private": true,
-  "description": "Cloud Functions 2nd gen (europe-west1, Node 24): command API, health. Bundled with esbuild into dist/ for deploy.",
+  "description": "Cloud Functions 2nd gen (europe-west1, Node 24): command API, WhatsApp webhook, inbound task queue, health. Bundled with esbuild into dist/ for deploy.",
   "type": "module",
   "engines": {
     "node": "24"
@@ -13,13 +13,17 @@
     "dev": "node scripts/build.mjs --watch",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run --project unit && cd ../.. && firebase emulators:exec --only firestore,auth --project demo-rdvia \"pnpm --filter @rdvia/functions exec vitest run --project integration\""
+    "test": "vitest run --project unit && cd ../.. && firebase emulators:exec --only firestore,auth --project demo-rdvia \"pnpm --filter @rdvia/functions exec vitest run --project integration\"",
+    "mock:graph": "node scripts/mock-graph.mjs",
+    "simulate": "node scripts/simulate-inbound.mjs"
   },
   "dependencies": {
     "firebase-admin": "14.5.1",
     "firebase-functions": "7.4.0"
   },
   "devDependencies": {
+    "@rdvia/agent": "workspace:*",
+    "@rdvia/channels": "workspace:*",
     "@rdvia/scheduling": "workspace:*",
     "@rdvia/shared": "workspace:*",
     "@types/luxon": "3.7.6",

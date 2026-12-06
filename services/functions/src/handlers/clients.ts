@@ -1,43 +1,99 @@
-import { Timestamp } from "firebase-admin/firestore";
-import type { Command, CommandResults } from "@rdvia/shared";
+import { Timestamp, type DocumentReference, type QueryDocumentSnapshot } from "firebase-admin/firestore";
+import type { ClientRecord, Command, CommandResults } from "@rdvia/shared";
 import { audit } from "../audit.js";
 import { toJson } from "../convert.js";
 import type { Ctx } from "../deps.js";
 import { DomainError } from "../errors.js";
-import { paths } from "../paths.js";
+import type { ConversationDoc } from "../messaging/conversations.js";
+import { globalPaths, paths, sha256, type TenantPaths } from "../paths.js";
 
 type Cmd<T extends Command["type"]> = Extract<Command, { type: T }>;
 
 /** Firestore batches hold at most 500 writes; keep room for the client delete and audit entries. */
 const BATCH_SIZE = 400;
 
+const withId = (d: QueryDocumentSnapshot) => ({ id: d.id, ...(toJson(d.data()) as Record<string, unknown>) });
+
+/** The client's conversations: linked to the client record, or from the same phone number. */
+async function clientConversations(p: TenantPaths, clientId: string, phone: string) {
+  const [linked, byPhone] = await Promise.all([
+    p.conversations.where("clientId", "==", clientId).get(),
+    p.conversations.where("clientPhone", "==", phone).get(),
+  ]);
+  const all = new Map<string, QueryDocumentSnapshot>();
+  for (const d of [...linked.docs, ...byPhone.docs]) all.set(d.id, d);
+  return [...all.values()];
+}
+
+async function loadClientRecord(p: TenantPaths, clientId: string) {
+  const snap = await p.clients.doc(clientId).get();
+  const client = snap.data() as ClientRecord<Timestamp> | undefined;
+  if (!client) throw new DomainError("not_found", "Client not found");
+  return { snap, client };
+}
+
 /** Right of access: everything stored about one client, as JSON. */
 export async function exportClient(ctx: Ctx, cmd: Cmd<"client.export">): Promise<CommandResults["client.export"]> {
   const p = paths(ctx.db, cmd.businessId);
-  const client = await p.clients.doc(cmd.clientId).get();
-  if (!client.exists) throw new DomainError("not_found", "Client not found");
-  const appointments = await p.appointments.where("clientId", "==", cmd.clientId).get();
+  const { snap, client } = await loadClientRecord(p, cmd.clientId);
+  const [appointments, conversations] = await Promise.all([
+    p.appointments.where("clientId", "==", cmd.clientId).get(),
+    clientConversations(p, cmd.clientId, client.phone),
+  ]);
+  const withMessages = await Promise.all(
+    conversations.map(async (c) => {
+      const messages = await p.messages(c.id).orderBy("createdAt").get();
+      return { ...withId(c), messages: messages.docs.map(withId) };
+    }),
+  );
 
   const batch = ctx.db.batch();
   audit(ctx, p, batch, "client.export", { type: "client", id: cmd.clientId });
   await batch.commit();
 
   return {
-    client: { id: client.id, ...(toJson(client.data()) as Record<string, unknown>) },
-    appointments: appointments.docs.map((d) => ({ id: d.id, ...(toJson(d.data()) as Record<string, unknown>) })),
+    client: { id: snap.id, ...(toJson(client) as Record<string, unknown>) },
+    appointments: appointments.docs.map(withId),
+    conversations: withMessages,
   };
 }
 
+async function deleteInBatches(ctx: Ctx, refs: DocumentReference[]) {
+  for (let i = 0; i < refs.length; i += BATCH_SIZE) {
+    const batch = ctx.db.batch();
+    for (const ref of refs.slice(i, i + BATCH_SIZE)) batch.delete(ref);
+    await batch.commit();
+  }
+}
+
 /**
- * Right to erasure: delete the client document and unlink their appointments (name removed, client id
- * replaced). Appointments stay as anonymous calendar history for the business's statistics.
+ * Right to erasure: delete the client document, their conversations with every message (and the stored webhook
+ * events of those messages), and unlink their appointments (name removed, client id replaced). Appointments stay
+ * as anonymous calendar history for the business's statistics.
  */
 export async function deleteClient(ctx: Ctx, cmd: Cmd<"client.delete">): Promise<CommandResults["client.delete"]> {
   const p = paths(ctx.db, cmd.businessId);
-  const clientRef = p.clients.doc(cmd.clientId);
-  if (!(await clientRef.get()).exists) throw new DomainError("not_found", "Client not found");
+  const g = globalPaths(ctx.db);
+  const { snap, client } = await loadClientRecord(p, cmd.clientId);
 
-  const appointments = await p.appointments.where("clientId", "==", cmd.clientId).get();
+  const [appointments, conversations] = await Promise.all([
+    p.appointments.where("clientId", "==", cmd.clientId).get(),
+    clientConversations(p, cmd.clientId, client.phone),
+  ]);
+
+  for (const c of conversations) {
+    const conv = c.data() as ConversationDoc;
+    const messages = await p.messages(c.id).get();
+    await deleteInBatches(ctx, [
+      ...messages.docs.map((m) => m.ref),
+      // Inbound messages use the webhook event id as document id.
+      ...messages.docs.filter((m) => m.get("direction") === "in").map((m) => g.webhookEvents.doc(m.id)),
+      ...(conv.clientPhone ? [p.conversationKeys.doc(sha256(`phone:${conv.clientPhone}`))] : []),
+      ...(conv.clientUserId ? [p.conversationKeys.doc(sha256(`wauser:${conv.clientUserId}`))] : []),
+      c.ref,
+    ]);
+  }
+
   const now = Timestamp.fromMillis(ctx.now());
   const docs = appointments.docs;
   for (let i = 0; i < docs.length; i += BATCH_SIZE) {
@@ -48,10 +104,14 @@ export async function deleteClient(ctx: Ctx, cmd: Cmd<"client.delete">): Promise
     await batch.commit();
   }
   const final = ctx.db.batch();
-  final.delete(clientRef);
+  final.delete(snap.ref);
   audit(ctx, p, final, "client.delete", { type: "client", id: cmd.clientId });
   await final.commit();
 
-  ctx.log.info("client deleted", { clientId: cmd.clientId, appointments: docs.length });
-  return { ok: true, appointmentsAnonymised: docs.length };
+  ctx.log.info("client deleted", {
+    clientId: cmd.clientId,
+    appointments: docs.length,
+    conversations: conversations.length,
+  });
+  return { ok: true, appointmentsAnonymised: docs.length, conversationsDeleted: conversations.length };
 }

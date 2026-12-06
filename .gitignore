@@ -13,3 +13,5 @@ coverage/
 # Local env overrides (real project config, never committed)
 .env.local
 .env.*.local
+# Functions emulator secrets (services/functions/.secret.local.example has the dev placeholders)
+.secret.local

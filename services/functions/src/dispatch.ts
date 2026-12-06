@@ -12,6 +12,8 @@ import {
   updateProfile,
 } from "./handlers/business.js";
 import { deleteClient, exportClient } from "./handlers/clients.js";
+import { markConversationRead, replyToConversation, setConversationMode } from "./handlers/conversations.js";
+import { acceptInvitation, createInvitation, removeMember, revokeInvitation } from "./handlers/team.js";
 import { deleteException, upsertException, upsertService, upsertStaff } from "./handlers/config.js";
 import { createLogger, type Logger } from "./log.js";
 
@@ -32,6 +34,13 @@ const handlers: Handlers = {
   "appointment.setStatus": setAppointmentStatus,
   "client.export": exportClient,
   "client.delete": deleteClient,
+  "conversation.reply": replyToConversation,
+  "conversation.setMode": setConversationMode,
+  "conversation.markRead": markConversationRead,
+  "invitation.create": createInvitation,
+  "invitation.revoke": revokeInvitation,
+  "invitation.accept": acceptInvitation,
+  "member.remove": removeMember,
 };
 
 /**
@@ -56,9 +65,9 @@ export async function dispatch(
     const cmd = parsed.data;
     log = log.with({ command: cmd.type, ...("businessId" in cmd ? { businessId: cmd.businessId } : {}) });
 
-    if ("businessId" in cmd) await requireRole({ ...deps, caller, correlationId, log }, cmd.businessId, cmd.type);
+    const ctx: Ctx = { ...deps, caller, actor: { type: "member", uid: caller.uid }, correlationId, log };
+    if ("businessId" in cmd) await requireRole(ctx, cmd.businessId, cmd.type);
 
-    const ctx: Ctx = { ...deps, caller, correlationId, log };
     const run = handlers[cmd.type] as (ctx: Ctx, cmd: Command) => Promise<unknown>;
     const result = await run(ctx, cmd);
     log.info("command ok", { durationMs: Date.now() - started });
