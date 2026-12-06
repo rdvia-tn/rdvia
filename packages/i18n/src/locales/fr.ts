@@ -18,7 +18,7 @@ export const fr: Messages<typeof en> = {
     main: "Navigation principale",
     agenda: "Agenda",
     inbox: "Messages",
-    team: "Équipe",
+    team: "Utilisateurs",
     services: "Prestations",
     staff: "Équipe",
     hours: "Horaires",
@@ -304,7 +304,7 @@ export const fr: Messages<typeof en> = {
     },
   },
   team: {
-    title: "Équipe",
+    title: "Utilisateurs",
     intro:
       "Les membres de l'équipe voient l'agenda et répondent aux conversations. Seul le propriétaire modifie les réglages.",
     members: "Membres",

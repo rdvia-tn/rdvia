@@ -18,7 +18,7 @@ export const en = {
     main: "Main navigation",
     agenda: "Agenda",
     inbox: "Inbox",
-    team: "Team",
+    team: "Users",
     services: "Services",
     staff: "Staff",
     hours: "Opening hours",
@@ -300,7 +300,7 @@ export const en = {
     },
   },
   team: {
-    title: "Team",
+    title: "Users",
     intro: "Staff members see the agenda and answer conversations. Only the owner changes settings.",
     members: "Members",
     owner: "Owner",

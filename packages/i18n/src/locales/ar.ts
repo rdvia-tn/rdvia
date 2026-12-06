@@ -18,7 +18,7 @@ export const ar: Messages<typeof en> = {
     main: "التنقل الرئيسي",
     agenda: "المواعيد",
     inbox: "الرسائل",
-    team: "الفريق",
+    team: "المستخدمون",
     services: "الخدمات",
     staff: "الفريق",
     hours: "أوقات العمل",
@@ -300,7 +300,7 @@ export const ar: Messages<typeof en> = {
     },
   },
   team: {
-    title: "الفريق",
+    title: "المستخدمون",
     intro: "يرى أعضاء الفريق الأجندة ويردّون على المحادثات. المالك وحده يغيّر الإعدادات.",
     members: "الأعضاء",
     owner: "المالك",
