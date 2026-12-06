@@ -60,6 +60,8 @@ importers:
         specifier: 15.38.1
         version: 15.38.1(@types/node@26.6.11)(bare-buffer@3.7.4)
 
+  packages/shared: {}
+
 packages:
 
   '@apidevtools/json-schema-ref-parser@9.1.2':
