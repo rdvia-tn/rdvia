@@ -1,0 +1,35 @@
+{
+  "name": "@rdvia/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AI receptionist: LLM provider interface, Claude adapter, booking tools (contracts only), agent loop and eval set. Never touches the database.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./anthropic": {
+      "types": "./dist/adapters/anthropic.d.ts",
+      "default": "./dist/adapters/anthropic.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "eval": "pnpm run build && node evals/run.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
+    "@rdvia/shared": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4"
+  }
+}
