@@ -1,0 +1,46 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": { "display_phone_number": "21670000000", "phone_number_id": "106540352242922" },
+            "statuses": [
+              {
+                "id": "wamid.TEST-OUT-1",
+                "status": "delivered",
+                "timestamp": "1796551260",
+                "recipient_id": "21620123456"
+              },
+              {
+                "id": "wamid.TEST-OUT-2",
+                "status": "played",
+                "timestamp": "1796551261",
+                "recipient_id": "21620123456"
+              },
+              {
+                "id": "wamid.TEST-OUT-3",
+                "status": "failed",
+                "timestamp": "1796551262",
+                "recipient_id": "21620123456",
+                "errors": [
+                  {
+                    "code": 131049,
+                    "title": "This message was not delivered to maintain healthy ecosystem engagement.",
+                    "message": "This message was not delivered to maintain healthy ecosystem engagement.",
+                    "error_data": { "details": "test" },
+                    "href": "https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
