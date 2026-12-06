@@ -4,12 +4,13 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { onCall, onRequest } from "firebase-functions/https";
 import { setGlobalOptions } from "firebase-functions/options";
+import { FUNCTIONS_REGION } from "@rdvia/shared";
 import type { Deps } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { checkHealth } from "./health.js";
 import { createLogger } from "./log.js";
 
-setGlobalOptions({ region: "europe-west1", memory: "256MiB", maxInstances: 10 });
+setGlobalOptions({ region: FUNCTIONS_REGION, memory: "256MiB", maxInstances: 10 });
 
 initializeApp();
 const db = getFirestore();

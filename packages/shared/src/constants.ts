@@ -44,6 +44,9 @@ export const REASON_CATEGORIES = {
 } as const satisfies Record<BusinessType, readonly string[]>;
 export type ReasonCategory = (typeof REASON_CATEGORIES)[BusinessType][number];
 
+/** Cloud Functions region: same location as the Firestore database (europe-west1). */
+export const FUNCTIONS_REGION = "europe-west1";
+
 /** Default timezone for Tunisian businesses (IANA). */
 export const DEFAULT_TIMEZONE = "Africa/Tunis";
 
