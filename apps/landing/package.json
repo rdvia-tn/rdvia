@@ -1,0 +1,12 @@
+{
+  "name": "@rdvia/landing",
+  "private": true,
+  "description": "Static waitlist page (vanilla HTML/CSS/JS, no build step). Served by Firebase Hosting from this folder; package.json is never deployed.",
+  "scripts": {
+    "check": "node --check script.js && node --check i18n.js && node --check firebase-config.js && node --check firebase-client.js && htmlhint index.html && node scripts/check-i18n.cjs",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "htmlhint": "1.9.2"
+  }
+}

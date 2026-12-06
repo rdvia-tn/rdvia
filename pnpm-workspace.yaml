@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+  - services/*
+  - infra
+
+# Install scripts are opt-in (supply-chain hardening). Add a package here only after reading its script.
+onlyBuiltDependencies:
+  - protobufjs # firebase SDK: version check only
+  - re2 # firebase-tools (superstatic): native regex used by the Hosting emulator
+ignoredBuiltDependencies:
+  - "@firebase/util" # writes an autoinit defaults file for Firebase App Hosting; not used here

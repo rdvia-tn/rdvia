@@ -1,19 +1,35 @@
 # CLAUDE.md
 
-Rdvia waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. See README.md for setup.
+Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. See `README.md`, `docs/architecture.md` and `docs/adr/`.
+
+## Layout
+
+- `apps/landing`: live static page. Its own rules are in `apps/landing/CLAUDE.md` (vanilla only, no build step).
+- `packages/*`: pure TypeScript domain packages (`@rdvia/<name>`). No Firebase or vendor SDK imports outside adapter folders.
+- `services/functions` (Phase 1+): Cloud Functions 2nd gen, region `europe-west1`.
+- `infra/`: Firestore rules, rules tests, indexes, emulator and export scripts. `firebase.json` and `.firebaserc` stay at the repo root.
+- `docs/adr/`: MADR decisions. Structural changes need an ADR in the same PR.
 
 ## Conventions
-- Vanilla only: plain HTML, CSS and JS. No framework, no bundler, no build step. The Firebase JS SDK is loaded as ES modules from `https://www.gstatic.com/firebasejs/<version>/` (pinned in `firebase-client.js`; only app, firestore, app-check).
-- All user-facing copy lives in `i18n.js`, in all three languages (`en`, `fr`, `ar`). Arabic is right-to-left: use CSS logical properties, never hard-code left/right.
-- Never change the design, layout, copy or translations unless explicitly asked.
-- Analytics is GA4 via gtag only (consent-gated in `script.js`). Do not add Firebase Analytics.
-- The Firestore schema is enforced in `firestore.rules`. If you change the payload in `firebase-client.js`, change the rules and `tests/firestore.rules.test.mjs` with it.
-- Local asset URLs carry `?v=__VERSION__`; CI replaces it with the commit SHA. Keep it on any new local CSS/JS/SVG reference.
-- New third-party origins must be added to the CSP in `firebase.json`.
-- No secrets in the repo. The Firebase web config is public; service-account keys go in GitHub Secrets only.
-- Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `ci:`, `docs:`).
+
+- pnpm workspaces + Turborepo, Node 24, TypeScript strict (`tsconfig.base.json`), ESLint flat config, Prettier, Vitest. Pin dependency versions exactly.
+- Install scripts are opt-in: add a package to `onlyBuiltDependencies` in `pnpm-workspace.yaml` only after reading its script.
+- Multi-tenancy: every tenant record is scoped to a `businessId` (path `businesses/{businessId}/…`). Enforce it in `firestore.rules` and again in server code; take `businessId` from auth or the verified route, never from user or LLM input.
+- The LLM never writes to the database: agent tools validate input with zod and call domain functions.
+- Webhooks (Meta, payment gateway): verify the signature on the raw body first, then handle idempotently by provider event id.
+- WhatsApp: outside the customer-service window only pre-approved templates may be sent; model it in the domain, not in the adapter.
+- Privacy (Tunisian Organic Law 2004-63 / INPDP): store the minimum, no medical details (reason category only), record consent, support per-client export and deletion. Never log phone numbers or message bodies in clear.
+- Logging: structured JSON with `correlationId`, `businessId`, `conversationId`. Retries with backoff, dead-letter for failed tasks.
+- Firestore schema changes: update `infra/firestore.rules` and its emulator tests in the same commit. Every collection has rules tests.
+- Never invent third-party API details (WhatsApp Cloud API, payment gateways, Firebase limits): check the official docs and link them.
+- No secrets in the repo. The Firebase web config is public; service-account keys go in GitHub Secrets, runtime keys in Secret Manager. Document every variable in a `.env.example`.
+- Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `ci:`, `docs:`, `refactor:`), one logical change each. One branch and PR per phase (`feat/phase-N-…`).
+- Ask before anything costly or hard to undo: creating Firebase projects or databases, billing, `firebase deploy` to prod, GitHub settings or secrets, deleting files that are not moved.
 
 ## Commands
-- `npm test`: Firestore rules tests (starts the emulator; needs Java 21+)
-- `npm run check`: JS syntax, htmlhint, i18n keys
-- `npm run dev`: emulators (page at http://127.0.0.1:5000, UI at http://127.0.0.1:4000)
+
+- `pnpm install`
+- `pnpm dev`: emulators (page http://127.0.0.1:5000, UI http://127.0.0.1:4000)
+- `pnpm test`: Vitest + Firestore rules tests (emulator; needs Java 21+)
+- `pnpm lint` / `pnpm typecheck` / `pnpm check` / `pnpm build` / `pnpm format:check`
+- One package: `pnpm --filter @rdvia/<name> <task>`

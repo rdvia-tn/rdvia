@@ -5,3 +5,7 @@ waitlist-*.csv
 service-account*.json
 firestore-debug.log
 firebase.dev.json
+.turbo/
+dist/
+coverage/
+*.tsbuildinfo

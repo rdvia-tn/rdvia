@@ -1,4 +1,4 @@
-# On push to main: checks + Firestore rules tests, then deploy Firestore rules and Hosting (live).
+# On push to main: CI, then deploy Firestore rules and Hosting (live).
 name: Deploy to Firebase (live)
 
 on:
@@ -14,26 +14,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - uses: actions/setup-java@v4 # Firestore emulator
-        with:
-          distribution: temurin
-          java-version: 21
-      - run: npm ci
-      - name: Checks (JS syntax, HTML lint, i18n keys)
-        run: npm run check
-      - name: Firestore rules tests (emulator)
-        run: npm test
+  ci:
+    uses: ./.github/workflows/ci.yml
 
   deploy:
-    needs: test
+    needs: ci
     # Live deploys only from main (a manual run can pick any ref); skipped until the project variable is set.
     if: github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT_ID != ''
     runs-on: ubuntu-latest
@@ -42,11 +27,12 @@ jobs:
       checks: write
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Deploy Firestore rules
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -55,9 +41,9 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
-          npx firebase deploy --only firestore:rules --project "$PROJECT_ID" --non-interactive
+          pnpm --filter @rdvia/infra exec firebase deploy --only firestore:rules --project "$PROJECT_ID" --non-interactive
       - name: Stamp asset versions (cache busting)
-        run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" index.html script.js firebase-client.js
+        run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

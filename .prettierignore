@@ -1,0 +1,12 @@
+# Landing page and existing infra scripts/tests are kept as written (no reformat, no history noise).
+apps/landing/
+infra/scripts/
+infra/tests/
+infra/firestore.rules
+
+pnpm-lock.yaml
+node_modules/
+dist/
+coverage/
+.turbo/
+firebase.dev.json

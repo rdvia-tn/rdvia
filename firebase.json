@@ -1,19 +1,15 @@
 {
   "hosting": {
-    "public": ".",
+    "public": "apps/landing",
     "cleanUrls": true,
     "ignore": [
       "**/*.json",
-      ".firebaserc",
-      "firestore.rules",
-      "firestore.indexes.json",
       "**/.*",
       "**/.*/**",
       "**/node_modules/**",
       "README.md",
       "CLAUDE.md",
       "scripts/**",
-      "tests/**",
       "*.log",
       "*.csv"
     ],
@@ -71,8 +67,8 @@
   "firestore": {
     "database": "(default)",
     "location": "europe-west1",
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
+    "rules": "infra/firestore.rules",
+    "indexes": "infra/firestore.indexes.json"
   },
   "emulators": {
     "singleProjectMode": true,

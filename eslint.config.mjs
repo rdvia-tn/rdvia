@@ -1,0 +1,54 @@
+// ESLint flat config for the whole monorepo.
+import js from "@eslint/js";
+import prettier from "eslint-config-prettier";
+import { defineConfig, globalIgnores } from "eslint/config";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+export default defineConfig([
+  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/", "**/.turbo/", "firebase.dev.json"]),
+
+  // Landing page: vanilla browser JS, linted as written (never auto-fixed or reformatted, see apps/landing/CLAUDE.md).
+  {
+    files: ["apps/landing/*.js"],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: { ...globals.browser } },
+    rules: { "no-unused-vars": ["error", { caughtErrors: "none" }] }, // existing style: `catch (e) { /* ignore */ }`
+  },
+  {
+    files: ["apps/landing/firebase-config.js", "apps/landing/firebase-client.js"],
+    languageOptions: { sourceType: "module" },
+  },
+
+  // Node scripts and tests (plain JS).
+  {
+    files: ["**/*.cjs"],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: { ...globals.node } },
+  },
+  {
+    files: ["**/*.mjs"],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.node } },
+  },
+
+  // Scoped exceptions for existing code (kept as written in Phase 0).
+  { files: ["apps/landing/scripts/check-i18n.cjs"], languageOptions: { globals: { window: "readonly" } } }, // loads i18n.js via a fake window
+  { files: ["infra/scripts/export-waitlist.mjs"], rules: { "no-control-regex": "off" } }, // CSV formula-injection guard matches control chars on purpose
+
+  // TypeScript: strict + type-aware rules.
+  {
+    files: ["**/*.ts", "**/*.tsx"],
+    extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+    },
+  },
+
+  // Formatting is Prettier's job.
+  prettier,
+]);
