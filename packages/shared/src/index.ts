@@ -1,2 +1,7 @@
-// @rdvia/shared: domain types, zod schemas and constants. Intentionally empty until Phase 1.
-export {};
+// @rdvia/shared: domain constants, zod schemas, stored record shapes and the command API.
+// Pure TypeScript: no Firebase or vendor SDK imports.
+export * from "./constants.js";
+export * from "./phone.js";
+export * from "./schemas.js";
+export * from "./records.js";
+export * from "./commands.js";
