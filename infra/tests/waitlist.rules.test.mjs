@@ -1,6 +1,6 @@
-// Firestore rules tests. Run with: npm test (starts the Firestore emulator).
+// Firestore rules tests for the landing page waitlist. Run with: pnpm test:rules (starts the Firestore emulator).
 import { readFileSync } from "node:fs";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, Timestamp } from "firebase/firestore";
 
@@ -24,13 +24,13 @@ const valid = (over = {}) => ({
 const without = (key) => { const d = valid(); delete d[key]; return d; };
 const ref = (id = PHONE) => doc(db, "waitlist", id);
 
-before(async () => {
+beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: "demo-rdvia",
     firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8") }
   });
 });
-after(async () => { await env?.cleanup(); });
+afterAll(async () => { await env?.cleanup(); });
 beforeEach(async () => {
   await env.clearFirestore();
   db = env.unauthenticatedContext().firestore();

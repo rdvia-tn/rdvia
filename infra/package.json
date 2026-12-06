@@ -7,13 +7,14 @@
     "dev": "node scripts/dev-config.mjs && cd .. && firebase emulators:start --project demo-rdvia --config firebase.dev.json",
     "lint": "eslint .",
     "check": "node --check scripts/dev-config.mjs && node --check scripts/export-waitlist.mjs",
-    "test": "cd .. && firebase emulators:exec --only firestore --project demo-rdvia \"node --test infra/tests/*.test.mjs\"",
+    "test": "cd .. && firebase emulators:exec --only firestore --project demo-rdvia \"pnpm --filter @rdvia/infra exec vitest run\"",
     "export": "node scripts/export-waitlist.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
     "firebase": "13.4.0",
     "firebase-admin": "14.5.1",
-    "firebase-tools": "15.38.1"
+    "firebase-tools": "15.38.1",
+    "vitest": "5.1.2"
   }
 }

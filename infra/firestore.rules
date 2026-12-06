@@ -1,7 +1,10 @@
 rules_version = '2';
 
-// Waitlist: browsers may only CREATE one well-formed sign-up per WhatsApp number.
-// No client can read, list, update or delete. Export with the Admin SDK (scripts/export-waitlist.mjs).
+// Deny by default. Two areas:
+//  - waitlist: the landing page may only CREATE one well-formed sign-up per WhatsApp number.
+//  - businesses/{businessId}/...: tenant data. Members READ their own business (role from the `r` custom
+//    claim, set by the `api` function). Clients never WRITE tenant data: every write goes through the `api`
+//    callable function, which validates, authorises against the members doc and writes an audit entry.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -10,10 +13,64 @@ service cloud.firestore {
       allow read, update, delete: if false;  // a duplicate number is an update => denied
     }
 
+    match /businesses/{businessId} {
+      allow get: if isMember(businessId);
+      allow list, write: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
+      match /services/{serviceId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
+      match /staff/{staffId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
+      match /exceptions/{exceptionId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
+      match /clients/{clientId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
+      match /appointments/{appointmentId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
+      match /auditLog/{entryId} {
+        allow read: if isOwner(businessId);
+        allow write: if false;
+      }
+      match /slotLocks/{lockId} {
+        allow read, write: if false;  // server only (double-booking guard)
+      }
+    }
+
     // Deny everything else.
     match /{document=**} {
       allow read, write: if false;
     }
+
+    // ---------- tenant helpers ----------
+
+    // Role of the caller in a business ('owner' | 'staff'), or null.
+    function role(businessId) {
+      return request.auth == null ? null : request.auth.token.get('r', {}).get(businessId, null);
+    }
+
+    function isMember(businessId) {
+      return role(businessId) in ['owner', 'staff'];
+    }
+
+    function isOwner(businessId) {
+      return role(businessId) == 'owner';
+    }
+
+    // ---------- waitlist ----------
 
     function isValidSignup(id, d) {
       let required = ['whatsapp', 'business_type', 'business_name', 'email', 'consent',
