@@ -31,7 +31,7 @@ Chosen option: **pnpm workspaces + Turborepo**.
 
 | Tool       | Version (pinned exactly)                                             | Notes                                                                                                                                                        |
 | ---------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Node       | 24 LTS (`.nvmrc`, `engines >=24.12`, `engine-strict`)                | Tooling and CI. The Cloud Functions runtime is chosen in Phase 1 from the official runtime support list.                                                     |
+| Node       | 24 LTS (`.nvmrc`, `engines >=24.12`, `engine-strict`)                | Tooling and CI. The Cloud Functions runtime is Node 24 too (ADR-0005).                                                                                       |
 | pnpm       | 10.34.9 via `packageManager`                                         | Strict `node_modules` (no phantom deps). Install scripts are opt-in through `onlyBuiltDependencies` in `pnpm-workspace.yaml`.                                |
 | Turborepo  | 2.11.14                                                              | Tasks: `build`, `typecheck`, `lint`, `check`, `test`. Local cache only.                                                                                      |
 | TypeScript | 6.0.3                                                                | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, NodeNext. Not 7.x yet: `typescript-eslint` 8.74 supports `<6.1`. |
