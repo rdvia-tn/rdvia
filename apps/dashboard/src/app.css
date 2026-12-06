@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* Brand colours match the landing page (apps/landing/style.css). Fonts are self-hosted (@fontsource). */
+@theme {
+  --color-brand: #0f766e;
+  --color-brand-dark: #0b5e58;
+  --color-brand-soft: #e6f2f1;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Arabic UI: Cairo, as on the landing page. Layout flips through dir="rtl" and logical utilities (ms-, pe-, start-…). */
+:root:lang(ar) {
+  --font-sans: "Cairo Variable", "Segoe UI", Tahoma, sans-serif;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}

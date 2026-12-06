@@ -1,0 +1,81 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { useTranslation } from "react-i18next";
+import { AgendaPage } from "./agenda/AgendaPage";
+import { AuthProvider, useAuth } from "./auth/AuthProvider";
+import { LoginPage } from "./auth/LoginPage";
+import { BusinessProvider, useBusiness } from "./business/BusinessProvider";
+import { Alert, Button, Spinner } from "./components/ui";
+import { Layout } from "./Layout";
+import { firebase } from "./lib/firebase";
+import { OnboardingPage } from "./onboarding/OnboardingPage";
+import { HoursPage, ServicesPage, StaffPage } from "./settings/pages";
+
+export function App() {
+  const { t } = useTranslation();
+  if (!firebase) {
+    return (
+      <div className="mx-auto max-w-lg p-8">
+        <Alert>{t("app.configMissing")}</Alert>
+      </div>
+    );
+  }
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AuthGate />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
+
+function AuthGate() {
+  const { state } = useAuth();
+  if (state.status === "loading") return <Spinner />;
+  if (state.status === "signedOut") return <LoginPage />;
+  return (
+    <BusinessProvider>
+      <AppRoutes />
+    </BusinessProvider>
+  );
+}
+
+/** Onboarding until the business is set up, then the dashboard. Settings pages are owner-only. */
+function AppRoutes() {
+  const { t } = useTranslation();
+  const { signOut } = useAuth();
+  const { businessId, business, services, staff, role, error } = useBusiness();
+
+  if (error || (businessId && business === null)) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col gap-4 p-8">
+        <Alert>{t(error ? "errors.permission" : "errors.domain.not_found")}</Alert>
+        <Button onClick={() => void signOut()}>{t("nav.signOut")}</Button>
+      </div>
+    );
+  }
+  if (businessId && (!business || !services || !staff)) return <Spinner />;
+
+  if (!business?.onboarded) {
+    return (
+      <Routes>
+        <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="*" element={<Navigate to="/onboarding" replace />} />
+      </Routes>
+    );
+  }
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/agenda" element={<AgendaPage />} />
+        {role === "owner" && (
+          <>
+            <Route path="/services" element={<ServicesPage />} />
+            <Route path="/staff" element={<StaffPage />} />
+            <Route path="/hours" element={<HoursPage />} />
+          </>
+        )}
+        <Route path="*" element={<Navigate to="/agenda" replace />} />
+      </Route>
+    </Routes>
+  );
+}

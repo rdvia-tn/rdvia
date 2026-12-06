@@ -9,3 +9,7 @@ firebase.dev.json
 dist/
 coverage/
 *.tsbuildinfo
+
+# Local env overrides (real project config, never committed)
+.env.local
+.env.*.local

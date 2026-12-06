@@ -4,10 +4,11 @@ Rdvia is an AI receptionist for small businesses in Tunisia (first verticals: de
 
 This document is the target design. Each section says what exists today and what is planned; decisions and trade-offs are in [`docs/adr/`](adr/).
 
-| Status      | Meaning                                   |
-| ----------- | ----------------------------------------- |
-| **Live**    | Deployed today                            |
-| **Phase N** | Planned for that phase (one PR per phase) |
+| Status      | Meaning                                                       |
+| ----------- | ------------------------------------------------------------- |
+| **Live**    | Deployed today                                                |
+| **Built**   | Implemented and tested locally on the emulators, not deployed |
+| **Phase N** | Planned for that phase (one PR per phase)                     |
 
 ## System context
 
@@ -28,9 +29,9 @@ flowchart LR
 
   subgraph GCP["Firebase / Google Cloud (europe-west1)"]
     landing["Hosting: landing<br/>(Live)"]
-    dash["Hosting: dashboard<br/>(Phase 1)"]
-    auth["Firebase Auth<br/>(Phase 1)"]
-    fn["Cloud Functions 2nd gen<br/>webhooks, agent, domain commands<br/>(Phase 1-3)"]
+    dash["Hosting: dashboard<br/>(Built, not deployed)"]
+    auth["Firebase Auth<br/>(Built)"]
+    fn["Cloud Functions 2nd gen<br/>domain commands (Built),<br/>webhooks, agent (Phase 2-3)"]
     tasks["Cloud Tasks + Scheduler<br/>reminders, retries<br/>(Phase 3)"]
     fs[("Firestore<br/>(Live: waitlist)")]
     sm["Secret Manager"]
@@ -60,20 +61,20 @@ flowchart LR
 
 ## Repository layout
 
-| Path                           | What                                                                            | Status                             |
-| ------------------------------ | ------------------------------------------------------------------------------- | ---------------------------------- |
-| `apps/landing`                 | Static waitlist page, EN/FR/AR, vanilla HTML/CSS/JS, no build step              | **Live**                           |
-| `apps/dashboard`               | Owner web app: React + Vite + TS + Tailwind (logical properties, RTL) + i18next | Phase 1                            |
-| `apps/mobile`                  | Expo app: push notifications, today's agenda, handoff replies                   | Phase 5                            |
-| `services/functions`           | Cloud Functions 2nd gen, `europe-west1`                                         | Phase 1-3                          |
-| `packages/shared`              | Domain types, zod schemas, constants                                            | Empty (Phase 0), filled in Phase 1 |
-| `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                         | Phase 1                            |
-| `packages/agent`               | LLM orchestration: prompts, tool definitions, guardrails, eval fixtures         | Phase 2                            |
-| `packages/channels`            | `ChannelProvider` + adapters (WhatsApp first, voice later)                      | Phase 2                            |
-| `packages/payments`            | `PaymentProvider` + adapters (a Tunisian gateway first)                         | Phase 3                            |
-| `packages/i18n`                | Shared translations for the dashboard and the agent's fixed messages            | Phase 1                            |
-| `infra`                        | Firestore rules + tests, indexes, emulator config script, waitlist export       | **Live**                           |
-| `firebase.json`, `.firebaserc` | Firebase CLI config (repo root, see ADR-0003)                                   | **Live**                           |
+| Path                           | What                                                                                          | Status                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `apps/landing`                 | Static waitlist page, EN/FR/AR, vanilla HTML/CSS/JS, no build step                            | **Live**                                |
+| `apps/dashboard`               | Owner web app: React + Vite + TS + Tailwind (logical properties, RTL) + i18next               | **Built** (Phase 1)                     |
+| `apps/mobile`                  | Expo app: push notifications, today's agenda, handoff replies                                 | Phase 5                                 |
+| `services/functions`           | Cloud Functions 2nd gen, Node 24, `europe-west1`: `api` command callable, `health` (ADR-0005) | **Built** (Phase 1); webhooks Phase 2-3 |
+| `packages/shared`              | Domain constants, zod schemas, record shapes, command API                                     | **Built** (Phase 1)                     |
+| `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                                       | **Built** (Phase 1)                     |
+| `packages/agent`               | LLM orchestration: prompts, tool definitions, guardrails, eval fixtures                       | Phase 2                                 |
+| `packages/channels`            | `ChannelProvider` + adapters (WhatsApp first, voice later)                                    | Phase 2                                 |
+| `packages/payments`            | `PaymentProvider` + adapters (a Tunisian gateway first)                                       | Phase 3                                 |
+| `packages/i18n`                | Translations (en, fr, ar) for the dashboard; later the agent's fixed messages                 | **Built** (Phase 1)                     |
+| `infra`                        | Firestore rules + tests, indexes, emulator config script, waitlist export                     | **Live**                                |
+| `firebase.json`, `.firebaserc` | Firebase CLI config (repo root, see ADR-0003)                                                 | **Live**                                |
 
 Dependency direction: `apps/*` and `services/*` depend on `packages/*`; `packages/scheduling`, `packages/agent` and `packages/shared` never import Firebase or vendor SDKs (ADR-0004). Vendor SDKs live only in adapter folders.
 
@@ -111,27 +112,52 @@ sequenceDiagram
 
 Agent tools (ADR-0004): `check_availability`, `create_booking`, `reschedule_booking`, `cancel_booking`, `request_deposit`, `get_business_info`, `handoff_to_human`. The LLM never writes to Firestore: each tool validates its input with zod and calls the same domain functions the dashboard uses.
 
-## Data model, first version
+## Data model
 
-Tenant data lives under `businesses/{businessId}/…`, so the tenant is part of every document path. Security rules check that the caller is a member of that business with the right role; server code receives `businessId` from the authenticated context or the verified webhook route, never from user or LLM input. Field lists are a starting point; the zod schemas in `packages/shared` and `infra/firestore.rules` become the source of truth in Phase 1.
+Tenant data lives under `businesses/{businessId}/…`, so the tenant is part of every document path. Security rules let members of a business read its documents; all writes go through the `api` function, which checks the caller's role in the `members` document and writes an audit entry. Server code receives `businessId` from the verified command (checked against the caller's membership) or, from Phase 2, the verified webhook route, never from LLM output. The zod schemas and record types in `packages/shared` and `infra/firestore.rules` are the source of truth; decisions are in ADR-0006.
 
-| Collection (path)                           | Key fields                                                                                                                                                                                            | Notes                                                                                                                                          |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `waitlist/{e164}`                           | whatsapp, business_type, business_name, email, consent, language, page, referrer, utm_*, created_at                                                                                                   | **Live.** Create-only from the landing page; see [`apps/landing/README.md`](../apps/landing/README.md).                                        |
-| `businesses/{businessId}`                   | name, type (`dentist` \| `salon` \| `clinic` \| `garage` \| `gym`), timezone (`Africa/Tunis`), languages, WhatsApp number id, plan                                                                    |                                                                                                                                                |
-| `…/members/{uid}`                           | role (`owner` \| `staff`), staffId?, invitedAt                                                                                                                                                        | Source of truth for roles; mirrored to Auth custom claims.                                                                                     |
-| `…/services/{serviceId}`                    | name (per language), durationMin, bufferMin, price (millimes), deposit rule (none / fixed / percent), active                                                                                          | Money as integer millimes (1 TND = 1000 millimes).                                                                                             |
-| `…/staff/{staffId}`                         | name, serviceIds, working hours override                                                                                                                                                              | Bookable resources (people, chairs, rooms).                                                                                                    |
-| `…/openingHours/{weekday}`                  | intervals `[{start, end}]` in local time                                                                                                                                                              |                                                                                                                                                |
-| `…/exceptions/{date}`                       | closed or special intervals, label (holiday, Ramadan hours)                                                                                                                                           |                                                                                                                                                |
-| `…/clients/{clientId}`                      | phoneE164, name?, preferredLanguage, consent `{channel, granted, at, source}`, noShowCount                                                                                                            | No medical details. Export and delete per client.                                                                                              |
-| `…/appointments/{appointmentId}`            | clientId, serviceId, staffId, start/end (UTC), status (`pending_deposit` \| `confirmed` \| `cancelled` \| `completed` \| `no_show`), reasonCategory, channel, createdBy (`ai` \| `staff` \| `client`) | `reasonCategory` is a fixed list per vertical, never free text. Double booking prevented by a transaction with slot-lock documents (ADR-0003). |
-| `…/conversations/{conversationId}`          | clientId, channel, lastInboundAt, state (`ai` \| `handoff` \| `closed`), language                                                                                                                     | `lastInboundAt` drives the WhatsApp customer-service window.                                                                                   |
-| `…/conversations/{id}/messages/{messageId}` | direction, author (`client` \| `ai` \| `staff`), kind (`session` \| `template`), text / template ref, providerMessageId, status                                                                       |                                                                                                                                                |
-| `…/reminders/{reminderId}`                  | appointmentId, offset (24 h, 2 h), template, taskName, status, attempts                                                                                                                               | One Cloud Task per reminder.                                                                                                                   |
-| `…/payments/{paymentId}`                    | appointmentId, amount (millimes), provider, providerRef, status, events[]                                                                                                                             | Updated only from verified, idempotent gateway webhooks.                                                                                       |
-| `…/auditLog/{entryId}`                      | actor (uid / `ai` / `system`), action, target, at, correlationId                                                                                                                                      | Append-only.                                                                                                                                   |
-| `processedEvents/{provider}_{eventId}`      | at, expiresAt                                                                                                                                                                                         | Idempotency keys for webhooks; TTL cleanup. Server-only.                                                                                       |
+| Collection (path)                           | Key fields                                                                                                                                                                                                                             | Status / notes                                                                                                                                                                              |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `waitlist/{e164}`                           | whatsapp, business_type, business_name, email, consent, language, page, referrer, utm_*, created_at                                                                                                                                    | **Live.** Create-only from the landing page; see [`apps/landing/README.md`](../apps/landing/README.md).                                                                                     |
+| `businesses/{businessId}`                   | name, type (`clinic` \| `dentist` \| `salon` \| `garage` \| `gym`), defaultLanguage, phone, timezone (`Africa/Tunis`), openingHours (ISO weekday → intervals), settings (slotStepMin, minNoticeMin, maxDaysAhead), onboarded, ownerUid | **Built.** WhatsApp number id and plan arrive in Phase 2.                                                                                                                                   |
+| `…/members/{uid}`                           | role (`owner` \| `staff`), email                                                                                                                                                                                                       | **Built.** Source of truth for roles; mirrored to the `r` custom claim for rules.                                                                                                           |
+| `…/services/{serviceId}`                    | name (per language), durationMin, bufferMin, priceMillimes, deposit (none / fixed / percent), active                                                                                                                                   | **Built.** Money as integer millimes (1 TND = 1000 millimes).                                                                                                                               |
+| `…/staff/{staffId}`                         | name, serviceIds, hours (own weekly hours or null = opening hours, always capped by them), active                                                                                                                                      | **Built.** Bookable resources (people, chairs, rooms).                                                                                                                                      |
+| `…/exceptions/{exceptionId}`                | label, from, to (local dates), closed, intervals                                                                                                                                                                                       | **Built** (API and agenda; no editing screen yet). Holidays, Ramadan hours.                                                                                                                 |
+| `…/clients/{clientId}`                      | name, phone (E.164), preferredLanguage, consent `{whatsapp: {granted, at, source}}`                                                                                                                                                    | **Built.** No medical details. Export and delete per client (deletion anonymises appointments).                                                                                             |
+| `…/appointments/{appointmentId}`            | clientId, clientName, serviceId, staffId, startAt, endAt, blockedUntil (UTC), status (`pending_deposit` \| `confirmed` \| `cancelled` \| `completed` \| `no_show`), reasonCategory, channel, createdBy, lockIds                        | **Built.** `reasonCategory` is a fixed list per vertical, never free text.                                                                                                                  |
+| `…/slotLocks/{staffId}_{yyyyMMddHHmm}`      | appointmentId, staffId, createdAt                                                                                                                                                                                                      | **Built.** Server only. One per staff member and 5-minute unit (UTC), created in the booking transaction so overlapping bookings conflict; deleted when the appointment stops being active. |
+| `…/auditLog/{entryId}`                      | actor (member uid / `ai` / `system`), action, target, correlationId, at                                                                                                                                                                | **Built.** Append-only, written by the functions; owners can read.                                                                                                                          |
+| `…/conversations/{conversationId}`          | clientId, channel, lastInboundAt, state (`ai` \| `handoff` \| `closed`), language                                                                                                                                                      | Phase 2. `lastInboundAt` drives the WhatsApp customer-service window.                                                                                                                       |
+| `…/conversations/{id}/messages/{messageId}` | direction, author (`client` \| `ai` \| `staff`), kind (`session` \| `template`), text / template ref, providerMessageId, status                                                                                                        | Phase 2.                                                                                                                                                                                    |
+| `…/reminders/{reminderId}`                  | appointmentId, offset (24 h, 2 h), template, taskName, status, attempts                                                                                                                                                                | Phase 3. One Cloud Task per reminder.                                                                                                                                                       |
+| `…/payments/{paymentId}`                    | appointmentId, amount (millimes), provider, providerRef, status, events[]                                                                                                                                                              | Phase 3. Updated only from verified, idempotent gateway webhooks.                                                                                                                           |
+| `processedEvents/{provider}_{eventId}`      | at, expiresAt                                                                                                                                                                                                                          | Phase 2. Idempotency keys for webhooks; TTL cleanup. Server-only.                                                                                                                           |
+
+## Dashboard command flow (Phase 1)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant D as Dashboard
+  participant A as Firebase Auth
+  participant C as api callable
+  participant S as @rdvia/scheduling
+  participant F as Firestore
+
+  D->>A: sign in (email/password), ID token with r claim
+  D->>F: live reads under businesses/{id} (rules: member of the business)
+  D->>D: validate command with the shared zod schema
+  D->>C: { type: "appointment.create", businessId, … }
+  C->>C: zod validation, role from members/{uid}
+  C->>F: load schedule (hours, exceptions, staff, bookings of the day)
+  C->>S: checkBooking (hours, buffers, overlaps, policy)
+  C->>F: transaction: slot locks + client + appointment + audit
+  C-->>D: { appointmentId } or HttpsError (details.code, correlationId)
+  F-->>D: snapshot updates the agenda
+```
+
+The agent tools (Phase 2) call the same commands with `businessId` injected from the server context.
 
 ## Cross-cutting rules
 
@@ -154,11 +180,11 @@ Measured from Cloud Monitoring (request latency, log-based metrics). Alerting an
 
 ## Environments
 
-| Environment | Firebase project                    | Use                                          |
-| ----------- | ----------------------------------- | -------------------------------------------- |
-| local       | `demo-rdvia` (emulators only)       | `pnpm dev`, tests, CI                        |
-| dev         | to create (Phase 1, needs approval) | Integration with real providers in test mode |
-| staging     | to create (Phase 1, needs approval) | Release candidate, preview channels          |
-| prod        | `rdvia-b824f` today (to confirm)    | Live landing page                            |
+| Environment | Firebase project              | Use                                                      |
+| ----------- | ----------------------------- | -------------------------------------------------------- |
+| local       | `demo-rdvia` (emulators only) | `pnpm dev`, tests, CI                                    |
+| dev         | to create (needs approval)    | Integration with real providers in test mode             |
+| staging     | to create (needs approval)    | Release candidate, preview channels                      |
+| prod        | `rdvia-b824f`                 | Live landing page; dashboard and functions once deployed |
 
-Every variable a service needs is documented in a `.env.example` next to it (from Phase 1, when the first service needs one). Secrets never go in `.env` files that are committed.
+Every variable a service needs is documented in a `.env.example` next to it (today: `apps/dashboard/.env.example`; the functions read none yet). Local development uses `apps/dashboard/.env.emulator` (demo project, no real keys). Secrets never go in `.env` files that are committed.

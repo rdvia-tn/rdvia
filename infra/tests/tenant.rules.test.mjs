@@ -1,0 +1,112 @@
+// Firestore rules tests for tenant data under businesses/{businessId}. Run with: pnpm test:rules.
+// Clients only read their own business (role claim `r`), never write: writes go through the `api` function.
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
+
+const A = "bizA";
+const B = "bizB";
+const SUBCOLLECTIONS = ["members", "services", "staff", "exceptions", "clients", "appointments"];
+let env;
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-rdvia",
+    firestore: { rules: readFileSync(new URL("../firestore.rules", import.meta.url), "utf8") },
+  });
+});
+afterAll(async () => {
+  await env?.cleanup();
+});
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    for (const biz of [A, B]) {
+      await setDoc(doc(db, "businesses", biz), { name: biz });
+      for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks"]) {
+        await setDoc(doc(db, "businesses", biz, sub, "doc1"), { v: 1 });
+      }
+    }
+  });
+});
+
+const as = (uid, roles) => env.authenticatedContext(uid, roles ? { r: roles } : {}).firestore();
+const owner = () => as("owner", { [A]: "owner" });
+const staff = () => as("staff", { [A]: "staff" });
+const ownerOfB = () => as("other", { [B]: "owner" });
+const noClaims = () => as("nobody");
+const anon = () => env.unauthenticatedContext().firestore();
+
+describe("business document", () => {
+  test("members can get their business", async () => {
+    await assertSucceeds(getDoc(doc(owner(), "businesses", A)));
+    await assertSucceeds(getDoc(doc(staff(), "businesses", A)));
+  });
+  test("other tenants, users without claims and anonymous users cannot", async () => {
+    await assertFails(getDoc(doc(ownerOfB(), "businesses", A)));
+    await assertFails(getDoc(doc(noClaims(), "businesses", A)));
+    await assertFails(getDoc(doc(anon(), "businesses", A)));
+  });
+  test("a forged role value is not accepted", async () => {
+    await assertFails(getDoc(doc(as("x", { [A]: "admin" }), "businesses", A)));
+  });
+  test("nobody can list businesses", async () => {
+    await assertFails(getDocs(collection(owner(), "businesses")));
+  });
+  test("clients cannot write the business document", async () => {
+    await assertFails(setDoc(doc(owner(), "businesses", A), { name: "x" }));
+    await assertFails(updateDoc(doc(owner(), "businesses", A), { onboarded: true }));
+    await assertFails(deleteDoc(doc(owner(), "businesses", A)));
+    await assertFails(setDoc(doc(noClaims(), "businesses", "new"), { name: "x" }));
+  });
+});
+
+describe.each(SUBCOLLECTIONS)("businesses/{id}/%s", (sub) => {
+  test("owner and staff of the business can get and list", async () => {
+    for (const db of [owner(), staff()]) {
+      await assertSucceeds(getDoc(doc(db, "businesses", A, sub, "doc1")));
+      await assertSucceeds(getDocs(collection(db, "businesses", A, sub)));
+    }
+  });
+  test("other tenants and anonymous users cannot read", async () => {
+    await assertFails(getDoc(doc(ownerOfB(), "businesses", A, sub, "doc1")));
+    await assertFails(getDocs(collection(ownerOfB(), "businesses", A, sub)));
+    await assertFails(getDocs(collection(anon(), "businesses", A, sub)));
+  });
+  test("nobody can write from a client, not even the owner", async () => {
+    await assertFails(setDoc(doc(owner(), "businesses", A, sub, "new"), { v: 1 }));
+    await assertFails(updateDoc(doc(owner(), "businesses", A, sub, "doc1"), { v: 2 }));
+    await assertFails(deleteDoc(doc(owner(), "businesses", A, sub, "doc1")));
+  });
+});
+
+describe("audit log", () => {
+  test("only owners can read", async () => {
+    await assertSucceeds(getDocs(collection(owner(), "businesses", A, "auditLog")));
+    await assertFails(getDocs(collection(staff(), "businesses", A, "auditLog")));
+    await assertFails(getDocs(collection(ownerOfB(), "businesses", A, "auditLog")));
+  });
+  test("is append-only from the server: no client writes", async () => {
+    await assertFails(setDoc(doc(owner(), "businesses", A, "auditLog", "x"), { action: "fake" }));
+    await assertFails(deleteDoc(doc(owner(), "businesses", A, "auditLog", "doc1")));
+  });
+});
+
+describe("server-only data", () => {
+  test("slot locks are not readable or writable by clients", async () => {
+    await assertFails(getDocs(collection(owner(), "businesses", A, "slotLocks")));
+    await assertFails(setDoc(doc(owner(), "businesses", A, "slotLocks", "x"), { a: 1 }));
+  });
+  test("unknown subcollections and top-level collections are denied", async () => {
+    await assertFails(getDocs(collection(owner(), "businesses", A, "secrets")));
+    await assertFails(getDoc(doc(owner(), "_health", "ping")));
+    await assertFails(setDoc(doc(owner(), "anything", "x"), { a: 1 }));
+  });
+});
+
+test("fixture sanity: rules file mentions every tenant subcollection", () => {
+  const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+  for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks"]) expect(rules).toContain(`/${sub}/`);
+});

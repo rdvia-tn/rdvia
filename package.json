@@ -7,7 +7,7 @@
     "node": ">=24.12.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @rdvia/infra dev",
+    "dev": "turbo run build --filter=@rdvia/functions... --filter=@rdvia/dashboard^... && concurrently --kill-others --names functions,emulators,dashboard --prefix-colors blue,magenta,green \"pnpm --filter @rdvia/functions dev\" \"pnpm --filter @rdvia/infra dev\" \"pnpm --filter @rdvia/dashboard dev\"",
     "build": "turbo run build",
     "check": "turbo run check",
     "lint": "turbo run lint",
@@ -21,8 +21,11 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.4",
+    "@vitest/coverage-v8": "5.1.2",
+    "concurrently": "10.1.0",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.0",
     "prettier": "3.10.2",
     "turbo": "2.11.14",

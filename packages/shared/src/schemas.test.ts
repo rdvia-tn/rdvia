@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import { REASON_CATEGORIES, BUSINESS_TYPES } from "./constants.js";
+import {
+  depositRuleSchema,
+  exceptionInputSchema,
+  localIntervalSchema,
+  localizedTextSchema,
+  reasonCategorySchema,
+  serviceInputSchema,
+  staffInputSchema,
+  waitlistSignupSchema,
+  weeklyHoursSchema,
+} from "./schemas.js";
+import { commandSchema, OWNER_ONLY_COMMANDS } from "./commands.js";
+
+const service = {
+  name: { fr: "Détartrage" },
+  durationMin: 30,
+  bufferMin: 10,
+  priceMillimes: 60_000,
+  deposit: { type: "none" as const },
+  active: true,
+};
+
+describe("localIntervalSchema", () => {
+  it("accepts aligned intervals, including 24:00 as end", () => {
+    expect(localIntervalSchema.safeParse({ start: "09:00", end: "13:30" }).success).toBe(true);
+    expect(localIntervalSchema.safeParse({ start: "20:00", end: "24:00" }).success).toBe(true);
+  });
+  it.each([
+    [{ start: "13:00", end: "09:00" }, "reversed"],
+    [{ start: "09:00", end: "09:00" }, "empty"],
+    [{ start: "09:02", end: "10:00" }, "misaligned"],
+    [{ start: "24:00", end: "24:00" }, "24:00 start"],
+    [{ start: "9:00", end: "10:00" }, "bad format"],
+    [{ start: "09:00", end: "10:00", extra: 1 }, "extra key"],
+  ])("rejects %j (%s)", (value, _label) => {
+    expect(localIntervalSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("weeklyHoursSchema", () => {
+  it("accepts split days and missing days", () => {
+    const r = weeklyHoursSchema.safeParse({
+      "1": [
+        { start: "09:00", end: "13:00" },
+        { start: "15:00", end: "19:00" },
+      ],
+      "6": [{ start: "09:00", end: "12:00" }],
+    });
+    expect(r.success).toBe(true);
+  });
+  it("rejects overlapping intervals and unknown days", () => {
+    expect(
+      weeklyHoursSchema.safeParse({
+        "1": [
+          { start: "09:00", end: "13:00" },
+          { start: "12:00", end: "14:00" },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(weeklyHoursSchema.safeParse({ "8": [] }).success).toBe(false);
+  });
+});
+
+describe("serviceInputSchema", () => {
+  it("accepts a valid service", () => {
+    expect(serviceInputSchema.safeParse(service).success).toBe(true);
+  });
+  it("rejects misaligned duration and buffer", () => {
+    expect(serviceInputSchema.safeParse({ ...service, durationMin: 32 }).success).toBe(false);
+    expect(serviceInputSchema.safeParse({ ...service, bufferMin: 7 }).success).toBe(false);
+  });
+  it("rejects a fixed deposit above the price", () => {
+    const r = serviceInputSchema.safeParse({ ...service, deposit: { type: "fixed", amountMillimes: 70_000 } });
+    expect(r.success).toBe(false);
+  });
+  it("rejects non-integer money", () => {
+    expect(serviceInputSchema.safeParse({ ...service, priceMillimes: 12.5 }).success).toBe(false);
+  });
+});
+
+describe("depositRuleSchema / localizedTextSchema", () => {
+  it("validates deposit variants", () => {
+    expect(depositRuleSchema.safeParse({ type: "percent", percent: 30 }).success).toBe(true);
+    expect(depositRuleSchema.safeParse({ type: "percent", percent: 0 }).success).toBe(false);
+    expect(depositRuleSchema.safeParse({ type: "fixed", amountMillimes: 0 }).success).toBe(false);
+  });
+  it("needs at least one language", () => {
+    expect(localizedTextSchema.safeParse({}).success).toBe(false);
+    expect(localizedTextSchema.safeParse({ ar: "تنظيف" }).success).toBe(true);
+  });
+});
+
+describe("staffInputSchema", () => {
+  it("accepts null hours (inherit opening hours)", () => {
+    expect(staffInputSchema.safeParse({ name: "Amel", serviceIds: ["s1"], hours: null, active: true }).success).toBe(
+      true,
+    );
+  });
+});
+
+describe("exceptionInputSchema", () => {
+  const ramadan = {
+    label: "Ramadan",
+    from: "2027-02-08",
+    to: "2027-03-09",
+    closed: false,
+    intervals: [{ start: "09:00", end: "15:00" }],
+  };
+  it("accepts special hours and closures", () => {
+    expect(exceptionInputSchema.safeParse(ramadan).success).toBe(true);
+    expect(
+      exceptionInputSchema.safeParse({
+        label: "Fête",
+        from: "2027-03-20",
+        to: "2027-03-20",
+        closed: true,
+        intervals: [],
+      }).success,
+    ).toBe(true);
+  });
+  it("rejects inconsistent ranges", () => {
+    expect(exceptionInputSchema.safeParse({ ...ramadan, to: "2027-02-01" }).success).toBe(false);
+    expect(exceptionInputSchema.safeParse({ ...ramadan, intervals: [] }).success).toBe(false);
+    expect(exceptionInputSchema.safeParse({ ...ramadan, closed: true }).success).toBe(false);
+    expect(exceptionInputSchema.safeParse({ ...ramadan, from: "2027-02-30" }).success).toBe(false);
+  });
+});
+
+describe("reason categories", () => {
+  it("exist for every business type and include 'other'", () => {
+    for (const t of BUSINESS_TYPES) expect(REASON_CATEGORIES[t]).toContain("other");
+  });
+  it("are scoped per type", () => {
+    expect(reasonCategorySchema("dentist").safeParse("cleaning").success).toBe(true);
+    expect(reasonCategorySchema("salon").safeParse("cleaning").success).toBe(false);
+  });
+});
+
+describe("commandSchema", () => {
+  it("parses a booking command", () => {
+    const r = commandSchema.safeParse({
+      type: "appointment.create",
+      businessId: "b1",
+      serviceId: "s1",
+      staffId: "st1",
+      startAt: "2026-12-07T09:00:00.000Z",
+      reasonCategory: "cleaning",
+      client: { name: "Sami", phone: "+21620123456", preferredLanguage: "ar", consent: { whatsapp: true } },
+    });
+    expect(r.success).toBe(true);
+  });
+  it("rejects unknown command types, extra keys and bad ids", () => {
+    expect(commandSchema.safeParse({ type: "db.write", businessId: "b1" }).success).toBe(false);
+    expect(
+      commandSchema.safeParse({ type: "exception.delete", businessId: "b1", exceptionId: "e1", x: 1 }).success,
+    ).toBe(false);
+    expect(commandSchema.safeParse({ type: "exception.delete", businessId: "../b", exceptionId: "e1" }).success).toBe(
+      false,
+    );
+  });
+  it("marks configuration commands owner-only", () => {
+    expect(OWNER_ONLY_COMMANDS.has("service.upsert")).toBe(true);
+    expect(OWNER_ONLY_COMMANDS.has("appointment.create")).toBe(false);
+  });
+});
+
+describe("waitlistSignupSchema", () => {
+  const signup = {
+    whatsapp: "+21620123456",
+    business_type: "dentist",
+    business_name: "",
+    email: "",
+    consent: true,
+    language: "fr",
+    page: "",
+    referrer: "",
+  };
+  it("matches the rules' constraints", () => {
+    expect(waitlistSignupSchema.safeParse(signup).success).toBe(true);
+    expect(waitlistSignupSchema.safeParse({ ...signup, consent: false }).success).toBe(false);
+    expect(waitlistSignupSchema.safeParse({ ...signup, email: "nope" }).success).toBe(false);
+    expect(waitlistSignupSchema.safeParse({ ...signup, created_by: "x" }).success).toBe(false);
+  });
+});
