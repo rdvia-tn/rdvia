@@ -1,4 +1,4 @@
-# Checks + Firestore rules tests on every PR, then a Firebase Hosting preview channel.
+# CI on every PR, then a Firebase Hosting preview channel for the landing page.
 name: Deploy to Firebase Hosting preview (PR)
 
 on:
@@ -12,27 +12,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - uses: actions/setup-java@v4 # Firestore emulator
-        with:
-          distribution: temurin
-          java-version: 21
-      - run: pnpm install --frozen-lockfile
-      - name: Checks (JS syntax, HTML lint, i18n keys)
-        run: pnpm check
-      - name: Firestore rules tests (emulator)
-        run: pnpm test
+  ci:
+    uses: ./.github/workflows/ci.yml
 
   preview:
-    needs: test
+    needs: ci
     # Secrets are not available to PRs from forks; also skipped until the project variable is set.
     if: github.event.pull_request.head.repo.full_name == github.repository && vars.FIREBASE_PROJECT_ID != ''
     runs-on: ubuntu-latest

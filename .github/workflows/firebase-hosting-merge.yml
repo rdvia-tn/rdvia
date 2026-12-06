@@ -1,4 +1,4 @@
-# On push to main: checks + Firestore rules tests, then deploy Firestore rules and Hosting (live).
+# On push to main: CI, then deploy Firestore rules and Hosting (live).
 name: Deploy to Firebase (live)
 
 on:
@@ -14,27 +14,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - uses: actions/setup-java@v4 # Firestore emulator
-        with:
-          distribution: temurin
-          java-version: 21
-      - run: pnpm install --frozen-lockfile
-      - name: Checks (JS syntax, HTML lint, i18n keys)
-        run: pnpm check
-      - name: Firestore rules tests (emulator)
-        run: pnpm test
+  ci:
+    uses: ./.github/workflows/ci.yml
 
   deploy:
-    needs: test
+    needs: ci
     # Live deploys only from main (a manual run can pick any ref); skipped until the project variable is set.
     if: github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT_ID != ''
     runs-on: ubuntu-latest
