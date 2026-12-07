@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// Cloud Storage holds call recordings only (ADR-0011): recordings/{businessId}/{callId}.wav, uploaded by the voice
+// worker's service account and played through short-lived signed URLs from the `api` function (owners only).
+// Signed URLs and service accounts bypass these rules; no client SDK access at all.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

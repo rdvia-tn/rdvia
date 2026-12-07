@@ -192,7 +192,12 @@ describe("businessSettingsSchema (reminders, deposit hold)", () => {
   const base = { slotStepMin: 15, minNoticeMin: 60, maxDaysAhead: 60 };
   it("accepts settings without the Phase 3 fields (older businesses) and fills defaults", () => {
     const parsed = businessSettingsSchema.parse(base);
-    expect(effectiveSettings(parsed)).toEqual({ ...base, reminderOffsetsMin: [1440, 120], depositHoldMin: 60 });
+    expect(effectiveSettings(parsed)).toEqual({
+      ...base,
+      reminderOffsetsMin: [1440, 120],
+      depositHoldMin: 60,
+      voice: { enabled: false, recordCalls: false },
+    });
   });
   it("accepts chosen offsets and hold, including no reminders", () => {
     expect(businessSettingsSchema.safeParse({ ...base, reminderOffsetsMin: [], depositHoldMin: 30 }).success).toBe(

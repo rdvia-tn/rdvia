@@ -121,6 +121,8 @@ export const businessSettingsSchema = z
       .optional(),
     /** How long a slot booked by the AI is held while the client pays the deposit. */
     depositHoldMin: z.union(DEPOSIT_HOLD_CHOICES.map((n) => z.literal(n))).optional(),
+    /** WhatsApp calls (ADR-0011): answered by the assistant when enabled; recorded only when `recordCalls`. */
+    voice: z.object({ enabled: z.boolean(), recordCalls: z.boolean() }).strict().optional(),
   })
   .strict();
 export type BusinessSettings = z.infer<typeof businessSettingsSchema>;
@@ -131,11 +133,13 @@ export const DEFAULT_BUSINESS_SETTINGS = {
   maxDaysAhead: 60,
   reminderOffsetsMin: [...DEFAULT_REMINDER_OFFSETS],
   depositHoldMin: DEFAULT_DEPOSIT_HOLD_MIN,
+  voice: { enabled: false, recordCalls: false },
 } satisfies BusinessSettings;
 
-export type EffectiveSettings = Omit<BusinessSettings, "reminderOffsetsMin" | "depositHoldMin"> & {
+export type EffectiveSettings = Omit<BusinessSettings, "reminderOffsetsMin" | "depositHoldMin" | "voice"> & {
   reminderOffsetsMin: NonNullable<BusinessSettings["reminderOffsetsMin"]>;
   depositHoldMin: NonNullable<BusinessSettings["depositHoldMin"]>;
+  voice: NonNullable<BusinessSettings["voice"]>;
 };
 
 /** Stored settings with defaults for fields added later (businesses created before Phase 3 lack them). */
@@ -144,6 +148,7 @@ export function effectiveSettings(settings: BusinessSettings): EffectiveSettings
     ...settings,
     reminderOffsetsMin: settings.reminderOffsetsMin ?? [...DEFAULT_REMINDER_OFFSETS],
     depositHoldMin: settings.depositHoldMin ?? DEFAULT_DEPOSIT_HOLD_MIN,
+    voice: settings.voice ?? { enabled: false, recordCalls: false },
   };
 }
 

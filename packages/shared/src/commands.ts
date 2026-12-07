@@ -119,6 +119,8 @@ export const commandSchema = z.discriminatedUnion("type", [
 
   /** A payment taken after its hold expired (`paid_late`) was refunded by the team outside Rdvia. */
   z.object({ type: z.literal("payment.markRefunded"), ...tenant, paymentId: idSchema }).strict(),
+  /** Short-lived link to play a call recording (owners only; recordings are personal data). */
+  z.object({ type: z.literal("call.recordingUrl"), ...tenant, callId: idSchema }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -138,6 +140,7 @@ export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType
   "invitation.create",
   "invitation.revoke",
   "member.remove",
+  "call.recordingUrl",
   "payment.markRefunded",
 ]);
 

@@ -7,7 +7,7 @@
     "dev": "node scripts/dev-config.mjs && cd .. && firebase emulators:start --project demo-rdvia --config firebase.dev.json",
     "lint": "eslint .",
     "check": "node --check scripts/dev-config.mjs && node --check scripts/export-waitlist.mjs && node --check scripts/link-whatsapp-number.mjs",
-    "test": "cd .. && firebase emulators:exec --only firestore --project demo-rdvia \"pnpm --filter @rdvia/infra exec vitest run\"",
+    "test": "cd .. && firebase emulators:exec --only firestore,storage --project demo-rdvia \"pnpm --filter @rdvia/infra exec vitest run\"",
     "export": "node scripts/export-waitlist.mjs",
     "link-whatsapp": "node scripts/link-whatsapp-number.mjs"
   },
