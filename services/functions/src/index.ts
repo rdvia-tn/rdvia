@@ -5,7 +5,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getFunctions } from "firebase-admin/functions";
 import { onCall, onRequest } from "firebase-functions/https";
 import { setGlobalOptions } from "firebase-functions/options";
-import { defineSecret, defineString } from "firebase-functions/params";
+import { defineBoolean, defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/scheduler";
 import { onTaskDispatched } from "firebase-functions/tasks";
 import { DEFAULT_TIMEZONE, FUNCTIONS_REGION } from "@rdvia/shared";
@@ -40,6 +40,8 @@ const paymentWebhookUrl = defineString("PAYMENT_WEBHOOK_URL", { default: "" });
 const paymentSuccessUrl = defineString("PAYMENT_SUCCESS_URL", { default: "" });
 const paymentFailUrl = defineString("PAYMENT_FAIL_URL", { default: "" });
 const reminderTemplate = defineString("REMINDER_TEMPLATE", { default: "appointment_reminder" });
+/** Reject `api` calls without a valid App Check token. Off until the dashboard sends tokens (see its .env.example). */
+const appCheckEnforce = defineBoolean("APPCHECK_ENFORCE", { default: false });
 
 initializeApp();
 const db = getFirestore();
@@ -116,7 +118,7 @@ const version = process.env.K_REVISION ?? "local";
  * App Check enforcement is switched on when the dashboard ships. Replies from the inbox send WhatsApp messages,
  * so the callable can read the WhatsApp token.
  */
-export const api = onCall({ enforceAppCheck: false, secrets: [whatsappAccessToken] }, (request) => {
+export const api = onCall({ enforceAppCheck: appCheckEnforce, secrets: [whatsappAccessToken] }, (request) => {
   const correlationId = randomUUID();
   const caller = request.auth ? { uid: request.auth.uid, email: request.auth.token.email ?? null } : null;
   return dispatch(deps, caller, request.data, correlationId);
