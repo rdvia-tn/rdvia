@@ -72,6 +72,7 @@ export const fr: Messages<typeof en> = {
       deposit_expired: "Le délai de l'acompte est dépassé : le créneau a été libéré.",
       already_paid: "L'acompte est déjà payé.",
       payment_unavailable: "Le paiement en ligne n'est pas disponible pour le moment.",
+      recording_unavailable: "Cet enregistrement n'est pas disponible.",
     },
   },
   auth: {
@@ -315,6 +316,7 @@ export const fr: Messages<typeof en> = {
       out_of_scope: "Hors de ce que gère l'assistant",
       unsupported_message: "Type de message non pris en charge",
       no_phone_number: "Pas de numéro : répondez depuis WhatsApp",
+      payment_link_not_sent: "Envoyer le lien d'acompte (demandé pendant un appel)",
       error: "Problème d'envoi ou de traitement",
     },
   },

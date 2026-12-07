@@ -71,6 +71,7 @@ export const ar: Messages<typeof en> = {
       deposit_expired: "انتهت مهلة دفع العربون وأُلغي حجز الموعد.",
       already_paid: "تم دفع العربون مسبقًا.",
       payment_unavailable: "الدفع الإلكتروني غير متاح حاليًا.",
+      recording_unavailable: "هذا التسجيل غير متاح.",
     },
   },
   auth: {
@@ -310,6 +311,7 @@ export const ar: Messages<typeof en> = {
       out_of_scope: "خارج ما يتولاه المساعد",
       unsupported_message: "نوع رسالة غير مدعوم",
       no_phone_number: "لا يوجد رقم: ردّ من واتساب",
+      payment_link_not_sent: "ابعث رابط العربون (طُلب أثناء مكالمة)",
       error: "مشكلة في الإرسال أو المعالجة",
     },
   },

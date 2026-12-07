@@ -71,6 +71,7 @@ export const en = {
       deposit_expired: "The deposit hold has ended: the slot was released.",
       already_paid: "The deposit is already paid.",
       payment_unavailable: "Online payment is not available right now.",
+      recording_unavailable: "This recording is not available.",
     },
   },
   auth: {
@@ -310,6 +311,7 @@ export const en = {
       out_of_scope: "Outside what the assistant handles",
       unsupported_message: "Message type not supported",
       no_phone_number: "No phone number: reply from WhatsApp",
+      payment_link_not_sent: "Send the deposit link (requested during a call)",
       error: "Delivery or processing problem",
     },
   },

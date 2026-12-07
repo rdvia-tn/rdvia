@@ -170,6 +170,8 @@ export interface CommandResults {
     /** Conversations with this client, each with its messages. */
     conversations: Record<string, unknown>[];
     payments: Record<string, unknown>[];
+    /** WhatsApp calls with this client (metadata; transcripts are in the conversations, audio is not exported). */
+    calls: Record<string, unknown>[];
   };
   "client.delete": { ok: true; appointmentsAnonymised: number; conversationsDeleted: number };
   "conversation.reply": { messageId: string };
@@ -180,6 +182,7 @@ export interface CommandResults {
   "invitation.accept": { businessId: string };
   "member.remove": { ok: true };
   "payment.markRefunded": { ok: true };
+  "call.recordingUrl": { url: string; expiresAt: string };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
@@ -205,5 +208,6 @@ export const DOMAIN_ERROR_CODES = [
   "deposit_expired",
   "already_paid",
   "payment_unavailable",
+  "recording_unavailable",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];
