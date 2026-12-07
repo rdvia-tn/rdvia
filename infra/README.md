@@ -6,10 +6,12 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 
 - `firestore.rules`: Firestore security rules, deny by default: `waitlist` create-only from the landing page; members of a business read its documents under `businesses/{businessId}` (owners only for `auditLog`, nobody for `slotLocks`); no client writes there (writes go through the `api` function, ADR-0006)
 - `firestore.indexes.json`: composite indexes
-- `tests/waitlist.rules.test.mjs`, `tests/tenant.rules.test.mjs`: rules tests for every collection on the Firestore emulator (Vitest)
+- `tests/waitlist.rules.test.mjs`, `tests/tenant.rules.test.mjs`, `tests/storage.rules.test.mjs`: rules tests for every collection on the Firestore emulator (Vitest)
 - `scripts/dev-config.mjs`: writes `firebase.dev.json` (git-ignored) for `pnpm dev`: `firebase.json` + the local emulators (Firestore, Auth, Functions) in each Hosting site's CSP
 - `scripts/export-waitlist.mjs`: export `waitlist` to CSV
 - `scripts/link-whatsapp-number.mjs`: connect a WhatsApp phone number id to a business (routing for the webhook)
+- `scripts/smoke.mjs`, `scripts/smoke-checks.mjs`: read-only smoke tests of a deployed environment (`tests/smoke.test.mjs`)
+- `terraform/`: monitoring, SLOs, alerts, Firestore PITR, backups and TTL ([README](terraform/README.md), ADR-0013)
 - `package.json`: pins `firebase-tools`, `firebase-admin`, `firebase` and `@firebase/rules-unit-testing`
 
 ## Commands (from the repo root)
@@ -193,7 +195,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
 5. **Deploy the functions and indexes** (prod only with approval): `firebase deploy --only functions,firestore:indexes --project <project>`. The first deploy of a task queue function creates the Cloud Tasks queue. The deploy service account then also needs the Functions, Cloud Tasks and Secret Manager roles listed in the [Firebase docs](https://firebase.google.com/docs/functions/task-functions).
 6. **Webhook**: in the Meta app, set the callback URL to the `whatsappWebhook` URL printed by the deploy, the verify token from step 3, and subscribe to the `messages` field ([create a webhook endpoint](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint)).
 7. **Link the number** to the business: `GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> pnpm --filter @rdvia/infra link-whatsapp <businessId> <phoneNumberId> <+216…> --yes`.
-8. **Retention**: create TTL policies on the `expireAt` field for the `messages` collection group, `webhookEvents` and `providerMessages` ([TTL docs](https://firebase.google.com/docs/firestore/ttl)), e.g. `gcloud firestore fields ttls update expireAt --collection-group=messages --enable-ttl --project <project>`.
+8. **Retention**: TTL policies on `expireAt` (`messages`, `webhookEvents`, `providerMessages` and the other retention collections) come from Terraform: `infra/terraform` (`ttl_collection_groups`, [TTL docs](https://firebase.google.com/docs/firestore/ttl)).
 9. **Monitoring**: alert on log entries `inbound processing failed` with `last=true` and on new `deadLetters` documents.
 
 ## Reminders and deposits setup (manual steps)
@@ -205,7 +207,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
    firebase functions:secrets:set FLOUCI_PRIVATE_KEY --project <project>
    ```
    and in `services/functions/.env.<project>`: `PAYMENT_WEBHOOK_URL` (the deployed `flouciWebhook` URL), `PAYMENT_SUCCESS_URL` / `PAYMENT_FAIL_URL` (dashboard `/paid` and `/payment-failed`). Empty URLs keep deposits off. API reference: [docs.flouci.com](https://docs.flouci.com).
-3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). Add a TTL policy on `expireAt` for `paymentEvents`: `gcloud firestore fields ttls update expireAt --collection-group=paymentEvents --enable-ttl --project <project>`.
+3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). The TTL policy on `expireAt` for `paymentEvents` comes from Terraform (`infra/terraform`).
 4. **Cloud Scheduler.** Deploying `sweep` creates one Cloud Scheduler job (billed per job beyond the free allowance: [pricing](https://cloud.google.com/scheduler/pricing)).
 5. **App Check (dashboard).** Register the dashboard web app with the reCAPTCHA Enterprise provider ([guide](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)), set `VITE_APPCHECK_SITE_KEY` for its build, watch the App Check metrics, then set `APPCHECK_ENFORCE=true` in `services/functions/.env.<project>` and redeploy.
 6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed` and on `deadLetters` from `sendReminder` / `processPayment`.
@@ -216,7 +218,7 @@ WhatsApp calls (ADR-0011) need the voice worker on a VM and Meta's Calling API t
 
 1. **Secret first.** Create `VOICE_SHARED_SECRET` before the next functions deploy: `whatsappWebhook` and `voiceAgent` declare it.
 2. **Parameters.** `VOICE_WORKER_URL`, `RECORDINGS_BUCKET` (empty: never record) and `VOICE_MIN_INSTANCES` in `services/functions/.env.<project>`.
-3. **Deploy.** `firebase deploy --only functions,firestore:indexes,storage` (calls index, Storage rules). Add TTL on `expireAt` for `calls` and `voiceCalls`.
+3. **Deploy.** `firebase deploy --only functions,firestore:indexes,storage` (calls index, Storage rules). TTL on `expireAt` for `calls` and `voiceCalls` comes from Terraform.
 4. **Recordings.** EU bucket, 90-day lifecycle. The functions account signs URLs (Token Creator on itself). Check with the INPDP before recording real clients.
 5. **Worker.** Image in Artifact Registry, VM with a static IP, Caddy for TLS, UDP open for media.
 6. **Meta.** Subscribe to the `calls` webhook field and enable calling on the number ([call settings](https://developers.facebook.com/docs/whatsapp/cloud-api/calling/call-settings)).
@@ -227,7 +229,7 @@ WhatsApp calls (ADR-0011) need the voice worker on a VM and Meta's Calling API t
 Pushes to the owner app go through the Expo Push Service (ADR-0012). Nothing is sent until devices register from the app.
 
 1. **Secret first.** Create `EXPO_ACCESS_TOKEN` before the next functions deploy (`sendPush` and `sweep` declare it): an Expo access token with push security turned on for the project ([push security](https://docs.expo.dev/push-notifications/sending-notifications/#additional-security)). `firebase functions:secrets:set EXPO_ACCESS_TOKEN --project <project>`.
-2. **Deploy.** `firebase deploy --only functions` adds `pushOnAttention`, `pushOnBooking` (Firestore triggers, which run through Eventarc: the first deploy may ask to enable its APIs, see [Firestore triggers](https://firebase.google.com/docs/functions/firestore-events)) and `sendPush` (Cloud Tasks). Add TTL on `expireAt` for `pushEvents` and `pushTickets`: `gcloud firestore fields ttls update expireAt --collection-group=pushEvents --enable-ttl --project <project>` (same for `pushTickets`).
+2. **Deploy.** `firebase deploy --only functions` adds `pushOnAttention`, `pushOnBooking` (Firestore triggers, which run through Eventarc: the first deploy may ask to enable its APIs, see [Firestore triggers](https://firebase.google.com/docs/functions/firestore-events)) and `sendPush` (Cloud Tasks). TTL on `expireAt` for `pushEvents` and `pushTickets` comes from Terraform.
 3. **Expo project.** Create the project on expo.dev; its id goes in `EAS_PROJECT_ID` (EAS environment variables and the GitHub repository variable). Set the `EXPO_PUBLIC_FIREBASE_*` values of the project's web app as EAS environment variables per environment.
 4. **Credentials.** Android: upload the FCM V1 service account key in EAS ([guide](https://docs.expo.dev/push-notifications/fcm-credentials/)). iOS: an Apple Developer account, then let `eas build` create the push key ([setup](https://docs.expo.dev/push-notifications/push-notifications-setup/)).
 5. **Builds.** `EXPO_TOKEN` secret in GitHub, then run `mobile-build.yml` (or `eas build` locally). Store listings and `eas submit` stay manual.

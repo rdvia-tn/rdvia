@@ -2,7 +2,7 @@
 
 AI receptionist for clinics, dentists, beauty salons, garages and gyms in Tunisia: answers WhatsApp messages and phone calls 24/7, books appointments, sends reminders, collects deposits and reduces no-shows.
 
-This is the monorepo for the whole platform. Live today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built and tested locally (Phases 1-5, not deployed yet): the owner dashboard (agenda, inbox, team, reminder, deposit and call settings), the Cloud Functions command API, the scheduling engine, the WhatsApp webhook with its task queue, the AI receptionist agent, WhatsApp reminders, deposits through Flouci, WhatsApp voice calls answered by a self-hosted Pipecat worker, and the Expo mobile app for owners and staff with push notifications (see [docs/architecture.md](docs/architecture.md)).
+This is the monorepo for the whole platform. Live today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built and tested locally (Phases 1-6, not deployed yet): the owner dashboard (agenda, inbox, team, reminder, deposit and call settings), the Cloud Functions command API, the scheduling engine, the WhatsApp webhook with its task queue, the AI receptionist agent, WhatsApp reminders, deposits through Flouci, WhatsApp voice calls answered by a self-hosted Pipecat worker, and the Expo mobile app for owners and staff with push notifications. Phase 6 adds production readiness: Terraform for monitoring, SLOs, alerts, Firestore backups and retention, a staging-first deploy pipeline with smoke tests, rate limiting, runbooks and a privacy register (see [docs/architecture.md](docs/architecture.md)).
 
 ## Layout
 
@@ -18,8 +18,9 @@ packages/channels/    ChannelProvider + WhatsApp Cloud API adapter, PushProvider
 packages/agent/       receptionist agent: prompt, tools, loop, Claude adapter, evals → packages/agent/README.md
 packages/payments/    PaymentProvider + Flouci adapter
 packages/i18n/        dashboard and mobile translations (en, fr, ar)
-infra/                Firestore rules + tests, indexes, emulator and export scripts → infra/README.md
-docs/                 architecture.md, adr/ (MADR), voice-deploy.md (staging runbook)
+infra/                Firestore rules + tests, indexes, emulator, export and smoke-test scripts → infra/README.md
+infra/terraform/      monitoring, SLOs, alerts, Firestore PITR/backups/TTL, budget → infra/terraform/README.md
+docs/                 architecture.md, adr/ (MADR), runbooks/ (restore, alerts), privacy/ (processing register), voice-deploy.md
 firebase.json         Firebase CLI config (hosting targets, firestore, functions, emulators)
 ```
 
@@ -29,6 +30,7 @@ firebase.json         Firebase CLI config (hosting targets, firestore, functions
 - pnpm 10 (`corepack enable` picks the version from `package.json` → `packageManager`)
 - Java 21+ for the Firestore emulator
 - [uv](https://docs.astral.sh/uv/) 0.11+ for the voice worker (it installs Python 3.13 from `services/voice/pyproject.toml`)
+- Terraform 1.17.3 for `infra/terraform` (only to change or check it; CI installs it)
 
 ## Commands
 
@@ -36,25 +38,29 @@ firebase.json         Firebase CLI config (hosting targets, firestore, functions
 pnpm install
 ```
 
-| Command                             | What                                                                                                                                                                                                             |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                          | Emulators (incl. Cloud Tasks) + functions watcher + dashboard + mock WhatsApp Graph API, Flouci and Expo Push: dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000 |
-| `pnpm test`                         | All tests (Vitest per package, functions integration and Firestore rules on the emulators)                                                                                                                       |
-| `pnpm test:rules`                   | Firestore rules tests only                                                                                                                                                                                       |
-| `pnpm lint`                         | ESLint                                                                                                                                                                                                           |
-| `pnpm typecheck`                    | `tsc --noEmit` per TS package                                                                                                                                                                                    |
-| `pnpm check`                        | Landing checks (JS syntax, htmlhint, i18n keys) + infra script syntax                                                                                                                                            |
-| `pnpm build`                        | Build packages, the functions bundle, the dashboard and the mobile bundles                                                                                                                                       |
-| `pnpm format` / `pnpm format:check` | Prettier                                                                                                                                                                                                         |
-| `pnpm export out.csv`               | Export waitlist sign-ups (see `infra/README.md`)                                                                                                                                                                 |
+| Command                                              | What                                                                                                                                                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                           | Emulators (incl. Cloud Tasks) + functions watcher + dashboard + mock WhatsApp Graph API, Flouci and Expo Push: dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000 |
+| `pnpm test`                                          | All tests (Vitest per package, functions integration and Firestore rules on the emulators)                                                                                                                       |
+| `pnpm test:rules`                                    | Firestore rules tests only                                                                                                                                                                                       |
+| `pnpm lint`                                          | ESLint                                                                                                                                                                                                           |
+| `pnpm typecheck`                                     | `tsc --noEmit` per TS package                                                                                                                                                                                    |
+| `pnpm check`                                         | Landing checks (JS syntax, htmlhint, i18n keys) + infra script syntax                                                                                                                                            |
+| `pnpm build`                                         | Build packages, the functions bundle, the dashboard and the mobile bundles                                                                                                                                       |
+| `pnpm format` / `pnpm format:check`                  | Prettier                                                                                                                                                                                                         |
+| `pnpm export out.csv`                                | Export waitlist sign-ups (see `infra/README.md`)                                                                                                                                                                 |
+| `pnpm --filter @rdvia/infra smoke -- --project <id>` | Read-only smoke tests of a deployed environment                                                                                                                                                                  |
 
 Run one package: `pnpm --filter @rdvia/shared test`. The mobile app runs on a phone or emulator through a development build: `pnpm --filter @rdvia/mobile dev` (apps/mobile/README.md). The voice worker's `lint`, `typecheck` and `test` run through uv (`pnpm --filter @rdvia/voice test`).
 
 ## CI/CD
 
-- `.github/workflows/ci.yml` (reusable): `pnpm install --frozen-lockfile`, `uv sync --locked` for the voice worker, `prettier --check`, `turbo run lint typecheck check test build`.
+- `.github/workflows/ci.yml` (reusable): `pnpm install --frozen-lockfile`, `uv sync --locked` for the voice worker, `prettier --check`, `turbo run lint typecheck check test build`; Terraform `fmt`, `validate`, `test` (mocked provider); `pnpm audit` (fails on critical).
 - `firebase-hosting-pr.yml`: CI on every PR, then a Hosting preview channel of the landing page (7 days).
-- `firebase-hosting-merge.yml`: CI on push to `main`, then deploy Firestore rules and the landing page live. The dashboard and functions are not deployed by CI yet.
+- `firebase-hosting-merge.yml`: CI on push to `main`, then the landing page live (and Firestore rules, until the production platform pipeline is configured).
+- `deploy.yml`: on push to `main`, functions, Firestore rules and indexes, Storage rules and the dashboard to **staging**, then smoke tests; **production** by manual run from `main`, behind the `production` environment. Off until `FUNCTIONS_STAGING_PROJECT_ID` / `FUNCTIONS_PROD_PROJECT_ID` are set.
+- `terraform.yml`: by hand, plan (and optionally apply) `infra/terraform` for one environment through workload identity federation. Off until `GCP_WIF_PROVIDER` and `TF_STATE_BUCKET` are set.
+- Dependabot (`.github/dependabot.yml`): weekly npm and uv, monthly Actions and Terraform.
 
 - `voice-image.yml`: on push to `main` (changes under `services/voice/`), CI then build and push the voice worker image. Off until the `VOICE_IMAGE` repository variable is set.
 - `mobile-build.yml`: by hand (workflow_dispatch), CI then queue an EAS build of the mobile app (profile and platform as inputs). Off until the `EAS_PROJECT_ID` repository variable and the `EXPO_TOKEN` secret are set.
@@ -64,5 +70,7 @@ Deploy settings, service account roles and secrets: [infra/README.md](infra/READ
 ## Docs
 
 - [Architecture](docs/architecture.md): context diagram, data model, SLOs, environments
-- [ADRs](docs/adr/): tooling, Firebase backend, provider interfaces, functions runtime and command API, data model and tenancy, WhatsApp messaging pipeline, receptionist agent, reminders, deposits, voice calls, mobile app and push
+- [ADRs](docs/adr/): tooling, Firebase backend, provider interfaces, functions runtime and command API, data model and tenancy, WhatsApp messaging pipeline, receptionist agent, reminders, deposits, voice calls, mobile app and push, production readiness
+- [Runbooks](docs/runbooks/): restoring Firestore data, responding to alerts
+- [Privacy processing register](docs/privacy/processing-register.md) (draft, for legal review)
 - [CLAUDE.md](CLAUDE.md): conventions for contributors and AI agents
