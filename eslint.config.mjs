@@ -7,7 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/", "**/.turbo/", "firebase.dev.json"]),
+  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/", "**/.turbo/", "**/.expo/", "firebase.dev.json"]),
 
   // Landing page: vanilla browser JS, linted as written (never auto-fixed or reformatted, see apps/landing/CLAUDE.md).
   {
@@ -56,6 +56,17 @@ export default defineConfig([
     extends: [reactHooks.configs.flat["recommended-latest"]],
     languageOptions: { globals: { ...globals.browser } },
     rules: { "react-hooks/exhaustive-deps": "error" },
+  },
+
+  // Mobile app (React Native, Expo): the same hooks rules; Jest globals in tests.
+  {
+    files: ["apps/mobile/**/*.{ts,tsx}"],
+    extends: [reactHooks.configs.flat["recommended-latest"]],
+    rules: { "react-hooks/exhaustive-deps": "error" },
+  },
+  {
+    files: ["apps/mobile/**/*.test.{ts,tsx}", "apps/mobile/jest.setup.ts"],
+    languageOptions: { globals: { ...globals.jest } },
   },
 
   // Formatting is Prettier's job.

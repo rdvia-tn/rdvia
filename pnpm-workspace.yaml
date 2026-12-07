@@ -10,3 +10,11 @@ onlyBuiltDependencies:
   - re2 # firebase-tools (superstatic): native regex used by the Hosting emulator
 ignoredBuiltDependencies:
   - "@firebase/util" # writes an autoinit defaults file for Firebase App Hosting; not used here
+  - "@parcel/watcher" # jest (mobile): builds from source when no prebuilt binary; jest --ci does not watch
+
+# One React in the whole workspace: React Native needs `react` and its renderer at the same version (Expo SDK 58:
+# 19.3.0), and two copies break hooks. Without this, optional peers (firebase → crashlytics, Expo's dev runtime →
+# react-dom) are auto-installed at the newest patch.
+overrides:
+  react: 19.3.0
+  react-dom: 19.3.0
