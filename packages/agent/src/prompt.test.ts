@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LANGUAGES } from "@rdvia/shared";
 import { business, turn } from "./test-fixtures.js";
-import { FALLBACK_REPLY, formatDinars, renderBusinessContext, renderTurnContext } from "./prompt.js";
+import { FALLBACK_REPLY, formatDinars, INSTRUCTIONS, renderBusinessContext, renderTurnContext } from "./prompt.js";
 import { toolInputSchemas, toolSpecs } from "./tools.js";
 
 describe("business context", () => {
@@ -106,5 +106,15 @@ describe("helpers", () => {
   });
   it("has a fallback reply for every language", () => {
     for (const l of LANGUAGES) expect(FALLBACK_REPLY[l].length).toBeGreaterThan(10);
+  });
+});
+
+describe("reminders opt-in and deposits", () => {
+  it("asks for an explicit WhatsApp opt-in and sends the deposit link", () => {
+    expect(INSTRUCTIONS).toContain("reminders_opt_in");
+    expect(INSTRUCTIONS).toContain("request_deposit");
+    const booking = toolSpecs.find((t) => t.name === "create_booking");
+    expect(booking?.inputSchema.required).toContain("reminders_opt_in");
+    expect(toolInputSchemas.create_booking.shape.reminders_opt_in.safeParse("yes").success).toBe(false);
   });
 });
