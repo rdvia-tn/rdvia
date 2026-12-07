@@ -31,4 +31,6 @@ export interface ChannelProvider {
   send(request: SendRequest): Promise<SendResult>;
   /** Mark an inbound message as read (blue ticks). Best effort. */
   markRead(from: string, providerMessageId: string): Promise<boolean>;
+  /** Reject a ringing call or end an ongoing one (WhatsApp Calling API). True when the provider accepted. */
+  callAction(from: string, providerCallId: string, action: "reject" | "terminate"): Promise<boolean>;
 }

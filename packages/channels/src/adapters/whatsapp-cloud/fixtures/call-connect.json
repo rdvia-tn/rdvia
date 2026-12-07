@@ -1,0 +1,29 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "100000000000001",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": { "phone_number_id": "200000000000001", "display_phone_number": "21670000000" },
+            "contacts": [{ "profile": { "name": "Test Caller" }, "wa_id": "21650000001", "user_id": "TN.bsuid1" }],
+            "calls": [
+              {
+                "id": "wacid.TEST_CALL_1",
+                "to": "21670000000",
+                "from": "21650000001",
+                "from_user_id": "TN.bsuid1",
+                "event": "connect",
+                "timestamp": "1796630400",
+                "session": { "sdp_type": "offer", "sdp": "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\n" }
+              }
+            ]
+          },
+          "field": "calls"
+        }
+      ]
+    }
+  ]
+}
