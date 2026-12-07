@@ -34,8 +34,9 @@ Many Tunisian clients prefer to call. The receptionist must answer calls in Tuni
 **Speech**
 
 - STT: **Google Speech-to-Text V2 `chirp_3`, `ar-TN`, location `eu`** is the default. `ar-TN` is listed for `chirp_3` in `eu` ([languages](https://docs.cloud.google.com/speech-to-text/v2/docs/speech-to-text-supported-languages)).
-- Local Whisper (faster-whisper) is the alternative, selected with `STT_PROVIDER=whisper` and a model id.
-  - `montachouig/whisper-large-v3-tunisian` is Apache-2.0, but its card publishes no WER.
+- Local Whisper (faster-whisper) is the alternative, selected with `STT_PROVIDER=whisper` and a CTranslate2 model (`WHISPER_MODEL`).
+  - `montachouig/whisper-large-v3-tunisian` is Apache-2.0, but its card publishes no WER, and it is a LoRA adapter: it must be merged into Whisper large-v3 and converted to CTranslate2 before faster-whisper can load it.
+  - `TheBiggyBang/whisper-small-tunisian-derja-ct2` is Apache-2.0 and already in CTranslate2 format (WER 30.4 % on its card).
   - The best published WER (`oddadmix/Whisperv3-tunisian-codeswitch`, 17.3 %) has no licence, so it is not usable commercially.
   - We choose between `chirp_3` and Whisper after measuring word error rate on our own recorded calls.
 - TTS: **Google Cloud TTS Chirp 3 HD voices** (`ar-XA-Chirp3-HD-Aoede`, `fr-FR-…`, `en-US-…`, [voice list](https://docs.cloud.google.com/text-to-speech/docs/list-voices-and-types)). The Arabic voice speaks Modern Standard Arabic.

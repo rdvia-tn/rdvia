@@ -1,0 +1,12 @@
+{
+  "name": "@rdvia/voice",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Voice worker (Python, Pipecat): answers WhatsApp calls, agent turns via the voiceAgent function. Needs uv.",
+  "scripts": {
+    "dev": "uv run --env-file .env python -m rdvia_voice",
+    "lint": "uv run ruff check . && uv run ruff format --check .",
+    "typecheck": "uv run mypy",
+    "test": "uv run pytest -q -p no:logging"
+  }
+}
