@@ -22,6 +22,7 @@ export const fr: Messages<typeof en> = {
     services: "Prestations",
     staff: "Équipe",
     hours: "Horaires",
+    reminders: "Rappels et acomptes",
     language: "Langue",
     signOut: "Se déconnecter",
   },
@@ -67,6 +68,10 @@ export const fr: Messages<typeof en> = {
       invitation_invalid: "Cette invitation est invalide, déjà utilisée ou expirée. Demandez-en une nouvelle.",
       membership_limit: "Ce compte est déjà membre de trop d'établissements.",
       cannot_remove_member: "Le propriétaire ne peut pas être retiré.",
+      deposit_not_required: "Ce rendez-vous ne demande pas d'acompte.",
+      deposit_expired: "Le délai de l'acompte est dépassé : le créneau a été libéré.",
+      already_paid: "L'acompte est déjà payé.",
+      payment_unavailable: "Le paiement en ligne n'est pas disponible pour le moment.",
     },
   },
   auth: {
@@ -215,6 +220,16 @@ export const fr: Messages<typeof en> = {
     status: "Statut",
     channel: "Réservé via",
     deletedClient: "Client supprimé",
+    deposit: "Acompte",
+    depositAwaiting: "{{amount}}, à payer avant {{time}}",
+    depositPaid: "{{amount}}, payé",
+    payment: "Paiement en ligne",
+    paymentLink: "Lien de paiement",
+    paidLateHint:
+      "Payé après la libération du créneau. Remboursez le client dans Flouci, puis marquez-le comme remboursé.",
+    markRefunded: "Marquer comme remboursé",
+    attendance: "Historique du client",
+    attendanceSummary: "Visites : {{completed}} · Absences : {{noShows}}",
     actions: {
       confirmed: "Confirmer",
       cancelled: "Annuler le rendez-vous",
@@ -353,5 +368,52 @@ export const fr: Messages<typeof en> = {
     range: "{{from}} → {{to}}",
     invalid: "Vérifiez les dates et les horaires.",
     delete: "Supprimer",
+  },
+  reminders: {
+    title: "Rappels",
+    intro:
+      "Les rappels WhatsApp ne sont envoyés qu'aux clients qui ont accepté de les recevoir, sous forme de message approuvé par Meta. Rdvia prépare ce message pour vous.",
+    offsets: "Envoyer un rappel",
+    offsetsHint: "3 au maximum. Aucun = pas de rappel.",
+    tooMany: "Choisissez au plus 3 rappels.",
+    choices: {
+      "60": "1 heure avant",
+      "120": "2 heures avant",
+      "180": "3 heures avant",
+      "360": "6 heures avant",
+      "720": "12 heures avant",
+      "1440": "La veille (24 h)",
+      "2880": "2 jours avant",
+    },
+    depositTitle: "Acomptes",
+    depositIntro:
+      "Quand l'assistant réserve un service avec acompte, le créneau est retenu pendant que le client paie en ligne. Sans paiement à temps, le créneau est libéré.",
+    hold: "Retenir le créneau pendant",
+    holdChoices: {
+      "15": "15 minutes",
+      "30": "30 minutes",
+      "60": "1 heure",
+      "120": "2 heures",
+      "240": "4 heures",
+      "720": "12 heures",
+      "1440": "24 heures",
+    },
+  },
+  payments: {
+    status: {
+      pending: "En attente de paiement",
+      paid: "Payé",
+      failed: "Échoué",
+      expired: "Lien expiré",
+      paid_late: "Payé en retard : à rembourser",
+      refunded: "Remboursé",
+    },
+  },
+  paymentResult: {
+    paidTitle: "Paiement reçu",
+    paidBody: "Merci. Vous recevrez un message WhatsApp dès que votre rendez-vous sera confirmé.",
+    failedTitle: "Paiement non abouti",
+    failedBody:
+      "Aucun montant n'a été prélevé. Revenez sur WhatsApp pour obtenir un nouveau lien ou demander de l'aide.",
   },
 };
