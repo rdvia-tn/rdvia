@@ -45,6 +45,7 @@ import type {
  *   pushDevices/{sha256(expo push token)}                       (server only: device → signed-in user)
  *   pushEvents/{sha256(trigger event id)}                       (server only: push idempotency + task payload)
  *   pushTickets/{expo ticket id}                                (server only: receipts to check)
+ *   rateLimits/{uid}_{bucket}_{windowStartSec}                  (server only: api rate-limit counters)
  *   waitlist/{e164}                                             (landing page, create only)
  */
 export const COLLECTIONS = {
@@ -74,6 +75,7 @@ export const COLLECTIONS = {
   pushDevices: "pushDevices",
   pushEvents: "pushEvents",
   pushTickets: "pushTickets",
+  rateLimits: "rateLimits",
   waitlist: "waitlist",
 } as const;
 
@@ -221,6 +223,8 @@ export interface AuditLogRecord<T> {
   target: { type: string; id: string };
   correlationId: string;
   at: T;
+  /** Deleted after AUDIT_RETENTION_DAYS (TTL). */
+  expireAt: T;
 }
 
 /**
@@ -344,6 +348,18 @@ export interface DeadLetterRecord<T> {
   attempts: number;
   correlationId: string;
   createdAt: T;
+  /** Deleted after DEAD_LETTER_RETENTION_DAYS (TTL). */
+  expireAt: T;
+}
+
+/** Calls of one user to one rate-limit bucket in one fixed window (ADR-0013). Server only. */
+export interface RateLimitRecord<T> {
+  uid: string;
+  bucket: string;
+  count: number;
+  windowStart: T;
+  /** End of the window plus a margin; TTL deletes the counter. */
+  expireAt: T;
 }
 
 /**
