@@ -169,7 +169,7 @@ describe("attention pushes", () => {
       data: { kind: "attention", businessId: b.businessId, conversationId: "conv1" },
       channelId: "default",
     });
-    expect(byToken.get(b.staffToken)?.body).toBe("مكالمة فائتة: اتصل بالحريف.");
+    expect(byToken.get(b.staffToken)?.body).toBe("مكالمة فائتة: اتصل بالعميل.");
     for (const m of sent) {
       expect(JSON.stringify(m)).not.toContain("Sami");
       expect(JSON.stringify(m)).not.toContain("+216");
