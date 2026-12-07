@@ -27,6 +27,9 @@ const SERVER_ONLY_TOP_LEVEL = [
   "paymentRefs",
   "paymentEvents",
   "voiceCalls",
+  "pushDevices",
+  "pushEvents",
+  "pushTickets",
 ];
 let env;
 

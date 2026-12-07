@@ -12,6 +12,7 @@ import {
   weeklyHoursSchema,
 } from "./schemas.js";
 import { CONVERSATION_MODES, MAX_TEXT_LENGTH } from "./messaging.js";
+import { notificationPrefsSchema, PUSH_PLATFORMS, pushLanguageSchema, pushTokenSchema } from "./push.js";
 
 const emailSchema = z
   .string()
@@ -121,6 +122,22 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("payment.markRefunded"), ...tenant, paymentId: idSchema }).strict(),
   /** Short-lived link to play a call recording (owners only; recordings are personal data). */
   z.object({ type: z.literal("call.recordingUrl"), ...tenant, callId: idSchema }).strict(),
+
+  /**
+   * Push notifications (ADR-0012). A device belongs to the signed-in user, not to a business: no top-level businessId.
+   * Registering moves the token to the caller, so a shared phone never notifies the previous user.
+   */
+  z
+    .object({
+      type: z.literal("device.register"),
+      token: pushTokenSchema,
+      platform: z.enum(PUSH_PLATFORMS),
+      language: pushLanguageSchema,
+    })
+    .strict(),
+  z.object({ type: z.literal("device.unregister"), token: pushTokenSchema }).strict(),
+  /** The caller's own notification preferences in this business. */
+  z.object({ type: z.literal("member.setNotifications"), ...tenant, notifications: notificationPrefsSchema }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -183,6 +200,9 @@ export interface CommandResults {
   "member.remove": { ok: true };
   "payment.markRefunded": { ok: true };
   "call.recordingUrl": { url: string; expiresAt: string };
+  "device.register": { ok: true };
+  "device.unregister": { ok: true };
+  "member.setNotifications": { ok: true };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
