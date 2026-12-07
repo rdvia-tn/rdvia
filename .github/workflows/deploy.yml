@@ -1,0 +1,107 @@
+# Deploy the platform to staging (every push to main) or production (manual run from main), then smoke-test it
+# (ADR-0013). Each run deploys, to one project: Cloud Functions, Firestore rules and indexes, Storage rules (when
+# DEPLOY_STORAGE_RULES is "true") and the dashboard (when DASHBOARD_SITE is set). Does nothing until configured:
+# - staging: repository variable FUNCTIONS_STAGING_PROJECT_ID;
+# - production: repository variable FUNCTIONS_PROD_PROJECT_ID (Actions → Deploy → Run workflow → production).
+# Each job runs in a GitHub environment (`staging`, `production`) that holds the FIREBASE_SERVICE_ACCOUNT secret and
+# the variables DASHBOARD_SITE, DEPLOY_STORAGE_RULES and VITE_* (dashboard build config, public). Give `production`
+# required reviewers. Setup and IAM roles: infra/README.md → "Deploy pipeline".
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    if: (github.event.inputs.target || 'staging') == 'staging' && vars.FUNCTIONS_STAGING_PROJECT_ID != '' || github.event.inputs.target == 'production' && vars.FUNCTIONS_PROD_PROJECT_ID != ''
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    # Production only from main.
+    if: github.event.inputs.target != 'production' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ github.event.inputs.target || 'staging' }}
+    env:
+      PROJECT_ID: ${{ github.event.inputs.target == 'production' && vars.FUNCTIONS_PROD_PROJECT_ID || vars.FUNCTIONS_STAGING_PROJECT_ID }}
+      DASHBOARD_SITE: ${{ vars.DASHBOARD_SITE }}
+      DEPLOY_STORAGE_RULES: ${{ vars.DEPLOY_STORAGE_RULES }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check per-project parameters
+        # Parameters come from services/functions/.env.<projectId> (committed, no secrets). Without it the
+        # non-interactive deploy would fail on the first missing value; fail early with a clear message instead.
+        run: |
+          test -f "services/functions/.env.$PROJECT_ID" || {
+            echo "::error::Missing services/functions/.env.$PROJECT_ID (see services/functions/.env.example)"
+            exit 1
+          }
+      - name: Build the functions and the packages they bundle
+        run: pnpm turbo run build --filter=@rdvia/functions...
+      - name: Build the dashboard
+        if: env.DASHBOARD_SITE != ''
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
+          VITE_USE_EMULATORS: "false"
+          VITE_APPCHECK_DEBUG: "false"
+        run: |
+          test "$VITE_FIREBASE_PROJECT_ID" = "$PROJECT_ID" || {
+            echo "::error::VITE_FIREBASE_PROJECT_ID ($VITE_FIREBASE_PROJECT_ID) must be $PROJECT_ID in this environment"
+            exit 1
+          }
+          pnpm turbo run build --filter=@rdvia/dashboard
+      - name: Deploy
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          firebase() { pnpm --filter @rdvia/infra exec firebase "$@"; }
+          only="functions,firestore:rules,firestore:indexes"
+          if [ "$DEPLOY_STORAGE_RULES" = "true" ]; then only="$only,storage"; fi
+          if [ -n "$DASHBOARD_SITE" ]; then
+            # Maps the `dashboard` target of firebase.json to this project's site for this run only.
+            firebase target:apply hosting dashboard "$DASHBOARD_SITE" --project "$PROJECT_ID"
+            only="$only,hosting:dashboard"
+          fi
+          echo "Deploying $only to $PROJECT_ID"
+          firebase deploy --only "$only" --project "$PROJECT_ID" --non-interactive
+          echo "Deployed \`$only\` to \`$PROJECT_ID\` at ${GITHUB_SHA::7}." >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke tests
+        run: |
+          args=(--project "$PROJECT_ID")
+          if [ -n "$DASHBOARD_SITE" ]; then args+=(--dashboard "https://$DASHBOARD_SITE.web.app/"); fi
+          # New functions can take a moment to answer after the deploy returns.
+          for attempt in 1 2 3; do
+            if node infra/scripts/smoke.mjs "${args[@]}" | tee smoke.txt; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep 30
+          done
+          { echo '### Smoke tests'; echo '```'; cat smoke.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

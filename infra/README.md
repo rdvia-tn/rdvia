@@ -59,10 +59,11 @@ The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) a
 ## Deploy (CI/CD)
 
 - `.github/workflows/firebase-hosting-pr.yml`: on every PR, CI (`ci.yml`: format, lint, typecheck, checks, tests incl. Firestore rules, build), then a Hosting **preview channel** of the `landing` target (expires after 7 days, URL posted as a PR comment). Skipped for PRs from forks.
-- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then `firebase deploy --only firestore:rules` and Hosting **live** for the `landing` target only (no dashboard or functions deploy yet).
+- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then Hosting **live** for the `landing` target. It also deploys `firestore:rules` to `FIREBASE_PROJECT_ID`, but only while `FUNCTIONS_PROD_PROJECT_ID` is unset. Once the production pipeline is set up, rules ship with the functions (below), so production rules never run ahead of production code.
 - Both stamp `?v=__VERSION__` in `apps/landing/index.html`, `script.js` and `firebase-client.js` with the commit SHA, so CSS/JS/SVG can be cached for a year (`immutable`) while `index.html` is `no-cache`.
 - Deploy jobs are skipped until `FIREBASE_PROJECT_ID` is set, so the tests still run before then.
-- `.github/workflows/deploy-functions.yml`: functions and Firestore indexes, see [Functions deploy](#functions-deploy).
+- `.github/workflows/deploy.yml`: the platform (functions, rules, indexes, Storage rules, dashboard) to staging, then to production on request, with smoke tests. See [Deploy pipeline](#deploy-pipeline).
+- `.github/workflows/terraform.yml`: monitoring, SLOs, backups and Firestore settings (`infra/terraform`). Manual: it plans, and applies only when asked. See [infra/terraform/README.md](terraform/README.md).
 
 GitHub settings (**Settings → Secrets and variables → Actions**):
 
@@ -91,16 +92,56 @@ Today only prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Creating
 3. Set the secrets per project: `firebase functions:secrets:set <NAME> --project <projectId>` for each name in `services/functions/.secret.local.example`.
 4. Dashboard: one Firebase web app per project; its `VITE_*` values go in CI variables or a git-ignored `.env.<mode>.local`.
 
-### Functions deploy
+### Deploy pipeline
 
-`.github/workflows/deploy-functions.yml` deploys `functions` and `firestore:indexes`:
+`.github/workflows/deploy.yml` (ADR-0013) deploys one project per run:
 
-- **staging**: on push to `main`, once the repository variable `FUNCTIONS_STAGING_PROJECT_ID` is set;
-- **production**: manual run (Actions → Deploy functions → Run workflow → production), once `FUNCTIONS_PROD_PROJECT_ID` is set, from `main` only.
+- `functions`, `firestore:rules`, `firestore:indexes`;
+- `storage` when the environment variable `DEPLOY_STORAGE_RULES` is `true`. The default bucket must exist first (Phase 4 setup).
+- `hosting:dashboard` when `DASHBOARD_SITE` is set. The run maps the `dashboard` target to that site with `firebase target:apply`, so `.firebaserc` needs no entry per project.
 
-Each job runs in a GitHub environment (`staging`, `production`) that holds its own `FIREBASE_SERVICE_ACCOUNT` secret, so production can require a reviewer (**Settings → Environments → production → Required reviewers**). The job fails early if `services/functions/.env.<projectId>` is missing.
+Targets:
 
-IAM for the functions deploy account: Firebase documents **Cloud Functions Admin** (`roles/cloudfunctions.admin`) plus **Service Account User** (`roles/iam.serviceAccountUser`) ([Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions#functions), [Cloud Functions roles](https://cloud.google.com/functions/docs/reference/iam/roles)), on top of the Service Usage roles above. Those pages do not list the roles for the other resources this deploy touches (Secret Manager secrets, Cloud Scheduler jobs for `sweep`, Cloud Tasks queues, Firestore indexes). Do the **first** functions deploy of each project by hand as an owner (it enables the APIs and creates the queues and the scheduler job), then check in the IAM console which roles the CI account is missing before switching it on. Not verified here: confirm against the Google Cloud docs for each product.
+- **staging**: on every push to `main`, once the repository variable `FUNCTIONS_STAGING_PROJECT_ID` is set;
+- **production**: manual run (Actions → Deploy → Run workflow → production), once `FUNCTIONS_PROD_PROJECT_ID` is set, from `main` only.
+
+After the deploy, `infra/scripts/smoke.mjs` checks the live endpoints. It tries three times, 30 s apart, then fails the run. The checks:
+
+- `/health` answers 200;
+- the WhatsApp webhook refuses a wrong verify token and an unsigned POST;
+- the payment and voice endpoints refuse unsigned POSTs;
+- `api` refuses an anonymous command;
+- the dashboard is served with its CSP.
+
+The checks write nothing. Run them by hand with `pnpm --filter @rdvia/infra smoke -- --project <projectId>`, or against the emulator with `--base http://127.0.0.1:5001/demo-rdvia/europe-west1`.
+
+**Promotion**:
+
+1. merge to `main`;
+2. staging deploys and passes its smoke tests;
+3. check staging by hand (dashboard, one simulated WhatsApp conversation);
+4. run the workflow for `production`, which a required reviewer approves;
+5. production runs the same smoke tests.
+
+**Rollback**: revert the commit on `main`, which redeploys staging, then run production again. Firestore data is not rolled back: see `docs/runbooks/restore.md`.
+
+GitHub settings per environment (**Settings → Environments → staging / production**):
+
+| Kind     | Name                                                                                                                               | Value                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Secret   | `FIREBASE_SERVICE_ACCOUNT`                                                                                                         | that project's deploy service account JSON key                           |
+| Variable | `DASHBOARD_SITE`                                                                                                                   | Hosting site id of the dashboard (e.g. `rdvia-staging-dashboard`)        |
+| Variable | `DEPLOY_STORAGE_RULES`                                                                                                             | `true` once the default Storage bucket exists                            |
+| Variable | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_APPCHECK_SITE_KEY` | the dashboard web app config (public, see `apps/dashboard/.env.example`) |
+
+Also set **required reviewers** on `production`. The job fails early if `services/functions/.env.<projectId>` is missing, or if `VITE_FIREBASE_PROJECT_ID` is not the project being deployed.
+
+IAM for the deploy account:
+
+- Firebase documents **Cloud Functions Admin** (`roles/cloudfunctions.admin`) and **Service Account User** (`roles/iam.serviceAccountUser`) ([Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions#functions), [Cloud Functions roles](https://cloud.google.com/functions/docs/reference/iam/roles)).
+- Add the Hosting, Rules and Service Usage roles listed above. Firebase Rules Admin releases both Firestore and Storage rules.
+- Those pages do not list the roles for the other resources this deploy touches: Secret Manager secrets, Cloud Scheduler jobs for `sweep`, Cloud Tasks queues and Firestore indexes. Do the **first** deploy of each project by hand as an owner. It enables the APIs and creates the queues and the scheduler job. Then check in the IAM console which roles the CI account is missing before you switch it on.
+- Not verified here: confirm against the Google Cloud docs for each product.
 
 Manual deploy from your machine (after `firebase login`):
 
