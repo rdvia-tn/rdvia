@@ -11,6 +11,7 @@ const LINKS = [
   { to: "/services", key: "nav.services" },
   { to: "/staff", key: "nav.staff" },
   { to: "/hours", key: "nav.hours" },
+  { to: "/reminders", key: "nav.reminders" },
   { to: "/team", key: "nav.team" },
 ] as const;
 

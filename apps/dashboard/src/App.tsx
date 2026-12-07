@@ -8,13 +8,16 @@ import { Alert, Button, Spinner } from "./components/ui";
 import { Layout } from "./Layout";
 import { firebase } from "./lib/firebase";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
-import { HoursPage, ServicesPage, StaffPage } from "./settings/pages";
+import { paymentOutcome, PaymentResultPage } from "./payments/PaymentResultPage";
+import { HoursPage, RemindersPage, ServicesPage, StaffPage } from "./settings/pages";
 import { InboxPage } from "./inbox/InboxPage";
 import { JoinPage } from "./team/JoinPage";
 import { TeamPage } from "./team/TeamPage";
 
 export function App() {
   const { t } = useTranslation();
+  const outcome = paymentOutcome(window.location.pathname);
+  if (outcome) return <PaymentResultPage outcome={outcome} />;
   if (!firebase) {
     return (
       <div className="mx-auto max-w-lg p-8">
@@ -79,6 +82,7 @@ function AppRoutes() {
             <Route path="/services" element={<ServicesPage />} />
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/hours" element={<HoursPage />} />
+            <Route path="/reminders" element={<RemindersPage />} />
             <Route path="/team" element={<TeamPage />} />
           </>
         )}
