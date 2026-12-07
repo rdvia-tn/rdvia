@@ -16,6 +16,7 @@ describe("toApiError", () => {
     ["functions/invalid-argument", "invalid"],
     ["functions/permission-denied", "permission"],
     ["functions/unauthenticated", "unauthenticated"],
+    ["functions/resource-exhausted", "rateLimited"],
     ["functions/unavailable", "network"],
     ["functions/internal", "internal"],
   ])("%s → %s", (code, kind) => {
@@ -35,6 +36,7 @@ describe("errorKey", () => {
     expect(errorKey(fnError("functions/invalid-argument"))).toBe("errors.invalid");
     expect(errorKey(fnError("functions/unauthenticated"))).toBe("errors.permission");
     expect(errorKey(fnError("functions/deadline-exceeded"))).toBe("errors.network");
+    expect(errorKey(fnError("functions/resource-exhausted", { retryAfterSec: 30 }))).toBe("errors.rateLimited");
     expect(errorKey(new Error("?"))).toBe("errors.generic");
     expect(describeError(fnError("functions/internal", { correlationId: "r" }))).toEqual({
       key: "errors.generic",
