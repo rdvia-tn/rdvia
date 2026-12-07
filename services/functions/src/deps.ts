@@ -1,7 +1,7 @@
 import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
 import type { LlmProvider } from "@rdvia/agent";
-import type { ChannelProvider } from "@rdvia/channels";
+import type { ChannelProvider, PushProvider } from "@rdvia/channels";
 import type { PaymentProvider } from "@rdvia/payments";
 import type { Logger } from "./log.js";
 import type { VoiceWorker } from "./voice/worker.js";
@@ -21,6 +21,11 @@ export interface ReminderTask {
 /** Payload of the `processPayment` task: the stored gateway event. */
 export interface PaymentTask {
   eventId: string;
+}
+
+/** Payload of the `sendPush` task: the stored push event (ADR-0012). */
+export interface PushTask {
+  pushId: string;
 }
 
 /** Runtime configuration from parameters (read at request time). Empty strings mean "not configured". */
@@ -63,6 +68,10 @@ export interface Deps {
   voiceWorker: () => VoiceWorker | null;
   /** Recording bucket, or null when RECORDINGS_BUCKET is not set (calls are then never recorded). */
   recordings: () => RecordingStore | null;
+  /** Push notifications to the owner app (Expo Push Service). */
+  push: () => PushProvider;
+  /** Enqueue a push event. `pushId` de-duplicates: enqueueing an existing id is a no-op. */
+  enqueuePush: (task: PushTask) => Promise<void>;
 }
 
 export interface Caller {

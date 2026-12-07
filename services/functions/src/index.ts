@@ -3,13 +3,15 @@ import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getFunctions } from "firebase-admin/functions";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/firestore";
 import { onCall, onRequest } from "firebase-functions/https";
 import { setGlobalOptions } from "firebase-functions/options";
 import { defineBoolean, defineInt, defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/scheduler";
 import { onTaskDispatched } from "firebase-functions/tasks";
-import { DEFAULT_TIMEZONE, FUNCTIONS_REGION } from "@rdvia/shared";
-import type { Deps, InboundTask, PaymentTask, ReminderTask } from "./deps.js";
+import { DEFAULT_TIMEZONE, FUNCTIONS_REGION, type AppointmentRecord } from "@rdvia/shared";
+import type { Timestamp } from "firebase-admin/firestore";
+import type { Deps, InboundTask, PaymentTask, PushTask, ReminderTask } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { expireHolds } from "./domain/deposits.js";
 import { dispatchReminders, REMINDER_QUEUE, sendReminder as handleReminder } from "./domain/reminders.js";
@@ -18,7 +20,10 @@ import { createLogger } from "./log.js";
 import { INBOUND_QUEUE, processInbound as handleInbound } from "./messaging/inbound.js";
 import { handleWhatsAppWebhook } from "./messaging/webhook.js";
 import { handlePaymentWebhook, PAYMENT_QUEUE, processPayment as handlePayment } from "./payments/pipeline.js";
-import { createChannel, createLlm, createPayments, createRecordings } from "./providers.js";
+import type { ConversationDoc } from "./messaging/conversations.js";
+import { createChannel, createLlm, createPayments, createPush, createRecordings } from "./providers.js";
+import { onAppointmentCreated, onConversationUpdated } from "./push/events.js";
+import { checkPushReceipts, PUSH_QUEUE, sendPush as handlePush } from "./push/send.js";
 import { handleVoiceAgent } from "./voice/agent.js";
 import { httpVoiceWorker } from "./voice/worker.js";
 
@@ -33,6 +38,8 @@ const flouciPublicKey = defineSecret("FLOUCI_PUBLIC_KEY");
 const flouciPrivateKey = defineSecret("FLOUCI_PRIVATE_KEY");
 /** Signs requests between the functions and the voice worker, both ways (ADR-0011). */
 const voiceSharedSecret = defineSecret("VOICE_SHARED_SECRET");
+/** Expo access token for "enhanced push security" (ADR-0012). */
+const expoAccessToken = defineSecret("EXPO_ACCESS_TOKEN");
 // Plain parameters (services/functions/.env.<project>): see .env.example.
 const graphVersion = defineString("WHATSAPP_GRAPH_VERSION", { default: "v26.0" });
 const graphBaseUrl = defineString("WHATSAPP_GRAPH_BASE_URL", { default: "https://graph.facebook.com" });
@@ -50,6 +57,8 @@ const appCheckEnforce = defineBoolean("APPCHECK_ENFORCE", { default: false });
 const voiceWorkerUrl = defineString("VOICE_WORKER_URL", { default: "" });
 /** Bucket for call recordings; empty: calls are never recorded. */
 const recordingsBucket = defineString("RECORDINGS_BUCKET", { default: "" });
+/** Expo Push Service base URL; the emulators point it at the local mock. */
+const expoPushBaseUrl = defineString("EXPO_PUSH_BASE_URL", { default: "https://exp.host/--/api/v2/push" });
 /** Warm instances of `voiceAgent` (each call turn waits on it). Costs money when above 0. */
 const voiceMinInstances = defineInt("VOICE_MIN_INSTANCES", { default: 0 });
 
@@ -61,6 +70,7 @@ const INBOUND_DELAY_SECONDS = 2;
 const INBOUND_MAX_ATTEMPTS = 5;
 const REMINDER_MAX_ATTEMPTS = 5;
 const PAYMENT_MAX_ATTEMPTS = 8;
+const PUSH_MAX_ATTEMPTS = 5;
 
 const queue = <T>(name: string) => getFunctions().taskQueue<T>(`locations/${FUNCTIONS_REGION}/functions/${name}`);
 
@@ -123,6 +133,14 @@ const deps: Deps = {
       ? httpVoiceWorker({ baseUrl: voiceWorkerUrl.value(), secret: voiceSharedSecret.value(), now: () => Date.now() })
       : null,
   recordings: () => createRecordings(recordingsBucket.value()),
+  push: () => createPush({ expoAccessToken: expoAccessToken.value(), expoPushBaseUrl: expoPushBaseUrl.value() }),
+  enqueuePush: async (task: PushTask) => {
+    try {
+      await queue<PushTask>(PUSH_QUEUE).enqueue(task, { dispatchDeadlineSeconds: 120, id: task.pushId });
+    } catch (err) {
+      if (!alreadyQueued(err)) throw err;
+    }
+  },
 };
 
 /** Cloud Run revision in production (`K_REVISION`), "local" in the emulator. */
@@ -309,11 +327,79 @@ export const sendReminder = onTaskDispatched<ReminderTask>(
  * Each part is idempotent, so an overlapping or retried run does no harm.
  */
 export const sweep = onSchedule(
-  { schedule: "every 5 minutes", timeZone: DEFAULT_TIMEZONE, timeoutSeconds: 300, secrets: [whatsappAccessToken] },
+  {
+    schedule: "every 5 minutes",
+    timeZone: DEFAULT_TIMEZONE,
+    timeoutSeconds: 300,
+    secrets: [whatsappAccessToken, expoAccessToken],
+  },
   async () => {
     const correlationId = randomUUID();
     const log = createLogger({ correlationId });
     await dispatchReminders(deps, log);
     await expireHolds(deps, log, correlationId);
+    await checkPushReceipts(deps, log);
+  },
+);
+
+/**
+ * Push to the team when a conversation starts needing attention (handoff, missed call, payment issue, failed send).
+ * Firestore triggers deliver at least once: the push event is stored once per trigger event id (ADR-0012).
+ */
+export const pushOnAttention = onDocumentUpdated(
+  "businesses/{businessId}/conversations/{conversationId}",
+  async (event) => {
+    const correlationId = randomUUID();
+    const log = createLogger({ correlationId });
+    try {
+      await onConversationUpdated(
+        deps,
+        { id: event.id, businessId: event.params.businessId, conversationId: event.params.conversationId },
+        event.data?.before.data() as ConversationDoc | undefined,
+        event.data?.after.data() as ConversationDoc | undefined,
+        log,
+      );
+    } catch (err) {
+      log.error("push queue failed", { error: err instanceof Error ? err.message : String(err) });
+    }
+  },
+);
+
+/** Push to the team when the assistant books an appointment. */
+export const pushOnBooking = onDocumentCreated(
+  "businesses/{businessId}/appointments/{appointmentId}",
+  async (event) => {
+    const correlationId = randomUUID();
+    const log = createLogger({ correlationId });
+    try {
+      await onAppointmentCreated(
+        deps,
+        { id: event.id, businessId: event.params.businessId, appointmentId: event.params.appointmentId },
+        event.data?.data() as AppointmentRecord<Timestamp> | undefined,
+        log,
+      );
+    } catch (err) {
+      log.error("push queue failed", { error: err instanceof Error ? err.message : String(err) });
+    }
+  },
+);
+
+/** One push event to the team's devices through the Expo Push Service. */
+export const sendPush = onTaskDispatched<PushTask>(
+  {
+    retryConfig: { maxAttempts: PUSH_MAX_ATTEMPTS, minBackoffSeconds: 10, maxBackoffSeconds: 300 },
+    rateLimits: { maxConcurrentDispatches: 10 },
+    timeoutSeconds: 60,
+    secrets: [expoAccessToken],
+  },
+  async (req) => {
+    const correlationId = randomUUID();
+    await handlePush(
+      deps,
+      { pushId: req.data.pushId },
+      { retryCount: req.retryCount, maxAttempts: PUSH_MAX_ATTEMPTS },
+      correlationId,
+      createLogger({ correlationId }),
+    );
   },
 );

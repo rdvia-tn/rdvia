@@ -1,7 +1,7 @@
 import { getStorage } from "firebase-admin/storage";
 import { OfflineProvider, type LlmProvider } from "@rdvia/agent";
 import { ClaudeProvider } from "@rdvia/agent/anthropic";
-import { WhatsAppCloudClient, type ChannelProvider } from "@rdvia/channels";
+import { ExpoPushClient, WhatsAppCloudClient, type ChannelProvider, type PushProvider } from "@rdvia/channels";
 import { FlouciClient, type PaymentProvider } from "@rdvia/payments";
 import type { RecordingStore } from "./deps.js";
 
@@ -57,6 +57,18 @@ export function createPayments(
     publicKey: c.flouciPublicKey,
     privateKey: c.flouciPrivateKey,
     ...(c.flouciBaseUrl ? { baseUrl: c.flouciBaseUrl } : {}),
+  });
+}
+
+/**
+ * Expo Push Service. The access token is sent only when set to a real value: it is required once "enhanced push
+ * security" is on in the Expo project (ADR-0012); the local placeholder (`dev-…`) means none.
+ */
+export function createPush(c: { expoAccessToken: string; expoPushBaseUrl: string }): PushProvider {
+  const token = c.expoAccessToken && !c.expoAccessToken.startsWith("dev-") ? c.expoAccessToken : undefined;
+  return new ExpoPushClient({
+    ...(token ? { accessToken: token } : {}),
+    ...(c.expoPushBaseUrl ? { baseUrl: c.expoPushBaseUrl } : {}),
   });
 }
 

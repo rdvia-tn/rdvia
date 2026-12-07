@@ -408,8 +408,8 @@ export interface PushEventRecord<T> {
   content: PushContent;
   data: PushData;
   status: "queued" | "sent" | "skipped" | "dead";
-  /** Devices the push was sent to (count only). */
-  sent: number;
+  /** Devices (`pushDevices` ids) Expo accepted the push for: a retried task skips them. */
+  sentTo: string[];
   createdAt: T;
   expireAt: T;
 }

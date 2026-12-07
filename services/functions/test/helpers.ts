@@ -7,7 +7,16 @@ import type { HttpsError } from "firebase-functions/https";
 import { DateTime } from "luxon";
 import { expect } from "vitest";
 import { OfflineProvider, type LlmProvider } from "@rdvia/agent";
-import type { ChannelProvider, SendRequest, SendResult } from "@rdvia/channels";
+import type {
+  ChannelProvider,
+  PushMessage,
+  PushProvider,
+  PushReceipt,
+  PushReceiptsResult,
+  PushSendResult,
+  SendRequest,
+  SendResult,
+} from "@rdvia/channels";
 import type {
   CreatePaymentRequest,
   CreatePaymentResult,
@@ -20,6 +29,7 @@ import type {
   Deps,
   InboundTask,
   PaymentTask,
+  PushTask,
   RecordingStore,
   ReminderTask,
   RuntimeConfig,
@@ -62,6 +72,35 @@ export class FakeChannel implements ChannelProvider {
   callAction(from: string, providerCallId: string, action: "reject" | "terminate"): Promise<boolean> {
     this.callActions.push({ from, providerCallId, action });
     return Promise.resolve(true);
+  }
+}
+
+/** Push double: records each batch and answers from a queue (default: one ok ticket per message). */
+export class FakePush implements PushProvider {
+  maxBatch = 100;
+  readonly batches: PushMessage[][] = [];
+  readonly next: PushSendResult[] = [];
+  /** Receipt per ticket id; ids not listed have no receipt yet. */
+  readonly receiptMap = new Map<string, PushReceipt>();
+  readonly receiptCalls: string[][] = [];
+  private seq = 0;
+  send(messages: PushMessage[]): Promise<PushSendResult> {
+    this.batches.push(messages);
+    const queued = this.next.shift();
+    if (queued) return Promise.resolve(queued);
+    return Promise.resolve({
+      ok: true,
+      tickets: messages.map(() => ({ ok: true as const, ticketId: `tk-${String(++this.seq)}` })),
+    });
+  }
+  receipts(ticketIds: string[]): Promise<PushReceiptsResult> {
+    this.receiptCalls.push(ticketIds);
+    const receipts = new Map<string, PushReceipt>();
+    for (const id of ticketIds) {
+      const r = this.receiptMap.get(id);
+      if (r) receipts.set(id, r);
+    }
+    return Promise.resolve({ ok: true, receipts });
   }
 }
 
@@ -139,6 +178,8 @@ export interface TestDeps extends Deps {
   tasks: InboundTask[];
   reminderTasks: { task: ReminderTask; at: number; id: string }[];
   paymentTasks: PaymentTask[];
+  pushFake: FakePush;
+  pushTasks: PushTask[];
   setConfig: (config: Partial<RuntimeConfig>) => void;
   setLlm: (provider: LlmProvider) => void;
   setNow: (ms: number) => void;
@@ -154,6 +195,8 @@ export function makeDeps(): TestDeps {
   const tasks: InboundTask[] = [];
   const reminderTasks: TestDeps["reminderTasks"] = [];
   const paymentTasks: PaymentTask[] = [];
+  const pushFake = new FakePush();
+  const pushTasks: PushTask[] = [];
   let config: RuntimeConfig = { ...TEST_CONFIG };
   let llm: LlmProvider = new OfflineProvider();
   let now = NOW;
@@ -180,6 +223,13 @@ export function makeDeps(): TestDeps {
     config: () => config,
     voiceWorker: () => (voice.worker ? worker : null),
     recordings: () => (voice.recordings ? recs : null),
+    push: () => pushFake,
+    enqueuePush: (task) => {
+      if (!pushTasks.some((t) => t.pushId === task.pushId)) pushTasks.push(task);
+      return Promise.resolve();
+    },
+    pushFake,
+    pushTasks,
     worker,
     recs,
     setVoice: (v) => {

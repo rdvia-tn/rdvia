@@ -9,6 +9,8 @@ export interface LogContext {
   uid?: string;
   /** Call document id (hashed provider call id), never the provider id itself. */
   callId?: string;
+  /** Push event id (hashed trigger event id). */
+  pushId?: string;
 }
 
 export type LogFields = Record<string, string | number | boolean | null | undefined>;
