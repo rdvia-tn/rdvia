@@ -87,4 +87,4 @@ Cloud Monitoring bills by volume, and log-based metrics, uptime checks and alert
 The counters in `metrics.tf` match exact `jsonPayload.message` strings that the functions write. Renaming one of those log lines breaks its metric without any error. Two tests pin the strings and fail when one drifts:
 
 - `tests/plan.tftest.hcl`, run `log_metric_contract`;
-- `services/functions/test/log-contract.test.ts`.
+- `services/functions/src/log-contract.test.ts`.

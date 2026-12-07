@@ -3,6 +3,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import type { LlmProvider } from "@rdvia/agent";
 import type { ChannelProvider, PushProvider } from "@rdvia/channels";
 import type { PaymentProvider } from "@rdvia/payments";
+import type { RateLimitPolicy } from "@rdvia/shared";
 import type { Logger } from "./log.js";
 import type { VoiceWorker } from "./voice/worker.js";
 
@@ -72,6 +73,8 @@ export interface Deps {
   push: () => PushProvider;
   /** Enqueue a push event. `pushId` de-duplicates: enqueueing an existing id is a no-op. */
   enqueuePush: (task: PushTask) => Promise<void>;
+  /** Per-user limits on the `api` callable (RATE_LIMITS in production). */
+  rateLimits: RateLimitPolicy;
 }
 
 export interface Caller {

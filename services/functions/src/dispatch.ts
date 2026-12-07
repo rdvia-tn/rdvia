@@ -19,6 +19,7 @@ import { markConversationRead, replyToConversation, setConversationMode } from "
 import { acceptInvitation, createInvitation, removeMember, revokeInvitation } from "./handlers/team.js";
 import { deleteException, upsertException, upsertService, upsertStaff } from "./handlers/config.js";
 import { createLogger, type Logger } from "./log.js";
+import { enforceRateLimit } from "./rateLimit.js";
 
 type Handlers = { [K in CommandType]: (ctx: Ctx, cmd: Extract<Command, { type: K }>) => Promise<CommandResults[K]> };
 
@@ -52,7 +53,7 @@ const handlers: Handlers = {
 };
 
 /**
- * Entry point of the command API: authenticate, validate, authorise, run, log. Every outcome is logged once
+ * Entry point of the command API: authenticate, validate, rate-limit, authorise, run, log. Every outcome is logged once
  * with the correlation id, command type, business id and duration (no personal data).
  */
 export async function dispatch(
@@ -72,6 +73,7 @@ export async function dispatch(
     if (!parsed.success) throw invalidArgument(parsed.error);
     const cmd = parsed.data;
     log = log.with({ command: cmd.type, ...("businessId" in cmd ? { businessId: cmd.businessId } : {}) });
+    await enforceRateLimit(deps, log, caller.uid, cmd.type);
 
     const ctx: Ctx = { ...deps, caller, actor: { type: "member", uid: caller.uid }, correlationId, log };
     if ("businessId" in cmd) await requireRole(ctx, cmd.businessId, cmd.type);

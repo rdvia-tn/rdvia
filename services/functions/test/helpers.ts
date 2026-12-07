@@ -35,6 +35,7 @@ import type {
   RuntimeConfig,
 } from "../src/deps.js";
 import type { ConnectOutcome, VoiceWorker, WorkerCall } from "../src/voice/worker.js";
+import { RATE_LIMITS } from "@rdvia/shared";
 import { dispatch } from "../src/dispatch.js";
 import type { Logger } from "../src/log.js";
 
@@ -228,6 +229,7 @@ export function makeDeps(): TestDeps {
       if (!pushTasks.some((t) => t.pushId === task.pushId)) pushTasks.push(task);
       return Promise.resolve();
     },
+    rateLimits: RATE_LIMITS,
     pushFake,
     pushTasks,
     worker,

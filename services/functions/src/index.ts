@@ -9,7 +9,7 @@ import { setGlobalOptions } from "firebase-functions/options";
 import { defineBoolean, defineInt, defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/scheduler";
 import { onTaskDispatched } from "firebase-functions/tasks";
-import { DEFAULT_TIMEZONE, FUNCTIONS_REGION, type AppointmentRecord } from "@rdvia/shared";
+import { DEFAULT_TIMEZONE, FUNCTIONS_REGION, RATE_LIMITS, type AppointmentRecord } from "@rdvia/shared";
 import type { Timestamp } from "firebase-admin/firestore";
 import type { Deps, InboundTask, PaymentTask, PushTask, ReminderTask } from "./deps.js";
 import { dispatch } from "./dispatch.js";
@@ -141,6 +141,7 @@ const deps: Deps = {
       if (!alreadyQueued(err)) throw err;
     }
   },
+  rateLimits: RATE_LIMITS,
 };
 
 /** Cloud Run revision in production (`K_REVISION`), "local" in the emulator. */

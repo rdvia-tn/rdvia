@@ -1,5 +1,5 @@
 import { Timestamp, type Transaction, type WriteBatch } from "firebase-admin/firestore";
-import type { AuditLogRecord } from "@rdvia/shared";
+import { AUDIT_RETENTION_DAYS, daysFrom, type AuditLogRecord } from "@rdvia/shared";
 import type { DomainCtx } from "./deps.js";
 import type { TenantPaths } from "./paths.js";
 
@@ -17,6 +17,7 @@ export function audit(
     target,
     correlationId: ctx.correlationId,
     at: Timestamp.fromMillis(ctx.now()),
+    expireAt: Timestamp.fromMillis(daysFrom(ctx.now(), AUDIT_RETENTION_DAYS)),
   };
   writer.create(p.auditLog.doc(ctx.newId()), entry);
 }

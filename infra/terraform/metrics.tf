@@ -1,6 +1,6 @@
 # Log-based counters built from the functions' structured logs (services/functions/src/log.ts writes `message` and
 # context fields into jsonPayload). Message strings are part of the contract: tests/plan.tftest.hcl and
-# services/functions/test/log-contract.test.ts pin them.
+# services/functions/src/log-contract.test.ts pin them.
 
 locals {
   log_base = "${local.run_resource} AND "
