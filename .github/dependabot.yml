@@ -1,0 +1,50 @@
+# Dependency update PRs (ADR-0013). Versions stay pinned exactly: Dependabot bumps the pin. Read each PR's changelog
+# and keep the rules of CLAUDE.md (install scripts opt-in, Expo packages matching the SDK).
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm workspace: reads pnpm-lock.yaml
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+      firebase:
+        patterns: ["firebase", "firebase-*", "@firebase/*"]
+    ignore:
+      # Expo SDK packages and React move together with the SDK: upgrade them with
+      # `pnpm --filter @rdvia/mobile exec expo install --fix`, not one by one.
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native/*"
+      - dependency-name: "@react-native-async-storage/*"
+      - dependency-name: "jest-expo"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "react-test-renderer"
+
+  - package-ecosystem: uv # services/voice (pyproject.toml + uv.lock)
+    directory: /services/voice
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: terraform # infra/terraform provider pin and lock file
+    directory: /infra/terraform
+    schedule:
+      interval: monthly
