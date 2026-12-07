@@ -136,7 +136,7 @@ async def test_answers_in_documented_order_greets_records_and_reports_the_end() 
     assert said == ["Bonjour"]
     assert list(recordings.objects) == ["recordings/b1/call1.wav"]
     assert recordings.objects["recordings/b1/call1.wav"][:4] == b"RIFF"
-    assert agent.requests[0] == {"action": "session", "callId": "call1"}
+    assert agent.requests[:2] == [{"action": "session", "callId": "call1"}, {"action": "answered", "callId": "call1"}]
     assert agent.requests[-1] == {
         "action": "end",
         "callId": "call1",
@@ -158,4 +158,5 @@ async def test_a_refused_pre_accept_rejects_the_call_and_reports_an_error() -> N
     graph, agent, said, _, _ = await run_call(session_payload(), graph_success=False)
     assert [a["action"] for a in graph.actions] == ["pre_accept", "reject"]
     assert said == []
+    assert [r["action"] for r in agent.requests] == ["session", "end"]
     assert agent.requests[-1] == {"action": "end", "callId": "call1", "reason": "error", "recordingUploaded": False}

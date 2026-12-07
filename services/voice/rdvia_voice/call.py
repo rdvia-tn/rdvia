@@ -3,7 +3,7 @@
 1. ``voiceAgent`` ``session``: language, voices, greeting, recording path. An unknown or closed call is rejected.
 2. Answer the offer with a ``SmallWebRTCConnection`` and start the pipeline, so the media connection can come up.
 3. ``pre_accept`` with the SDP answer, wait for the media connection, then ``accept``, in the order Meta documents
-   (https://developers.facebook.com/docs/whatsapp/cloud-api/calling/user-initiated-calls).
+   (https://developers.facebook.com/docs/whatsapp/cloud-api/calling/user-initiated-calls); report ``answered``.
 4. Greet, then run turns until the caller hangs up, the agent ends the call, the time limit or the idle timeout.
 5. Upload the recording if the call is recorded, and report the end to ``voiceAgent``.
 """
@@ -217,6 +217,11 @@ class CallSession:
                 raise RuntimeError("accept refused")
             self._accepted = True
             self._log.info("call answered", language=session.language, recorded=recorder is not None)
+            try:
+                await self._agent.answered(self.call.call_id)
+            except AgentError as err:
+                # Turns still work; the call record keeps its ringing status until Meta's terminate.
+                self._log.warn("answered report failed", status=err.status, code=err.code)
 
             if recorder is not None:
                 await recorder.start_recording()

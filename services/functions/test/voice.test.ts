@@ -124,6 +124,12 @@ async function setup(opts: { enabled?: boolean; record?: boolean } = {}) {
   return { ...b, phoneNumberId, d, p, phone, providerCallId, callId, connect, terminate, callDoc, conversation };
 }
 
+/** The worker's answering sequence: session, then answered once Meta accepted. */
+async function answer(s: { d: TestDeps; callId: string }) {
+  expect((await voice(s.d, { action: "session", callId: s.callId })).status).toBe(200);
+  expect((await voice(s.d, { action: "answered", callId: s.callId })).status).toBe(200);
+}
+
 describe("call webhooks", () => {
   it("forwards a connect to the worker and opens the call without touching the 24-hour window", async () => {
     const s = await setup();
@@ -166,7 +172,7 @@ describe("call webhooks", () => {
   it("records Meta's terminate: completed after an answer, missed before, and tells the worker", async () => {
     const s = await setup();
     await s.connect();
-    expect((await voice(s.d, { action: "session", callId: s.callId })).status).toBe(200);
+    await answer(s);
     await s.terminate();
     expect(await s.callDoc()).toMatchObject({ status: "completed", durationSec: 95 });
     expect(s.d.worker.terminates).toHaveLength(1);
@@ -209,13 +215,33 @@ describe("voiceAgent endpoint", () => {
     });
     expect((res.body as { greeting: string }).greeting).toContain("Cabinet El Menzah");
     expect((res.body as { greeting: string }).greeting).toContain("Cet appel est enregistré");
-    expect(await s.callDoc()).toMatchObject({ status: "answered", recorded: true });
+    // Answered only once the worker reports that Meta accepted its answer.
+    expect(await s.callDoc()).toMatchObject({ status: "ringing", recorded: true, answeredAt: null });
+    expect(await voice(s.d, { action: "answered", callId: s.callId })).toEqual({ status: 200, body: { ok: true } });
+    expect(await voice(s.d, { action: "answered", callId: s.callId })).toEqual({ status: 200, body: { ok: true } });
+    expect(await s.callDoc()).toMatchObject({ status: "answered" });
+  });
+
+  it("closes a call the worker never answered: rejected on error, missed when the caller hung up", async () => {
+    const failed = await setup();
+    await failed.connect();
+    await voice(failed.d, { action: "session", callId: failed.callId });
+    await voice(failed.d, { action: "end", callId: failed.callId, reason: "error", recordingUploaded: false });
+    expect(await failed.callDoc()).toMatchObject({ status: "rejected", rejectReason: "worker_unavailable" });
+    expect((await voice(failed.d, { action: "answered", callId: failed.callId })).status).toBe(409);
+    await failed.terminate();
+    expect(await failed.callDoc()).toMatchObject({ status: "rejected" });
+
+    const gone = await setup();
+    await gone.connect();
+    await voice(gone.d, { action: "end", callId: gone.callId, reason: "caller_hung_up", recordingUploaded: false });
+    expect(await gone.callDoc()).toMatchObject({ status: "missed", endReason: "caller_hung_up" });
   });
 
   it("runs one agent turn per utterance, stores both sides as voice messages, and replays a retried turn", async () => {
     const s = await setup();
     await s.connect();
-    await voice(s.d, { action: "session", callId: s.callId });
+    await answer(s);
     const provider = new ScriptedProvider([
       { stop: "end", content: [{ type: "text", text: "Bien sûr, pour quel jour ?" }] },
     ]);
@@ -243,6 +269,7 @@ describe("voiceAgent endpoint", () => {
     await s.p.conversations.doc(id).update({ mode: "human" });
     const session = await voice(s.d, { action: "session", callId: s.callId });
     expect(session.body).toMatchObject({ handoff: true });
+    await voice(s.d, { action: "answered", callId: s.callId });
     s.d.setLlm(new ScriptedProvider([]));
     const res = await voice(s.d, { action: "turn", callId: s.callId, seq: 1, text: "Allô ?" });
     expect(res.body).toMatchObject({ end: true });
@@ -253,7 +280,7 @@ describe("voiceAgent endpoint", () => {
     const s = await setup();
     await s.connect();
     expect((await voice(s.d, { action: "turn", callId: s.callId, seq: 1, text: "Allô" })).status).toBe(409);
-    await voice(s.d, { action: "session", callId: s.callId });
+    await answer(s);
     await s.terminate();
     expect((await voice(s.d, { action: "turn", callId: s.callId, seq: 1, text: "Allô" })).status).toBe(409);
   });
@@ -261,7 +288,7 @@ describe("voiceAgent endpoint", () => {
   it("records the end reason and the uploaded recording; flags errors", async () => {
     const s = await setup({ record: true });
     await s.connect();
-    await voice(s.d, { action: "session", callId: s.callId });
+    await answer(s);
     expect(await voice(s.d, { action: "end", callId: s.callId, reason: "error", recordingUploaded: true })).toEqual({
       status: 200,
       body: { ok: true },
@@ -279,7 +306,7 @@ describe("payment links during a call", () => {
     const s = await setup();
     await s.p.services.doc(s.serviceId).update({ deposit: { type: "fixed", amountMillimes: 20_000 } });
     await s.connect();
-    await voice(s.d, { action: "session", callId: s.callId });
+    await answer(s);
     // AI booking held for the deposit, as the agent makes it on this call.
     const ctx = { ...s.d, actor: { type: "ai" as const }, correlationId: "t", log: silent };
     const held = await book(ctx, s.businessId, {
@@ -335,7 +362,7 @@ describe("recordings", () => {
   async function recordedCall() {
     const s = await setup({ record: true });
     await s.connect();
-    await voice(s.d, { action: "session", callId: s.callId });
+    await answer(s);
     await voice(s.d, { action: "end", callId: s.callId, reason: "caller_hung_up", recordingUploaded: true });
     const path = `recordings/${s.businessId}/${s.callId}.wav`;
     s.d.recs.objects.add(path);

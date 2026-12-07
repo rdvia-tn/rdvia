@@ -27,11 +27,13 @@ async def test_session_turn_and_end_are_signed_and_parsed() -> None:
             session = await c.session("call1")
             assert session.tts_voice == "fr-FR-Chirp3-HD-Aoede"
             assert session.recording_path == "recordings/b/c.wav"
+            await c.answered("call1")
             reply = await c.turn("call1", 1, "Bonjour")
             assert (reply.text, reply.end) == ("D'accord", True)
             await c.end("call1", "handoff", False)
         assert agent.requests == [
             {"action": "session", "callId": "call1"},
+            {"action": "answered", "callId": "call1"},
             {"action": "turn", "callId": "call1", "seq": 1, "text": "Bonjour"},
             {"action": "end", "callId": "call1", "reason": "handoff", "recordingUploaded": False},
         ]

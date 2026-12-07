@@ -63,7 +63,7 @@ Many Tunisian clients prefer to call. The receptionist must answer calls in Tuni
 - **Pipeline:** WebRTC in → Silero VAD → STT → `RdviaTurn` → TTS → WebRTC out, with an optional recorder.
 - **Turn taking.** `RdviaTurn` collects final transcripts between VAD start and stop, then asks the agent for a reply. If the caller speaks over the bot, it stops the bot and drops the stale reply.
 
-**Agent turns.** The worker calls the internal HTTP function `voiceAgent` with `session`, `turn {callId, seq, text}` and `end`.
+**Agent turns.** The worker calls the internal HTTP function `voiceAgent` with `session` (call settings, before answering), `answered` (once Meta accepted), `turn {callId, seq, text}` and `end`. A call the worker fails to answer ends as `rejected`, one the caller leaves before the answer as `missed`.
 
 - **Tenancy.** The function finds the business from the call id it stored. The worker never names a business.
 - **Turns.** The caller's utterance is stored as an inbound message in the client's WhatsApp conversation (`kind: "voice"`, `callId`). The same `runAgentTurn` runs, with a voice turn context: short spoken sentences, no lists or links, times said in words. The reply is stored as an outbound voice message and returned for TTS. A turn retried with the same `seq` returns the stored reply instead of running the model again.

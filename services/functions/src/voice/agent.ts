@@ -30,8 +30,10 @@ import type { CallDoc, VoiceCallDoc } from "./calls.js";
 export const VOICE_AGENT_PATH = "/voiceAgent";
 
 const requestSchema = z.discriminatedUnion("action", [
-  /** The worker answered the call: call settings, first words. */
+  /** The worker is answering the call: call settings, first words. */
   z.object({ action: z.literal("session"), callId: idSchema }).strict(),
+  /** Meta confirmed the worker's accept: the caller is connected. */
+  z.object({ action: z.literal("answered"), callId: idSchema }).strict(),
   /** One caller utterance (final STT text); `seq` numbers the turns from 1 and makes retries idempotent. */
   z
     .object({
@@ -127,6 +129,8 @@ export async function handleVoiceAgent(
   switch (parsed.action) {
     case "session":
       return session(ctx, index, call, parsed.callId);
+    case "answered":
+      return answered(ctx, index, call, parsed.callId);
     case "turn":
       return turn(ctx, index, call, parsed);
     case "end":
@@ -141,11 +145,6 @@ async function session(ctx: DomainCtx, index: VoiceCallDoc, call: CallDoc, callI
     loadBusiness(p),
     loadConversation(ctx, index.businessId, index.conversationId),
   ]);
-  if (call.status === "ringing") {
-    const now = Timestamp.fromMillis(ctx.now());
-    await p.calls.doc(callId).update({ status: "answered", answeredAt: now, updatedAt: now });
-    ctx.log.info("call answered", { language: call.language, recorded: call.recorded });
-  }
   const lang = call.language;
   const speech = VOICE_LANGUAGES[lang];
   const body: SessionResponse = {
@@ -160,6 +159,17 @@ async function session(ctx: DomainCtx, index: VoiceCallDoc, call: CallDoc, callI
     maxDurationSec: MAX_CALL_SECONDS,
   };
   return json(200, body);
+}
+
+async function answered(ctx: DomainCtx, index: VoiceCallDoc, call: CallDoc, callId: string) {
+  if (call.status === "answered") return json(200, { ok: true });
+  if (call.status !== "ringing") return json(409, { error: "call_not_active" });
+  const now = Timestamp.fromMillis(ctx.now());
+  await paths(ctx.db, index.businessId)
+    .calls.doc(callId)
+    .update({ status: "answered", answeredAt: now, updatedAt: now });
+  ctx.log.info("call answered", { language: call.language, recorded: call.recorded });
+  return json(200, { ok: true });
 }
 
 /** A stored utterance without a reply after this long belongs to a request that died: answer it again. */
@@ -248,8 +258,13 @@ async function end(ctx: DomainCtx, index: VoiceCallDoc, call: CallDoc, req: Extr
       endReason: req.reason,
       endedAt: call.endedAt ?? now,
       ...(uploaded ? { recordingPath: recordingPath(index.businessId, req.callId) } : {}),
-      // A call the worker could not answer is missed unless Meta's terminate already set its final status.
-      ...(call.status === "ringing" ? { status: "missed" } : {}),
+      // Never answered, and Meta's terminate has not set the final status yet: the caller hung up first (missed),
+      // or the worker failed to answer and rejected the call.
+      ...(call.status === "ringing"
+        ? req.reason === "error"
+          ? { status: "rejected", rejectReason: "worker_unavailable" }
+          : { status: "missed" }
+        : {}),
       updatedAt: now,
     });
   if (req.reason === "error") await flag(ctx, index.businessId, index.conversationId, "error");

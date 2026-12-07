@@ -108,6 +108,9 @@ class VoiceAgentClient:
             max_duration_s=int(d["maxDurationSec"]),
         )
 
+    async def answered(self, call_id: str) -> None:
+        await self._post({"action": "answered", "callId": call_id})
+
     async def turn(self, call_id: str, seq: int, text: str) -> Reply:
         d = await self._post({"action": "turn", "callId": call_id, "seq": seq, "text": text})
         return Reply(text=str(d["reply"]), end=bool(d["end"]))
