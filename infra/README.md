@@ -168,3 +168,15 @@ Nothing below is automated: each step creates resources, costs money or touches 
 4. **Cloud Scheduler.** Deploying `sweep` creates one Cloud Scheduler job (billed per job beyond the free allowance: [pricing](https://cloud.google.com/scheduler/pricing)).
 5. **App Check (dashboard).** Register the dashboard web app with the reCAPTCHA Enterprise provider ([guide](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)), set `VITE_APPCHECK_SITE_KEY` for its build, watch the App Check metrics, then set `APPCHECK_ENFORCE=true` in `services/functions/.env.<project>` and redeploy.
 6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed` and on `deadLetters` from `sendReminder` / `processPayment`.
+
+## Voice calls setup (manual steps)
+
+WhatsApp calls (ADR-0011) need the voice worker on a VM and Meta's Calling API turned on. The full runbook, with commands, is [docs/voice-deploy.md](../docs/voice-deploy.md). In short:
+
+1. **Secret first.** Create `VOICE_SHARED_SECRET` before the next functions deploy: `whatsappWebhook` and `voiceAgent` declare it.
+2. **Parameters.** `VOICE_WORKER_URL`, `RECORDINGS_BUCKET` (empty: never record) and `VOICE_MIN_INSTANCES` in `services/functions/.env.<project>`.
+3. **Deploy.** `firebase deploy --only functions,firestore:indexes,storage` (calls index, Storage rules). Add TTL on `expireAt` for `calls` and `voiceCalls`.
+4. **Recordings.** EU bucket, 90-day lifecycle. The functions account signs URLs (Token Creator on itself). Check with the INPDP before recording real clients.
+5. **Worker.** Image in Artifact Registry, VM with a static IP, Caddy for TLS, UDP open for media.
+6. **Meta.** Subscribe to the `calls` webhook field and enable calling on the number ([call settings](https://developers.facebook.com/docs/whatsapp/cloud-api/calling/call-settings)).
+7. **Monitoring.** Uptime check on the worker's `/health`, plus log alerts on `voice call failed`, `voice forward failed` and `call refused: worker full`.

@@ -22,7 +22,7 @@ flowchart LR
 
   subgraph External["External providers"]
     meta["Meta WhatsApp<br/>Cloud API"]
-    voice["Voice provider<br/>(Phase 4, ADR pending)"]
+    voice["Meta WhatsApp<br/>Calling API (WebRTC)"]
     pay["Flouci<br/>(payment gateway)"]
     llm["LLM API<br/>(Claude by default)"]
   end
@@ -34,6 +34,9 @@ flowchart LR
     fn["Cloud Functions 2nd gen<br/>commands, WhatsApp webhook,<br/>agent, payments, sweep (Built)"]
     tasks["Cloud Tasks<br/>inbound messages (Built),<br/>reminders, payments (Built)"]
     fs[("Firestore<br/>(Live: waitlist)")]
+    vm["GCE VM: voice worker<br/>Pipecat, STT/TTS (Built)"]
+    speech["Google Speech-to-Text<br/>+ Text-to-Speech"]
+    gcs[("Cloud Storage<br/>call recordings")]
     sm["Secret Manager"]
     obs["Cloud Logging<br/>+ Monitoring"]
   end
@@ -46,8 +49,14 @@ flowchart LR
   dash --> fn
   client <--> meta
   client <--> voice
+  voice <-- "WebRTC audio" --> vm
   meta -- "signed webhook" --> fn
-  voice --> fn
+  meta -- "calls webhook" --> fn
+  fn -- "connect (signed)" --> vm
+  vm -- "pre_accept, accept" --> voice
+  vm -- "session, turn, end (signed)" --> fn
+  vm <--> speech
+  vm -. recordings .-> gcs
   fn -- "send" --> meta
   fn <--> llm
   fn -- "deposit link" --> pay
@@ -62,20 +71,21 @@ flowchart LR
 
 ## Repository layout
 
-| Path                           | What                                                                                                                                                                                            | Status                |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `apps/landing`                 | Static waitlist page, EN/FR/AR, vanilla HTML/CSS/JS, no build step                                                                                                                              | **Live**              |
-| `apps/dashboard`               | Owner web app: React + Vite + TS + Tailwind (logical properties, RTL) + i18next                                                                                                                 | **Built** (Phase 1)   |
-| `apps/mobile`                  | Expo app: push notifications, today's agenda, handoff replies                                                                                                                                   | Phase 5               |
-| `services/functions`           | Cloud Functions 2nd gen, Node 24, `europe-west1`: `api`, `health`, `whatsappWebhook`, `processInbound`, `flouciWebhook`, `processPayment`, `sendReminder`, `sweep` (ADR-0005, 0007, 0009, 0010) | **Built** (Phase 1-3) |
-| `packages/shared`              | Domain constants, zod schemas, record shapes, command API                                                                                                                                       | **Built** (Phase 1)   |
-| `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                                                                                                                                         | **Built** (Phase 1)   |
-| `packages/agent`               | Receptionist agent: prompt, 7 tool contracts, tool loop, `LlmProvider` + Claude adapter, evals (ADR-0008)                                                                                       | **Built** (Phase 2)   |
-| `packages/channels`            | `ChannelProvider` + WhatsApp Cloud API adapter (signature, webhook parsing, send); voice later                                                                                                  | **Built** (Phase 2)   |
-| `packages/payments`            | `PaymentProvider` + Flouci adapter (v2 API, signed webhooks) (ADR-0010)                                                                                                                         | **Built** (Phase 3)   |
-| `packages/i18n`                | Translations (en, fr, ar) for the dashboard; later the agent's fixed messages                                                                                                                   | **Built** (Phase 1)   |
-| `infra`                        | Firestore rules + tests, indexes, emulator config script, waitlist export, WhatsApp number linking                                                                                              | **Live**              |
-| `firebase.json`, `.firebaserc` | Firebase CLI config (repo root, see ADR-0003)                                                                                                                                                   | **Live**              |
+| Path                           | What                                                                                                                                                                                                                | Status                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `apps/landing`                 | Static waitlist page, EN/FR/AR, vanilla HTML/CSS/JS, no build step                                                                                                                                                  | **Live**              |
+| `apps/dashboard`               | Owner web app: React + Vite + TS + Tailwind (logical properties, RTL) + i18next                                                                                                                                     | **Built** (Phase 1)   |
+| `apps/mobile`                  | Expo app: push notifications, today's agenda, handoff replies                                                                                                                                                       | Phase 5               |
+| `services/functions`           | Cloud Functions 2nd gen, Node 24, `europe-west1`: `api`, `health`, `whatsappWebhook`, `processInbound`, `flouciWebhook`, `processPayment`, `sendReminder`, `sweep`, `voiceAgent` (ADR-0005, 0007, 0009, 0010, 0011) | **Built** (Phase 1-4) |
+| `services/voice`               | Voice worker: Python 3.13, Pipecat, FastAPI; WhatsApp calls over WebRTC, Google STT/TTS, recordings; on a GCE VM (ADR-0011)                                                                                         | **Built** (Phase 4)   |
+| `packages/shared`              | Domain constants, zod schemas, record shapes, command API                                                                                                                                                           | **Built** (Phase 1)   |
+| `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                                                                                                                                                             | **Built** (Phase 1)   |
+| `packages/agent`               | Receptionist agent: prompt, 7 tool contracts, tool loop, `LlmProvider` + Claude adapter, evals (ADR-0008)                                                                                                           | **Built** (Phase 2)   |
+| `packages/channels`            | `ChannelProvider` + WhatsApp Cloud API adapter (signature, webhook parsing incl. calls, send, call actions)                                                                                                         | **Built** (Phase 2)   |
+| `packages/payments`            | `PaymentProvider` + Flouci adapter (v2 API, signed webhooks) (ADR-0010)                                                                                                                                             | **Built** (Phase 3)   |
+| `packages/i18n`                | Translations (en, fr, ar) for the dashboard; later the agent's fixed messages                                                                                                                                       | **Built** (Phase 1)   |
+| `infra`                        | Firestore rules + tests, indexes, emulator config script, waitlist export, WhatsApp number linking                                                                                                                  | **Live**              |
+| `firebase.json`, `.firebaserc` | Firebase CLI config (repo root, see ADR-0003)                                                                                                                                                                       | **Live**              |
 
 Dependency direction: `apps/*` and `services/*` depend on `packages/*`; `packages/scheduling`, `packages/agent` and `packages/shared` never import Firebase or vendor SDKs (ADR-0004). Vendor SDKs live only in adapter folders.
 
@@ -115,6 +125,40 @@ sequenceDiagram
 
 On the last attempt a failure writes `deadLetters/{id}` (ids only) and flags the conversation for the team. Decisions: ADR-0007 (pipeline), ADR-0008 (agent). The LLM never writes to Firestore: each tool validates its input with zod and calls the same domain functions the dashboard uses.
 
+## WhatsApp call (Built, Phase 4)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant M as Meta Calling API
+  participant W as whatsappWebhook
+  participant F as Firestore
+  participant V as Voice worker (VM)
+  participant A as voiceAgent
+
+  M->>W: calls webhook "connect" (SDP offer, signed)
+  W->>F: calls/{id} ringing, voiceCalls/{id} (once per event)
+  alt voice off, no worker, or worker full/down
+    W->>M: reject → call rejected, conversation flagged "missed call"
+  else
+    W->>V: POST /v1/calls/connect (HMAC)
+    V->>A: session (language, greeting, recording)
+    V->>M: pre_accept (SDP answer), WebRTC connects, accept
+    V->>A: answered → calls/{id} answered
+    loop each utterance (VAD → STT)
+      V->>A: turn {seq, text}
+      A->>F: agent tools on the booking domain, messages in the conversation
+      A-->>V: reply text (or handoff)
+      V-->>M: TTS audio
+    end
+    V->>A: end (reason) → completed / missed
+    V->>F: recording upload (only if the business records calls)
+  end
+  M->>W: calls webhook "terminate" → duration, status
+```
+
+The worker carries audio only: each turn runs the same agent and tools as chat in `voiceAgent`, so the LLM never touches Firestore and `businessId` comes from the stored call, not from the worker. Requests between the functions and the worker are signed both ways with `VOICE_SHARED_SECRET`. Deploy steps: [voice-deploy.md](voice-deploy.md). Decision: ADR-0011.
+
 ## Data model
 
 Tenant data lives under `businesses/{businessId}/…`, so the tenant is part of every document path. Security rules let members of a business read its documents; all writes go through the `api` function, which checks the caller's role in the `members` document and writes an audit entry. Server code receives `businessId` from the verified command (checked against the caller's membership) or, from Phase 2, the verified webhook route, never from LLM output. The zod schemas and record types in `packages/shared` and `infra/firestore.rules` are the source of truth; decisions are in ADR-0006.
@@ -137,11 +181,13 @@ Tenant data lives under `businesses/{businessId}/…`, so the tenant is part of 
 | `…/invitations/{invitationId}`              | role (`staff`), email, tokenHash, status, expiresAt                                                                                                                                                                                                                        | **Built.** Owners read; the token is only in the link (URL fragment), never stored.                                                                                                         |
 | `…/reminders/{appointmentId}_{offsetMin}`   | appointmentId, offsetMin, dueAt, status (`scheduled` \| `queued` \| `sent` \| `skipped` \| `failed` \| `cancelled`), skipReason, messageId, attempts                                                                                                                       | **Built.** Planned at booking and on move; dispatched by the sweep, sent as an approved template (ADR-0009).                                                                                |
 | `…/payments/{paymentId}`                    | appointmentId, clientId, amountMillimes, provider, providerPaymentId, status (`pending` \| `paid` \| `failed` \| `expired` \| `paid_late` \| `refunded`), method, link, expiresAt, paidAt                                                                                  | **Built.** Status changes only from Verify Payment (ADR-0010).                                                                                                                              |
+| `…/calls/{sha256(whatsapp:callId)}`         | conversationId, clientId, status (`ringing` \| `answered` \| `completed` \| `missed` \| `rejected`), rejectReason, endReason, language, turns, recorded, recordingPath, startedAt, answeredAt, endedAt, durationSec, expireAt                                              | **Built.** Members read, server writes. Spoken turns are stored as messages in the caller's conversation. Recordings are fetched through owner-only signed URLs. TTL 90 days (ADR-0011).    |
 | `whatsappNumbers/{phoneNumberId}`           | businessId, displayPhone                                                                                                                                                                                                                                                   | **Built.** Server only. Routes webhooks to a business.                                                                                                                                      |
 | `webhookEvents/{sha256(provider id)}`       | businessId, message, status (`queued` \| `done` \| `dead`), expireAt                                                                                                                                                                                                       | **Built.** Server only. Idempotency for inbound messages; TTL 90 days.                                                                                                                      |
 | `providerMessages/{sha256(provider id)}`    | businessId, conversationId, messageId, expireAt                                                                                                                                                                                                                            | **Built.** Server only. Maps delivery statuses to stored messages.                                                                                                                          |
 | `paymentRefs/{sha256(provider:id)}`         | businessId, paymentId                                                                                                                                                                                                                                                      | **Built.** Server only. Gateway payment id → tenant payment.                                                                                                                                |
 | `paymentEvents/{sha256(event id)}`          | provider, providerEventId, providerPaymentId, announced, status, expireAt                                                                                                                                                                                                  | **Built.** Server only. Webhook idempotency; TTL 30 days.                                                                                                                                   |
+| `voiceCalls/{sha256(whatsapp:callId)}`      | businessId, phoneNumberId, conversationId, providerCallId, events, expireAt                                                                                                                                                                                                | **Built.** Server only. Call → business for the voice worker endpoints; webhook idempotency per event.                                                                                      |
 | `deadLetters/{id}`                          | queue, payload (ids), error, attempts, correlationId                                                                                                                                                                                                                       | **Built.** Server only. Tasks that failed their last attempt.                                                                                                                               |
 
 ## Deposit payment (Built, Phase 3)
