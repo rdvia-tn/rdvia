@@ -3,6 +3,7 @@ import type { ConversationMode, HandoffReason, MessageDirection, OutboundStatus 
 import type { PaymentProviderName, PaymentStatus } from "./payments.js";
 import type { ReminderOffset, ReminderSkipReason, ReminderStatus } from "./reminders.js";
 import type { CallEndReason, CallRejectReason, CallStatus } from "./voice.js";
+import type { NotificationPrefs, PushContent, PushData, PushPlatform } from "./push.js";
 import type {
   BusinessSettings,
   DepositRule,
@@ -41,6 +42,9 @@ import type {
  *   paymentRefs/{sha256(provider:providerPaymentId)}            (server only: gateway payment → business payment)
  *   paymentEvents/{sha256(provider:eventId)}                    (server only: gateway webhook idempotency + task payload)
  *   voiceCalls/{sha256(whatsapp:callId)}                        (server only: call → business, for the voice worker)
+ *   pushDevices/{sha256(expo push token)}                       (server only: device → signed-in user)
+ *   pushEvents/{sha256(trigger event id)}                       (server only: push idempotency + task payload)
+ *   pushTickets/{expo ticket id}                                (server only: receipts to check)
  *   waitlist/{e164}                                             (landing page, create only)
  */
 export const COLLECTIONS = {
@@ -67,6 +71,9 @@ export const COLLECTIONS = {
   paymentEvents: "paymentEvents",
   calls: "calls",
   voiceCalls: "voiceCalls",
+  pushDevices: "pushDevices",
+  pushEvents: "pushEvents",
+  pushTickets: "pushTickets",
   waitlist: "waitlist",
 } as const;
 
@@ -91,6 +98,8 @@ export interface MemberRecord<T> {
   role: Role;
   email: string | null;
   createdAt: T;
+  /** Push preferences (ADR-0012); missing means all on. */
+  notifications?: NotificationPrefs;
 }
 
 export interface ServiceRecord<T> extends Omit<ServiceInput, "name" | "deposit"> {
@@ -378,5 +387,37 @@ export interface VoiceCallRecord<T> {
   /** Webhook events already applied (`connect`, `terminate`): Meta retries are no-ops. */
   events: string[];
   createdAt: T;
+  expireAt: T;
+}
+
+/** Server-only: a device that receives pushes for the user signed in on it (ADR-0012). */
+export interface PushDeviceRecord<T> {
+  uid: string;
+  /** Expo push token. Stored, never logged. */
+  token: string;
+  platform: PushPlatform;
+  /** Language of the app on this device: pushes are written in it. */
+  language: "en" | "fr" | "ar";
+  createdAt: T;
+  updatedAt: T;
+}
+
+/** Server-only: one event to notify about, created once per trigger event and sent by the `sendPush` task. */
+export interface PushEventRecord<T> {
+  businessId: string;
+  content: PushContent;
+  data: PushData;
+  status: "queued" | "sent" | "skipped" | "dead";
+  /** Devices (`pushDevices` ids) Expo accepted the push for: a retried task skips them. */
+  sentTo: string[];
+  createdAt: T;
+  expireAt: T;
+}
+
+/** Server-only: an accepted Expo push ticket whose receipt is still to be checked. */
+export interface PushTicketRecord<T> {
+  /** Device the message went to (`pushDevices` id), to delete it if the receipt says it is gone. */
+  deviceId: string;
+  checkAfter: T;
   expireAt: T;
 }

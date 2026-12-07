@@ -1,0 +1,61 @@
+# Start EAS builds of the mobile app (apps/mobile, ADR-0012) by hand. Does nothing until configured: repository
+# variable EAS_PROJECT_ID (expo.dev project id), optional variable EXPO_OWNER, and secret EXPO_TOKEN (expo.dev →
+# Access tokens, https://docs.expo.dev/accounts/programmatic-access/). Builds run on Expo's servers (free quota, then
+# paid: https://expo.dev/pricing); --no-wait returns as soon as the build is queued, follow it on expo.dev. iOS builds
+# need the Apple credentials stored in EAS first (one interactive `eas credentials` run). Store submission stays
+# manual (`eas submit`).
+name: Mobile build
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS build profile (apps/mobile/eas.json)
+        type: choice
+        options: [preview, production, development]
+        default: preview
+      platform:
+        description: Platform
+        type: choice
+        options: [android, ios, all]
+        default: android
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-build
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    if: vars.EAS_PROJECT_ID != ''
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: expo/expo-github-action@v8 # https://github.com/expo/expo-github-action
+        with:
+          eas-version: 28.2.0
+          packager: pnpm
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Start the build
+        working-directory: apps/mobile
+        env:
+          PROFILE: ${{ inputs.profile }}
+          PLATFORM: ${{ inputs.platform }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+        run: |
+          eas build --profile "$PROFILE" --platform "$PLATFORM" --non-interactive --no-wait
+          echo "Queued EAS build: profile $PROFILE, platform $PLATFORM. Follow it on expo.dev." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,61 @@
+{
+  "name": "@rdvia/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Owner and staff app (Expo): today's agenda, conversations that need the team, replies and push notifications (ADR-0012).",
+  "main": "expo-router/entry",
+  "scripts": {
+    "dev": "expo start --dev-client",
+    "build": "expo export --platform android --platform ios --output-dir dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "jest --ci"
+  },
+  "dependencies": {
+    "@expo/log-box": "58.0.15",
+    "@expo/metro-runtime": "58.0.18",
+    "@rdvia/i18n": "workspace:*",
+    "@rdvia/shared": "workspace:*",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "58.1.1",
+    "expo-constants": "58.0.16",
+    "expo-dev-client": "58.0.22",
+    "expo-device": "58.0.5",
+    "expo-linking": "58.0.17",
+    "expo-localization": "58.0.5",
+    "expo-notifications": "58.1.11",
+    "expo-router": "58.0.34",
+    "expo-status-bar": "58.0.5",
+    "firebase": "13.4.0",
+    "i18next": "27.2.11",
+    "luxon": "3.7.2",
+    "react": "19.3.0",
+    "react-i18next": "18.0.3",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "4.30.1"
+  },
+  "devDependencies": {
+    "@react-native/jest-preset": "0.88.1",
+    "@react-native/metro-config": "0.88.1",
+    "@testing-library/react-native": "14.1.1",
+    "@types/jest": "30.0.0",
+    "@types/luxon": "3.7.6",
+    "@types/react": "19.3.3",
+    "jest": "30.5.2",
+    "jest-expo": "58.0.16",
+    "test-renderer": "1.3.3"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "transformIgnorePatterns": [
+      "node_modules/(?!(?:.pnpm/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@rdvia/.*))"
+    ],
+    "testMatch": [
+      "<rootDir>/src/**/*.test.ts?(x)"
+    ],
+    "setupFiles": [
+      "<rootDir>/jest.setup.ts"
+    ]
+  }
+}

@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"],
-      "env": ["VITE_*"]
+      "env": ["VITE_*", "EXPO_PUBLIC_*", "EAS_PROJECT_ID", "EXPO_OWNER", "APP_BUNDLE_ID"]
     },
     "typecheck": {
       "dependsOn": ["^build"]

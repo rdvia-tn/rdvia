@@ -16,6 +16,7 @@
     "test": "vitest run --project unit && cd ../.. && firebase emulators:exec --only firestore,auth --project demo-rdvia \"pnpm --filter @rdvia/functions exec vitest run --project integration\"",
     "mock:graph": "node scripts/mock-graph.mjs",
     "mock:flouci": "node scripts/mock-flouci.mjs",
+    "mock:push": "node scripts/mock-push.mjs",
     "simulate": "node scripts/simulate-inbound.mjs"
   },
   "dependencies": {

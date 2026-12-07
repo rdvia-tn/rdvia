@@ -453,4 +453,42 @@ export const fr: Messages<typeof en> = {
     failedBody:
       "Aucun montant n'a été prélevé. Revenez sur WhatsApp pour obtenir un nouveau lien ou demander de l'aide.",
   },
+  mobile: {
+    configMissing:
+      "L'application n'est pas configurée. Renseignez les variables EXPO_PUBLIC_FIREBASE_* (voir .env.example).",
+    noBusiness:
+      "Ce compte n'est membre d'aucun établissement. Ouvrez le lien d'invitation envoyé par le responsable, ou créez l'établissement depuis le tableau de bord.",
+    retry: "Réessayer",
+    tabs: {
+      today: "Aujourd'hui",
+      inbox: "Messages",
+      settings: "Réglages",
+    },
+    today: {
+      empty: "Aucun rendez-vous ce jour-là.",
+      byAssistant: "Pris par l'assistant",
+      cancelTitle: "Annuler ce rendez-vous ?",
+      cancelBody: "Le créneau redevient libre.",
+      keep: "Le garder",
+    },
+    inbox: {
+      attention: "À traiter",
+      recent: "Récentes",
+      empty: "Aucune conversation pour l'instant.",
+      allClear: "Rien ne vous attend pour l'instant.",
+    },
+    settings: {
+      business: "Établissement",
+      language: "Langue",
+      notifications: "Notifications",
+      attention: "Conversations à traiter par l'équipe",
+      attentionHint: "Transferts, appels manqués, messages non envoyés.",
+      bookings: "Rendez-vous pris par l'assistant",
+      pushDenied: "Les notifications sont désactivées pour Rdvia. Activez-les dans les réglages du téléphone.",
+      pushUnavailable:
+        "Les notifications fonctionnent dans l'application Rdvia installée sur un téléphone, pas dans cette version.",
+      signedInAs: "Connecté en tant que {{email}}",
+      signOut: "Se déconnecter",
+    },
+  },
 };

@@ -445,4 +445,40 @@ export const en = {
     failedTitle: "Payment not completed",
     failedBody: "No money was taken. Go back to WhatsApp to get a new link or to ask for help.",
   },
+  mobile: {
+    configMissing: "The app is not configured. Set the EXPO_PUBLIC_FIREBASE_* variables (see .env.example).",
+    noBusiness:
+      "This account is not a member of any business yet. Open the invitation link from the owner, or create the business in the dashboard.",
+    retry: "Try again",
+    tabs: {
+      today: "Today",
+      inbox: "Inbox",
+      settings: "Settings",
+    },
+    today: {
+      empty: "No appointments on this day.",
+      byAssistant: "Booked by the assistant",
+      cancelTitle: "Cancel this appointment?",
+      cancelBody: "The time slot becomes free again.",
+      keep: "Keep it",
+    },
+    inbox: {
+      attention: "Needs attention",
+      recent: "Recent",
+      empty: "No conversations yet.",
+      allClear: "Nothing needs you right now.",
+    },
+    settings: {
+      business: "Business",
+      language: "Language",
+      notifications: "Notifications",
+      attention: "Conversations that need the team",
+      attentionHint: "Handoffs, missed calls, messages that failed.",
+      bookings: "Bookings made by the assistant",
+      pushDenied: "Notifications are off for Rdvia. Turn them on in your phone's settings.",
+      pushUnavailable: "Notifications work in the installed Rdvia app on a phone, not in this build.",
+      signedInAs: "Signed in as {{email}}",
+      signOut: "Sign out",
+    },
+  },
 };

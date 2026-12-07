@@ -111,6 +111,16 @@ service cloud.firestore {
     match /voiceCalls/{id} {
       allow read, write: if false;
     }
+    // Push plumbing (ADR-0012): devices of signed-in users, push events and Expo tickets awaiting receipts.
+    match /pushDevices/{id} {
+      allow read, write: if false;
+    }
+    match /pushEvents/{id} {
+      allow read, write: if false;
+    }
+    match /pushTickets/{id} {
+      allow read, write: if false;
+    }
 
     // Deny everything else.
     match /{document=**} {
