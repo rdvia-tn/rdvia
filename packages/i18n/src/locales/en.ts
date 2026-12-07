@@ -23,6 +23,7 @@ export const en = {
     staff: "Staff",
     hours: "Opening hours",
     reminders: "Reminders & deposits",
+    calls: "Calls",
     language: "Language",
     signOut: "Sign out",
   },
@@ -290,6 +291,28 @@ export const en = {
     windowOpen: "Free replies possible until {{time}}.",
     windowClosed: "The 24-hour window is closed: the client must write again before you can reply here.",
     unsupported: "Unsupported message ({{type}}). Open WhatsApp to see it.",
+    voiceMessage: "Said on a call",
+    calls: {
+      title: "Calls",
+      at: "Call on {{time}}",
+      duration: "{{value}}",
+      turns: "{{count}} exchanges",
+      play: "Play recording",
+      loading: "Loading…",
+      status: {
+        ringing: "Ringing",
+        answered: "In progress",
+        completed: "Answered",
+        missed: "Missed",
+        rejected: "Not answered",
+      },
+      rejectReasons: {
+        voice_disabled: "calls are off",
+        no_worker: "calls are not set up",
+        worker_unavailable: "line busy",
+        not_linked: "no WhatsApp number",
+      },
+    },
     senders: {
       client: "Client",
       ai: "Assistant",
@@ -312,6 +335,7 @@ export const en = {
       unsupported_message: "Message type not supported",
       no_phone_number: "No phone number: reply from WhatsApp",
       payment_link_not_sent: "Send the deposit link (requested during a call)",
+      missed_call: "Missed call: call the client back",
       error: "Delivery or processing problem",
     },
   },
@@ -363,6 +387,17 @@ export const en = {
     range: "{{from}} → {{to}}",
     invalid: "Check the dates and the hours.",
     delete: "Delete",
+  },
+  calls: {
+    title: "Calls",
+    intro:
+      "Clients can call your WhatsApp number. The assistant answers, books with the same rules as in chat, and the call appears in the inbox.",
+    enabled: "Answer WhatsApp calls with the assistant",
+    enabledHint:
+      "Calling must also be enabled on your WhatsApp number: Rdvia does it for you. When off, calls are declined.",
+    record: "Record calls",
+    recordHint:
+      "Callers hear that the call is recorded. Only you can play recordings; they are deleted with the client. Check with the INPDP before recording clients.",
   },
   reminders: {
     title: "Reminders",

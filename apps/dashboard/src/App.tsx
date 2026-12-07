@@ -9,7 +9,7 @@ import { Layout } from "./Layout";
 import { firebase } from "./lib/firebase";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { paymentOutcome, PaymentResultPage } from "./payments/PaymentResultPage";
-import { HoursPage, RemindersPage, ServicesPage, StaffPage } from "./settings/pages";
+import { CallsPage, HoursPage, RemindersPage, ServicesPage, StaffPage } from "./settings/pages";
 import { InboxPage } from "./inbox/InboxPage";
 import { JoinPage } from "./team/JoinPage";
 import { TeamPage } from "./team/TeamPage";
@@ -83,6 +83,7 @@ function AppRoutes() {
             <Route path="/staff" element={<StaffPage />} />
             <Route path="/hours" element={<HoursPage />} />
             <Route path="/reminders" element={<RemindersPage />} />
+            <Route path="/calls" element={<CallsPage />} />
             <Route path="/team" element={<TeamPage />} />
           </>
         )}
