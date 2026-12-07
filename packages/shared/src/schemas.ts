@@ -133,7 +133,10 @@ export const DEFAULT_BUSINESS_SETTINGS = {
   depositHoldMin: DEFAULT_DEPOSIT_HOLD_MIN,
 } satisfies BusinessSettings;
 
-export type EffectiveSettings = Required<BusinessSettings>;
+export type EffectiveSettings = Omit<BusinessSettings, "reminderOffsetsMin" | "depositHoldMin"> & {
+  reminderOffsetsMin: NonNullable<BusinessSettings["reminderOffsetsMin"]>;
+  depositHoldMin: NonNullable<BusinessSettings["depositHoldMin"]>;
+};
 
 /** Stored settings with defaults for fields added later (businesses created before Phase 3 lack them). */
 export function effectiveSettings(settings: BusinessSettings): EffectiveSettings {

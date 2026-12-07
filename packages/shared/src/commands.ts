@@ -166,6 +166,7 @@ export interface CommandResults {
     appointments: Record<string, unknown>[];
     /** Conversations with this client, each with its messages. */
     conversations: Record<string, unknown>[];
+    payments: Record<string, unknown>[];
   };
   "client.delete": { ok: true; appointmentsAnonymised: number; conversationsDeleted: number };
   "conversation.reply": { messageId: string };

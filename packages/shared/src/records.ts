@@ -171,6 +171,8 @@ export interface PaymentRecord<T> {
   /** Gateway payment id. Not secret, but only shown to members. */
   providerPaymentId: string;
   status: PaymentStatus;
+  /** Hosted payment page sent to the client. */
+  link: string;
   /** Gateway payment method once paid (card, wallet, …). */
   method: string | null;
   expiresAt: T;
