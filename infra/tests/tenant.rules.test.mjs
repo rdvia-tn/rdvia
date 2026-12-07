@@ -15,8 +15,17 @@ const SUBCOLLECTIONS = [
   "clients",
   "appointments",
   "conversations",
+  "reminders",
+  "payments",
 ];
-const SERVER_ONLY_TOP_LEVEL = ["whatsappNumbers", "webhookEvents", "providerMessages", "deadLetters"];
+const SERVER_ONLY_TOP_LEVEL = [
+  "whatsappNumbers",
+  "webhookEvents",
+  "providerMessages",
+  "deadLetters",
+  "paymentRefs",
+  "paymentEvents",
+];
 let env;
 
 beforeAll(async () => {

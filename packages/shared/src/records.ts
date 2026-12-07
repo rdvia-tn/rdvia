@@ -1,5 +1,7 @@
 import type { AppointmentStatus, BusinessType, Channel, Language, ReasonCategory, Role } from "./constants.js";
 import type { ConversationMode, HandoffReason, MessageDirection, OutboundStatus } from "./messaging.js";
+import type { PaymentProviderName, PaymentStatus } from "./payments.js";
+import type { ReminderOffset, ReminderSkipReason, ReminderStatus } from "./reminders.js";
 import type {
   BusinessSettings,
   DepositRule,
@@ -28,10 +30,14 @@ import type {
  *   businesses/{businessId}/conversations/{conversationId}/messages/{messageId}
  *   businesses/{businessId}/conversationKeys/{sha256(client key)} (server only: client → conversation)
  *   businesses/{businessId}/invitations/{invitationId}          (owners read)
+ *   businesses/{businessId}/reminders/{appointmentId}_{offsetMin} (members read, server writes)
+ *   businesses/{businessId}/payments/{paymentId}                (members read, server writes)
  *   whatsappNumbers/{phoneNumberId}                             (server only: WhatsApp number → business)
  *   webhookEvents/{sha256(provider event id)}                   (server only: idempotency + task payload)
  *   providerMessages/{sha256(wamid)}                            (server only: outbound wamid → message)
  *   deadLetters/{id}                                            (server only: tasks that exhausted retries)
+ *   paymentRefs/{sha256(provider:providerPaymentId)}            (server only: gateway payment → business payment)
+ *   paymentEvents/{sha256(provider:eventId)}                    (server only: gateway webhook idempotency + task payload)
  *   waitlist/{e164}                                             (landing page, create only)
  */
 export const COLLECTIONS = {
@@ -48,10 +54,14 @@ export const COLLECTIONS = {
   messages: "messages",
   conversationKeys: "conversationKeys",
   invitations: "invitations",
+  reminders: "reminders",
+  payments: "payments",
   whatsappNumbers: "whatsappNumbers",
   webhookEvents: "webhookEvents",
   providerMessages: "providerMessages",
   deadLetters: "deadLetters",
+  paymentRefs: "paymentRefs",
+  paymentEvents: "paymentEvents",
   waitlist: "waitlist",
 } as const;
 
@@ -96,7 +106,13 @@ export interface ClientRecord<T> {
   name: string;
   phone: string;
   preferredLanguage: Language;
+  /**
+   * Opt-in to WhatsApp messages from this business (reminders, booking updates), with when and where it was given
+   * (https://developers.facebook.com/docs/whatsapp/overview/getting-opt-in). Reminders are only sent when granted.
+   */
   consent: { whatsapp: { granted: boolean; at: T; source: Channel } };
+  /** Attendance counters, updated when an appointment is marked completed or no-show. Absent until the first. */
+  stats?: { completed: number; noShows: number };
   createdAt: T;
   updatedAt: T;
 }
@@ -117,8 +133,70 @@ export interface AppointmentRecord<T> {
   createdBy: { type: "member"; uid: string } | { type: "ai" } | { type: "client" };
   /** Slot lock document ids held while the appointment is active. */
   lockIds: string[];
+  /**
+   * Deposit hold for bookings made by the AI when the service needs a deposit: the appointment is
+   * `pending_deposit` until the payment is confirmed, and cancelled at `holdUntil` if unpaid. Absent otherwise.
+   */
+  deposit?: {
+    amountMillimes: number;
+    holdUntil: T;
+    /** Latest payment link created for this appointment. */
+    paymentId: string | null;
+    paidAt: T | null;
+  } | null;
   createdAt: T;
   updatedAt: T;
+}
+
+/** One reminder of an appointment. Planned at booking and on every move; sent by the reminder tasks (ADR-0009). */
+export interface ReminderRecord<T> {
+  appointmentId: string;
+  offsetMin: ReminderOffset;
+  dueAt: T;
+  status: ReminderStatus;
+  skipReason: ReminderSkipReason | null;
+  /** Outbound message id once sent (in the client's conversation). */
+  messageId: string | null;
+  attempts: number;
+  createdAt: T;
+  updatedAt: T;
+}
+
+/** A deposit payment link and its outcome (ADR-0010). Only verified gateway data changes `status`. */
+export interface PaymentRecord<T> {
+  appointmentId: string;
+  clientId: string;
+  amountMillimes: number;
+  provider: PaymentProviderName;
+  /** Gateway payment id. Not secret, but only shown to members. */
+  providerPaymentId: string;
+  status: PaymentStatus;
+  /** Gateway payment method once paid (card, wallet, …). */
+  method: string | null;
+  expiresAt: T;
+  paidAt: T | null;
+  createdAt: T;
+  updatedAt: T;
+}
+
+/** Server-only index from a gateway payment id to the business payment. */
+export interface PaymentRefRecord<T> {
+  businessId: string;
+  paymentId: string;
+  createdAt: T;
+}
+
+/** A verified gateway webhook event, stored once by event id; processed by the `processPayment` task. */
+export interface PaymentEventRecord<T> {
+  provider: PaymentProviderName;
+  providerEventId: string;
+  providerPaymentId: string;
+  /** What the webhook announced. The task verifies it with the gateway before acting. */
+  announced: "succeeded" | "failed";
+  status: "queued" | "done" | "dead";
+  receivedAt: T;
+  updatedAt: T;
+  expireAt: T;
 }
 
 export interface AuditLogRecord<T> {

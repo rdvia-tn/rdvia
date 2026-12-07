@@ -63,6 +63,16 @@ service cloud.firestore {
       match /conversationKeys/{key} {
         allow read, write: if false;  // server only: hashed client identifier -> conversation
       }
+      // Appointment reminders and deposit payments: shown in the agenda to every member. Written only by the
+      // server (reminder tasks, verified payment webhooks).
+      match /reminders/{reminderId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
+      match /payments/{paymentId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
       // Staff invitations: owners manage the team. Holds only a hash of the link token.
       match /invitations/{invitationId} {
         allow read: if isOwner(businessId);
@@ -70,7 +80,7 @@ service cloud.firestore {
       }
     }
 
-    // Server-only messaging plumbing (no client access): number routing, webhook idempotency, provider message
+    // Server-only messaging and payment plumbing (no client access): number routing, webhook idempotency, provider message
     // index and dead letters. Listed explicitly; the catch-all below denies them too.
     match /whatsappNumbers/{id} {
       allow read, write: if false;
@@ -82,6 +92,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /deadLetters/{id} {
+      allow read, write: if false;
+    }
+    // Payment gateway plumbing: gateway payment id -> business payment, and webhook event idempotency.
+    match /paymentRefs/{id} {
+      allow read, write: if false;
+    }
+    match /paymentEvents/{id} {
       allow read, write: if false;
     }
 
