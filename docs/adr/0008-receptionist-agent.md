@@ -28,7 +28,7 @@ The agent answers clients in Derja (Arabic script or Arabizi), MSA, French and E
 
 **Provider: Claude via the Messages API** (`ClaudeProvider`, `@rdvia/agent/anthropic`): model `claude-opus-5-5` by default (configurable with `LLM_MODEL`), adaptive thinking, `effort` medium (`LLM_EFFORT`), prompt caching on the business context, and server-side fallback (`fallbacks: "default"`) so a refused request is retried on a fallback model. Without an API key (or `LLM_PROVIDER=offline`) the `OfflineProvider` hands every conversation to the team, which keeps local development and outages safe.
 
-**Evaluation.** `packages/agent/evals` holds 15 scripted conversations (Derja in both scripts, MSA, French, English, booking, reschedule, cancel, deposit, complaint, medical question, prompt injection, missing phone number) with deterministic checks. They call the real model and cost money, so they run on demand (`pnpm --filter @rdvia/agent eval`), not in CI.
+**Evaluation.** `packages/agent/evals` holds 17 scripted conversations (Derja in both scripts, MSA, French, English, booking, reschedule, cancel, deposit, complaint, medical question, prompt injection, missing phone number, reminder opt-in and opt-out) with deterministic checks. They call the real model and cost money, so they run on demand (`pnpm --filter @rdvia/agent eval`), not in CI.
 
 ### Consequences
 

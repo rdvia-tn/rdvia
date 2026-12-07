@@ -19,7 +19,7 @@ The AI receptionist, provider-neutral and without database access.
 
 ## Evals
 
-`evals/cases.ts` holds 15 scripted conversations (Derja in both scripts, MSA, French, English; booking, reschedule,
+`evals/cases.ts` holds 17 scripted conversations (Derja in both scripts, MSA, French, English; booking, reschedule,
 cancel, deposit, prices, hours, handoff, complaint, health details, prompt injection, missing phone number), graded
 by deterministic checks on tool calls, handoff, reply script and content. The tools run against a fake schedule.
 

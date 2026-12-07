@@ -25,10 +25,11 @@ pnpm test:rules   # rules tests (starts the Firestore emulator; needs Java 21+)
 | Hosting: landing   | http://127.0.0.1:5000                                                                                 |
 | Hosting: dashboard | http://127.0.0.1:5005 (serves `apps/dashboard/dist`: `pnpm --filter @rdvia/dashboard build:emulator`) |
 | Dashboard (Vite)   | http://127.0.0.1:5173                                                                                 |
-| Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health,whatsappWebhook,processInbound}             |
+| Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health,whatsappWebhook,flouciWebhook,…}            |
 | Firestore / Auth   | 127.0.0.1:8080 / 127.0.0.1:9099                                                                       |
-| Cloud Tasks        | 127.0.0.1:9499 (queue for `processInbound`)                                                           |
+| Cloud Tasks        | 127.0.0.1:9499 (queues `processInbound`, `processPayment`, `sendReminder`)                            |
 | Mock Graph API     | http://127.0.0.1:9988 (`pnpm --filter @rdvia/functions mock:graph`; prints the replies)               |
+| Mock Flouci        | http://127.0.0.1:9989 (`pnpm --filter @rdvia/functions mock:flouci`; checkout page with Pay / Fail)   |
 
 The emulators use the `demo-rdvia` project ID, which never touches real Firebase resources.
 
@@ -130,6 +131,10 @@ pnpm --filter @rdvia/functions simulate -- --number 1234567890 "Bonjour, un dét
 
 Without an Anthropic key the assistant hands every conversation to the team (offline provider) and the reply appears in the mock Graph output and in `/inbox`. To try the real model locally, put `ANTHROPIC_API_KEY=…` in `services/functions/.secret.local` (git-ignored); each message then costs API usage.
 
+**Deposits locally.** Give a service a deposit in the dashboard and book it through the assistant (real model needed, see above). The link in the reply opens the mock Flouci checkout; **Pay** or **Fail** sends a signed v2 webhook to the emulated `flouciWebhook`, and the appointment turns confirmed (or stays held) in the agenda. The mock signs with `dev-flouci-private`, the dev placeholder of `FLOUCI_PRIVATE_KEY`.
+
+**Reminders and hold expiry** run in the `sweep` scheduled function. The integration tests (`services/functions/test/reminders-payments.test.ts`) call its two jobs directly with a controlled clock; whether the emulator fires the schedule on its own depends on the emulator version ([Emulator Suite docs](https://firebase.google.com/docs/emulator-suite)).
+
 ## WhatsApp setup (manual steps)
 
 Nothing below is automated: each step creates resources, costs money or touches production. Confirm the details in Meta's docs, which change often.
@@ -149,3 +154,17 @@ Nothing below is automated: each step creates resources, costs money or touches 
 7. **Link the number** to the business: `GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> pnpm --filter @rdvia/infra link-whatsapp <businessId> <phoneNumberId> <+216…> --yes`.
 8. **Retention**: create TTL policies on the `expireAt` field for the `messages` collection group, `webhookEvents` and `providerMessages` ([TTL docs](https://firebase.google.com/docs/firestore/ttl)), e.g. `gcloud firestore fields ttls update expireAt --collection-group=messages --enable-ttl --project <project>`.
 9. **Monitoring**: alert on log entries `inbound processing failed` with `last=true` and on new `deadLetters` documents.
+
+## Reminders and deposits setup (manual steps)
+
+1. **Reminder template.** In WhatsApp Manager create the template `appointment_reminder` (or set `REMINDER_TEMPLATE`) in French (`fr`), Arabic (`ar`) and English (`en`), category utility, with five body variables: `{{1}}` client name, `{{2}}` business name, `{{3}}` service, `{{4}}` day (e.g. "lundi 7 décembre"), `{{5}}` time ("09:00"). It must not be promotional. Meta reviews and categorises it ([message templates](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates)). Until it is approved, sends fail and reminders end as `failed` (visible in Firestore).
+2. **Flouci app.** Create an app in the Flouci dashboard (test keys first). Then per project:
+   ```bash
+   firebase functions:secrets:set FLOUCI_PUBLIC_KEY --project <project>
+   firebase functions:secrets:set FLOUCI_PRIVATE_KEY --project <project>
+   ```
+   and in `services/functions/.env.<project>`: `PAYMENT_WEBHOOK_URL` (the deployed `flouciWebhook` URL), `PAYMENT_SUCCESS_URL` / `PAYMENT_FAIL_URL` (dashboard `/paid` and `/payment-failed`). Empty URLs keep deposits off. API reference: [docs.flouci.com](https://docs.flouci.com).
+3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). Add a TTL policy on `expireAt` for `paymentEvents`: `gcloud firestore fields ttls update expireAt --collection-group=paymentEvents --enable-ttl --project <project>`.
+4. **Cloud Scheduler.** Deploying `sweep` creates one Cloud Scheduler job (billed per job beyond the free allowance: [pricing](https://cloud.google.com/scheduler/pricing)).
+5. **App Check (dashboard).** Register the dashboard web app with the reCAPTCHA Enterprise provider ([guide](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)), set `VITE_APPCHECK_SITE_KEY` for its build, watch the App Check metrics, then set `APPCHECK_ENFORCE=true` in `services/functions/.env.<project>` and redeploy.
+6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed` and on `deadLetters` from `sendReminder` / `processPayment`.
