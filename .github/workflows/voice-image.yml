@@ -1,0 +1,49 @@
+# Build the voice worker image (services/voice) and push it to Artifact Registry. Does nothing until configured:
+# repository variable VOICE_IMAGE (e.g. europe-west1-docker.pkg.dev/<project>/rdvia/voice) and, in the `staging`
+# environment, the secret VOICE_IMAGE_PUSHER (service-account JSON key with Artifact Registry Writer on the
+# repository). Pushing does not deploy: the VM pulls a tag by hand (docs/voice-deploy.md).
+name: Voice worker image
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/voice/**", ".github/workflows/voice-image.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-image
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    if: vars.VOICE_IMAGE != ''
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to Artifact Registry
+        # JSON key login: https://cloud.google.com/artifact-registry/docs/docker/authentication#json-key
+        env:
+          VOICE_IMAGE_PUSHER: ${{ secrets.VOICE_IMAGE_PUSHER }}
+          VOICE_IMAGE: ${{ vars.VOICE_IMAGE }}
+        run: printf '%s' "$VOICE_IMAGE_PUSHER" | docker login -u _json_key --password-stdin "https://${VOICE_IMAGE%%/*}"
+      - name: Build and push
+        env:
+          VOICE_IMAGE: ${{ vars.VOICE_IMAGE }}
+        run: |
+          docker build -t "$VOICE_IMAGE:$GITHUB_SHA" services/voice
+          docker push "$VOICE_IMAGE:$GITHUB_SHA"
+          echo "Pushed $VOICE_IMAGE:$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Log out
+        if: always()
+        env:
+          VOICE_IMAGE: ${{ vars.VOICE_IMAGE }}
+        run: docker logout "https://${VOICE_IMAGE%%/*}" || true
