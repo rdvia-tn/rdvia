@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { LANGUAGES } from "@rdvia/shared";
 import { business, turn } from "./test-fixtures.js";
-import { FALLBACK_REPLY, formatDinars, INSTRUCTIONS, renderBusinessContext, renderTurnContext } from "./prompt.js";
+import {
+  FALLBACK_REPLY,
+  formatDinars,
+  INSTRUCTIONS,
+  renderBusinessContext,
+  renderTurnContext,
+  VOICE_RULES,
+} from "./prompt.js";
 import { toolInputSchemas, toolSpecs } from "./tools.js";
 
 describe("business context", () => {
@@ -65,6 +72,13 @@ describe("turn context", () => {
     expect(t).toContain("name on file Sami B.");
     expect(t).toContain("- a1 | Détartrage | Dr Amel | 2026-12-08 10:00 | confirmed");
     expect(renderTurnContext(turn)).toContain("upcoming appointments: none");
+  });
+
+  it("adds the spoken-reply rules on calls only", () => {
+    expect(renderTurnContext({ ...turn, channel: "voice" }).startsWith(VOICE_RULES)).toBe(true);
+    expect(renderTurnContext(turn)).not.toContain("voice call");
+    expect(renderTurnContext({ ...turn, channel: "chat" })).not.toContain("voice call");
+    expect(VOICE_RULES).toContain("Never read a payment link aloud");
   });
 });
 
