@@ -186,6 +186,12 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
+  packages/payments:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
+
   packages/scheduling:
     dependencies:
       '@rdvia/shared':
