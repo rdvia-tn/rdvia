@@ -16,7 +16,8 @@ coverage/
 # Functions emulator secrets (services/functions/.secret.local.example has the dev placeholders)
 .secret.local
 
-# Python (services/voice)
+# Python (services/voice); its .env holds local secrets
+services/voice/.env
 .venv/
 __pycache__/
 .pytest_cache/
