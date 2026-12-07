@@ -157,3 +157,110 @@ export async function flag(ctx: DomainCtx, businessId: string, conversationId: s
     });
   ctx.log.warn("conversation flagged", { reason });
 }
+
+/**
+ * Find or create the client's conversation for a call (ADR-0011), without storing a message. Unlike `storeInbound`,
+ * a call never moves `lastInboundAt`: whether a call opens the WhatsApp customer service window is not documented,
+ * so free-form messages after a call still need a recent client message.
+ */
+export async function conversationForCall(
+  ctx: DomainCtx,
+  businessId: string,
+  who: { fromPhone: string | null; fromUserId: string | null; profileName: string | null },
+): Promise<{ conversationId: string; conversation: ConversationDoc }> {
+  const p = paths(ctx.db, businessId);
+  const key = conversationKey(who.fromPhone, who.fromUserId);
+  if (!key) throw new DomainError("no_recipient", "Call without caller identity");
+  const keyRef = p.conversationKeys.doc(key);
+
+  return ctx.db.runTransaction(async (tx) => {
+    const keySnap = await tx.get(keyRef);
+    const existingId = (keySnap.data() as ConversationKeyRecord | undefined)?.conversationId;
+    const conversationId = existingId ?? ctx.newId();
+    const convRef = p.conversations.doc(conversationId);
+    const [convSnap, clientSnap] = await Promise.all([
+      tx.get(convRef),
+      who.fromPhone ? tx.get(p.clients.where("phone", "==", who.fromPhone).limit(1)) : Promise.resolve(null),
+    ]);
+    const client = clientSnap?.docs[0];
+    const existing = convSnap.data() as ConversationDoc | undefined;
+    const now = Timestamp.fromMillis(ctx.now());
+    if (existing) {
+      const patch = {
+        ...(who.profileName ? { profileName: who.profileName } : {}),
+        ...(who.fromPhone && !existing.clientPhone ? { clientPhone: who.fromPhone } : {}),
+        ...(who.fromUserId && !existing.clientUserId ? { clientUserId: who.fromUserId } : {}),
+        ...(!existing.clientId && client ? { clientId: client.id } : {}),
+      };
+      if (Object.keys(patch).length > 0) tx.update(convRef, { ...patch, updatedAt: now });
+      return { conversationId, conversation: { ...existing, ...patch } };
+    }
+    const record: ConversationDoc = {
+      channel: "whatsapp",
+      clientPhone: who.fromPhone,
+      clientUserId: who.fromUserId,
+      profileName: who.profileName,
+      clientId: client?.id ?? null,
+      mode: "ai",
+      needsAttention: false,
+      handoffReason: null,
+      lastInboundAt: null,
+      lastInboundMessageId: null,
+      lastMessageAt: now,
+      lastMessagePreview: "[call]",
+      lastMessageDirection: "in",
+      unreadCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    tx.create(convRef, record);
+    if (!keySnap.exists) tx.create(keyRef, { conversationId, createdAt: now } satisfies ConversationKeyRecord);
+    return { conversationId, conversation: record };
+  });
+}
+
+/**
+ * Store one turn of a call as a message of the conversation: what the client said (inbound, as transcribed) or
+ * what the assistant said (outbound, `sent` once spoken). Idempotent by message id. Updates the preview and the
+ * unread count, never the customer service window (see `conversationForCall`).
+ */
+export async function storeVoiceTurn(
+  ctx: DomainCtx,
+  businessId: string,
+  conversationId: string,
+  messageId: string,
+  turn: { direction: "in" | "out"; text: string; callId: string },
+): Promise<boolean> {
+  const p = paths(ctx.db, businessId);
+  const now = Timestamp.fromMillis(ctx.now());
+  const message: MessageDoc = {
+    direction: turn.direction,
+    sender: turn.direction === "in" ? { type: "client" } : { type: "ai" },
+    kind: "voice",
+    text: turn.text,
+    template: null,
+    providerType: null,
+    status: turn.direction === "in" ? "received" : "sent",
+    error: null,
+    callId: turn.callId,
+    createdAt: now,
+    updatedAt: now,
+    expireAt: Timestamp.fromMillis(retentionExpiry(ctx.now())),
+  };
+  try {
+    const batch = ctx.db.batch();
+    batch.create(p.messages(conversationId).doc(messageId), message);
+    batch.update(p.conversations.doc(conversationId), {
+      lastMessageAt: now,
+      lastMessagePreview: preview(turn.text),
+      lastMessageDirection: turn.direction,
+      ...(turn.direction === "in" ? { unreadCount: FieldValue.increment(1) } : {}),
+      updatedAt: now,
+    });
+    await batch.commit();
+    return true;
+  } catch (err) {
+    if (typeof err === "object" && err !== null && "code" in err && err.code === 6) return false; // already exists
+    throw err;
+  }
+}

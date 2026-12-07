@@ -1,11 +1,18 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { MAX_TEXT_LENGTH, type DeadLetterRecord, type HandoffReason, type WebhookEventRecord } from "@rdvia/shared";
-import { FALLBACK_REPLY, renderBusinessContext, renderTurnContext, runAgentTurn, type LlmMessage } from "@rdvia/agent";
+import {
+  FALLBACK_REPLY,
+  renderBusinessContext,
+  renderTurnContext,
+  runAgentTurn,
+  type AgentToolHandlers,
+  type LlmMessage,
+} from "@rdvia/agent";
 import type { Deps, DomainCtx, InboundTask } from "../deps.js";
 import { loadBusiness, type BusinessDoc } from "../domain/schedule.js";
 import type { Logger } from "../log.js";
 import { globalPaths, paths } from "../paths.js";
-import { agentTools } from "./agentTools.js";
+import { agentTools, type ToolScope } from "./agentTools.js";
 import { businessView, turnView } from "./context.js";
 import {
   flag,
@@ -140,7 +147,7 @@ async function answer(ctx: DomainCtx, event: EventDoc, eventId: string, conversa
       text = FALLBACK_REPLY[lang];
       outcome = "unsupported";
     } else {
-      const reply = await runAgent(ctx, business, businessId, conversationId, conv, client);
+      const { reply } = await runAgent(ctx, business, businessId, conversationId, conv, client);
       text = reply ?? FALLBACK_REPLY[lang];
     }
     await recordOutbound(
@@ -175,15 +182,27 @@ async function answer(ctx: DomainCtx, event: EventDoc, eventId: string, conversa
   return outcome;
 }
 
-/** Run one agent turn; returns the reply, or null when the fallback reply must be sent (conversation handed off). */
-async function runAgent(
+export interface AgentRunOptions {
+  /** `voice`: a call turn; adds the spoken-reply rules (ADR-0011). */
+  channel?: "chat" | "voice";
+  /** Replace or wrap tool handlers for this channel (voice sends payment links by message). */
+  wrapTools?: (handlers: AgentToolHandlers, scope: ToolScope) => AgentToolHandlers;
+}
+
+/**
+ * Run one agent turn on the conversation's recent history. `reply` is null when the fallback must be used (the
+ * conversation was handed off because the agent could not answer); `handedOff` is true whenever the conversation
+ * went to the team during the turn, including through the handoff tool.
+ */
+export async function runAgent(
   ctx: DomainCtx,
   business: BusinessDoc,
   businessId: string,
   conversationId: string,
   conv: ConversationDoc,
   client: Awaited<ReturnType<typeof loadClient>>,
-): Promise<string | null> {
+  opts: AgentRunOptions = {},
+): Promise<{ reply: string | null; handedOff: boolean }> {
   const p = paths(ctx.db, businessId);
   const view = await businessView(p, business, ctx.now());
   const [turn, recent] = await Promise.all([
@@ -191,17 +210,19 @@ async function runAgent(
     p.messages(conversationId).orderBy("createdAt", "desc").limit(HISTORY_LIMIT).get(),
   ]);
   const history = toHistory(recent.docs.map((d) => d.data() as MessageDoc).reverse());
-  if (history.length === 0) return null;
+  if (history.length === 0) return { reply: null, handedOff: false };
 
-  const scope = { businessId, conversationId, business, view, conversation: { ...conv } };
+  const scope: ToolScope = { businessId, conversationId, business, view, conversation: { ...conv } };
+  const handlers = agentTools(ctx, scope);
   const result = await runAgentTurn({
     provider: ctx.llm(),
-    handlers: agentTools(ctx, scope),
+    handlers: opts.wrapTools ? opts.wrapTools(handlers, scope) : handlers,
     businessContext: renderBusinessContext(view.snapshot),
-    turnContext: renderTurnContext(turn),
+    turnContext: renderTurnContext(opts.channel === "voice" ? { ...turn, channel: "voice" } : turn),
     history,
   });
   ctx.log.info("agent turn", {
+    channel: opts.channel ?? "chat",
     outcome: result.outcome,
     steps: result.steps,
     tools: result.toolCalls.map((t) => (t.ok ? t.name : `${t.name}:${t.error ?? "error"}`)).join(","),
@@ -215,9 +236,9 @@ async function runAgent(
   if (result.outcome !== "replied" && result.outcome !== "handoff") {
     const reason: HandoffReason = result.outcome === "refused" ? "agent_unsure" : "error";
     await handoff(ctx, businessId, conversationId, reason);
-    return null;
+    return { reply: null, handedOff: true };
   }
-  return result.reply;
+  return { reply: result.reply, handedOff: result.outcome === "handoff" || scope.conversation.mode === "human" };
 }
 
 /**

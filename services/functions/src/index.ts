@@ -5,7 +5,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getFunctions } from "firebase-admin/functions";
 import { onCall, onRequest } from "firebase-functions/https";
 import { setGlobalOptions } from "firebase-functions/options";
-import { defineBoolean, defineSecret, defineString } from "firebase-functions/params";
+import { defineBoolean, defineInt, defineSecret, defineString } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/scheduler";
 import { onTaskDispatched } from "firebase-functions/tasks";
 import { DEFAULT_TIMEZONE, FUNCTIONS_REGION } from "@rdvia/shared";
@@ -18,7 +18,9 @@ import { createLogger } from "./log.js";
 import { INBOUND_QUEUE, processInbound as handleInbound } from "./messaging/inbound.js";
 import { handleWhatsAppWebhook } from "./messaging/webhook.js";
 import { handlePaymentWebhook, PAYMENT_QUEUE, processPayment as handlePayment } from "./payments/pipeline.js";
-import { createChannel, createLlm, createPayments } from "./providers.js";
+import { createChannel, createLlm, createPayments, createRecordings } from "./providers.js";
+import { handleVoiceAgent } from "./voice/agent.js";
+import { httpVoiceWorker } from "./voice/worker.js";
 
 setGlobalOptions({ region: FUNCTIONS_REGION, memory: "256MiB", maxInstances: 10 });
 
@@ -29,6 +31,8 @@ const whatsappAccessToken = defineSecret("WHATSAPP_ACCESS_TOKEN");
 const anthropicApiKey = defineSecret("ANTHROPIC_API_KEY");
 const flouciPublicKey = defineSecret("FLOUCI_PUBLIC_KEY");
 const flouciPrivateKey = defineSecret("FLOUCI_PRIVATE_KEY");
+/** Signs requests between the functions and the voice worker, both ways (ADR-0011). */
+const voiceSharedSecret = defineSecret("VOICE_SHARED_SECRET");
 // Plain parameters (services/functions/.env.<project>): see .env.example.
 const graphVersion = defineString("WHATSAPP_GRAPH_VERSION", { default: "v26.0" });
 const graphBaseUrl = defineString("WHATSAPP_GRAPH_BASE_URL", { default: "https://graph.facebook.com" });
@@ -42,6 +46,12 @@ const paymentFailUrl = defineString("PAYMENT_FAIL_URL", { default: "" });
 const reminderTemplate = defineString("REMINDER_TEMPLATE", { default: "appointment_reminder" });
 /** Reject `api` calls without a valid App Check token. Off until the dashboard sends tokens (see its .env.example). */
 const appCheckEnforce = defineBoolean("APPCHECK_ENFORCE", { default: false });
+/** Base URL of the voice worker (`https://voice.example.com`); empty: WhatsApp calls are rejected. */
+const voiceWorkerUrl = defineString("VOICE_WORKER_URL", { default: "" });
+/** Bucket for call recordings; empty: calls are never recorded. */
+const recordingsBucket = defineString("RECORDINGS_BUCKET", { default: "" });
+/** Warm instances of `voiceAgent` (each call turn waits on it). Costs money when above 0. */
+const voiceMinInstances = defineInt("VOICE_MIN_INSTANCES", { default: 0 });
 
 initializeApp();
 const db = getFirestore();
@@ -108,6 +118,11 @@ const deps: Deps = {
     paymentFailUrl: paymentFailUrl.value(),
     reminderTemplate: reminderTemplate.value(),
   }),
+  voiceWorker: () =>
+    voiceWorkerUrl.value()
+      ? httpVoiceWorker({ baseUrl: voiceWorkerUrl.value(), secret: voiceSharedSecret.value(), now: () => Date.now() })
+      : null,
+  recordings: () => createRecordings(recordingsBucket.value()),
 };
 
 /** Cloud Run revision in production (`K_REVISION`), "local" in the emulator. */
@@ -140,10 +155,15 @@ export const health = onRequest({ invoker: "public" }, async (req, res) => {
 
 /**
  * WhatsApp Cloud API webhook (callback URL in the Meta app). Public: Meta signs every POST with the app secret.
- * Answers fast; the work happens in `processInbound`.
+ * Answers fast; the work happens in `processInbound`. Call events are forwarded to the voice worker (signed with
+ * VOICE_SHARED_SECRET) or rejected through the Calls API (WhatsApp token).
  */
 export const whatsappWebhook = onRequest(
-  { invoker: "public", secrets: [whatsappAppSecret, whatsappVerifyToken], timeoutSeconds: 60 },
+  {
+    invoker: "public",
+    secrets: [whatsappAppSecret, whatsappVerifyToken, whatsappAccessToken, voiceSharedSecret],
+    timeoutSeconds: 60,
+  },
   async (req, res) => {
     const correlationId = randomUUID();
     const log = createLogger({ correlationId });
@@ -185,6 +205,38 @@ export const processInbound = onTaskDispatched<InboundTask>(
       correlationId,
       createLogger({ correlationId }),
     );
+  },
+);
+
+/**
+ * Internal endpoint of the voice worker (ADR-0011): call session, one agent turn per caller utterance, call end.
+ * Public invoker like the webhooks; every request must carry an HMAC signature made with VOICE_SHARED_SECRET.
+ */
+export const voiceAgent = onRequest(
+  {
+    invoker: "public",
+    // Same secrets as processInbound: the agent's tools send messages and create payment links.
+    secrets: [voiceSharedSecret, whatsappAccessToken, anthropicApiKey, flouciPublicKey, flouciPrivateKey],
+    timeoutSeconds: 120,
+    memory: "512MiB",
+    minInstances: voiceMinInstances,
+  },
+  async (req, res) => {
+    const correlationId = randomUUID();
+    const log = createLogger({ correlationId });
+    try {
+      const out = await handleVoiceAgent(
+        deps,
+        { method: req.method, rawBody: req.rawBody, headers: req.headers },
+        voiceSharedSecret.value(),
+        log,
+        correlationId,
+      );
+      res.status(out.status).set("Cache-Control", "no-store").json(out.body);
+    } catch (err) {
+      log.error("voice call failed", { error: err instanceof Error ? err.message : String(err) });
+      res.status(500).json({ error: "internal" });
+    }
   },
 );
 
