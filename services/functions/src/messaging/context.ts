@@ -115,3 +115,11 @@ export async function turnView(
       }),
   };
 }
+
+const LOCALES: Record<Language, string> = { fr: "fr-TN", ar: "ar-TN", en: "en-GB" };
+
+/** Day and time of an appointment for messages to the client, e.g. `lundi 14 décembre` and `10:30`. */
+export function localDayTime(ms: number, zone: string, lang: Language): { date: string; time: string } {
+  const dt = DateTime.fromMillis(ms, { zone }).setLocale(LOCALES[lang]).reconfigure({ numberingSystem: "latn" });
+  return { date: dt.toFormat("cccc d LLLL"), time: dt.toFormat("HH:mm") };
+}

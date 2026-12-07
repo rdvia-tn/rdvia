@@ -1,6 +1,9 @@
-import { Timestamp, type DocumentReference } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type DocumentReference } from "firebase-admin/firestore";
 import {
   APPOINTMENT_TRANSITIONS,
+  depositAmount,
+  effectiveSettings,
+  needsDepositHold,
   REASON_CATEGORIES,
   type AppointmentRecord,
   type AppointmentStatus,
@@ -14,6 +17,7 @@ import { audit } from "../audit.js";
 import type { DomainCtx } from "../deps.js";
 import { DomainError } from "../errors.js";
 import { paths, type TenantPaths } from "../paths.js";
+import { cancelReminders, scheduleRemindersSafely } from "./reminders.js";
 import { isActive, loadBusiness, loadSchedule, loadService, policyFor } from "./schedule.js";
 
 export interface BookInput {
@@ -33,13 +37,18 @@ export interface Booked {
   clientId: string;
   start: number;
   end: number;
+  status: AppointmentStatus;
+  /** Set when the slot is held until a deposit is paid (`pending_deposit`). */
+  deposit: { amountMillimes: number; holdUntil: number } | null;
   /** True when an identical booking already existed (agent retry) and was returned instead. */
   existing: boolean;
 }
 
 /**
  * Book a slot: business rules from the scheduling engine, then one transaction that checks and creates the slot
- * locks, upserts the client by phone number and creates the appointment (ADR-0006).
+ * locks, upserts the client by phone number and creates the appointment (ADR-0006). A booking by the AI for a
+ * service with a deposit is `pending_deposit`, held until `holdUntil` (ADR-0010); others are `confirmed`. Reminders
+ * are planned once the booking is committed (ADR-0009).
  */
 export async function book(ctx: DomainCtx, businessId: string, input: BookInput): Promise<Booked> {
   const p = paths(ctx.db, businessId);
@@ -66,6 +75,12 @@ export async function book(ctx: DomainCtx, businessId: string, input: BookInput)
   const locks = lockIds(input.staffId, check.start, check.blockedUntil);
   const appointmentRef = p.appointments.doc(ctx.newId());
   const now = Timestamp.fromMillis(ctx.now());
+  const settings = effectiveSettings(business.settings);
+  const amount = depositAmount(service.record.deposit, service.record.priceMillimes);
+  const hold = needsDepositHold(input.createdBy, amount)
+    ? { amountMillimes: amount, holdUntil: ctx.now() + settings.depositHoldMin * 60_000 }
+    : null;
+  const status: AppointmentStatus = hold ? "pending_deposit" : "confirmed";
 
   const clientId = await ctx.db.runTransaction(async (tx) => {
     // Reads first (Firestore transactions require all reads before writes).
@@ -107,11 +122,19 @@ export async function book(ctx: DomainCtx, businessId: string, input: BookInput)
       startAt: Timestamp.fromMillis(check.start),
       endAt: Timestamp.fromMillis(check.end),
       blockedUntil: Timestamp.fromMillis(check.blockedUntil),
-      status: "confirmed",
+      status,
       reasonCategory: input.reasonCategory as ReasonCategory,
       channel: input.channel,
       createdBy: input.createdBy,
       lockIds: locks,
+      deposit: hold
+        ? {
+            amountMillimes: hold.amountMillimes,
+            holdUntil: Timestamp.fromMillis(hold.holdUntil),
+            paymentId: null,
+            paidAt: null,
+          }
+        : null,
       createdAt: now,
       updatedAt: now,
     };
@@ -128,8 +151,18 @@ export async function book(ctx: DomainCtx, businessId: string, input: BookInput)
     staffId: input.staffId,
     channel: input.channel,
     locks: locks.length,
+    status,
   });
-  return { appointmentId: appointmentRef.id, clientId, start: check.start, end: check.end, existing: false };
+  await scheduleRemindersSafely(ctx, businessId, appointmentRef.id, check.start, settings.reminderOffsetsMin);
+  return {
+    appointmentId: appointmentRef.id,
+    clientId,
+    start: check.start,
+    end: check.end,
+    status,
+    deposit: hold,
+    existing: false,
+  };
 }
 
 async function findSameBooking(p: TenantPaths, input: BookInput): Promise<Booked | null> {
@@ -146,7 +179,15 @@ async function findSameBooking(p: TenantPaths, input: BookInput): Promise<Booked
   });
   if (!same) return null;
   const a = same.data() as AppointmentRecord<Timestamp>;
-  return { appointmentId: same.id, clientId, start: a.startAt.toMillis(), end: a.endAt.toMillis(), existing: true };
+  return {
+    appointmentId: same.id,
+    clientId,
+    start: a.startAt.toMillis(),
+    end: a.endAt.toMillis(),
+    status: a.status,
+    deposit: a.deposit ? { amountMillimes: a.deposit.amountMillimes, holdUntil: a.deposit.holdUntil.toMillis() } : null,
+    existing: true,
+  };
 }
 
 /** Load an appointment, optionally checking it belongs to a client (agent tools act only on the client's own). */
@@ -165,7 +206,8 @@ export async function loadAppointment(
 
 /**
  * Change an appointment's status (cancel, complete, no-show, confirm). Leaving an active status releases the
- * slot locks in the same transaction.
+ * slot locks in the same transaction and cancels open reminders; completed and no-show update the client's
+ * attendance counters.
  */
 export async function changeStatus(
   ctx: DomainCtx,
@@ -185,15 +227,23 @@ export async function changeStatus(
     if (!APPOINTMENT_TRANSITIONS[appt.status].includes(status)) {
       throw new DomainError("invalid_transition", `Cannot change ${appt.status} to ${status}`);
     }
+    const counter = status === "no_show" ? "stats.noShows" : status === "completed" ? "stats.completed" : null;
+    const clientRef = p.clients.doc(appt.clientId);
+    const clientExists = counter ? (await tx.get(clientRef)).exists : false;
     const releases = !isActive(status);
+    const now = Timestamp.fromMillis(ctx.now());
     if (releases) for (const id of appt.lockIds) tx.delete(p.slotLocks.doc(id));
     tx.update(ref, {
       status,
       ...(releases ? { lockIds: [] } : {}),
-      updatedAt: Timestamp.fromMillis(ctx.now()),
+      // A team member confirming a held booking means the deposit was settled outside Rdvia.
+      ...(status === "confirmed" && appt.deposit && !appt.deposit.paidAt ? { "deposit.paidAt": now } : {}),
+      updatedAt: now,
     });
+    if (counter && clientExists) tx.update(clientRef, { [counter]: FieldValue.increment(1), updatedAt: now });
     audit(ctx, p, tx, `appointment.${status}`, { type: "appointment", id: appointmentId });
   });
+  if (!isActive(status)) await cancelReminders(ctx, businessId, appointmentId);
 }
 
 /**
@@ -253,6 +303,13 @@ export async function reschedule(
     });
     audit(ctx, p, tx, "appointment.reschedule", { type: "appointment", id: ref.id });
   });
+  await scheduleRemindersSafely(
+    ctx,
+    businessId,
+    input.appointmentId,
+    check.start,
+    effectiveSettings(business.settings).reminderOffsetsMin,
+  );
   return { start: check.start, end: check.end, staffId };
 }
 

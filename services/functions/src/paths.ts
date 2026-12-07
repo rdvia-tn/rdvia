@@ -21,17 +21,21 @@ export function paths(db: Firestore, businessId: string) {
     messages: (conversationId: string) => conversations.doc(conversationId).collection(COLLECTIONS.messages),
     conversationKeys: business.collection(COLLECTIONS.conversationKeys),
     invitations: business.collection(COLLECTIONS.invitations),
+    reminders: business.collection(COLLECTIONS.reminders),
+    payments: business.collection(COLLECTIONS.payments),
   };
 }
 export type TenantPaths = ReturnType<typeof paths>;
 
-/** Server-only top-level collections of the messaging pipeline. */
+/** Server-only top-level collections of the messaging and payment pipelines. */
 export function globalPaths(db: Firestore) {
   return {
     whatsappNumbers: db.collection(COLLECTIONS.whatsappNumbers),
     webhookEvents: db.collection(COLLECTIONS.webhookEvents),
     providerMessages: db.collection(COLLECTIONS.providerMessages),
     deadLetters: db.collection(COLLECTIONS.deadLetters),
+    paymentRefs: db.collection(COLLECTIONS.paymentRefs),
+    paymentEvents: db.collection(COLLECTIONS.paymentEvents),
   };
 }
 

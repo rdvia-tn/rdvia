@@ -36,9 +36,10 @@ async function loadClientRecord(p: TenantPaths, clientId: string) {
 export async function exportClient(ctx: Ctx, cmd: Cmd<"client.export">): Promise<CommandResults["client.export"]> {
   const p = paths(ctx.db, cmd.businessId);
   const { snap, client } = await loadClientRecord(p, cmd.clientId);
-  const [appointments, conversations] = await Promise.all([
+  const [appointments, conversations, payments] = await Promise.all([
     p.appointments.where("clientId", "==", cmd.clientId).get(),
     clientConversations(p, cmd.clientId, client.phone),
+    p.payments.where("clientId", "==", cmd.clientId).get(),
   ]);
   const withMessages = await Promise.all(
     conversations.map(async (c) => {
@@ -55,6 +56,7 @@ export async function exportClient(ctx: Ctx, cmd: Cmd<"client.export">): Promise
     client: { id: snap.id, ...(toJson(client) as Record<string, unknown>) },
     appointments: appointments.docs.map(withId),
     conversations: withMessages,
+    payments: payments.docs.map(withId),
   };
 }
 
@@ -68,18 +70,27 @@ async function deleteInBatches(ctx: Ctx, refs: DocumentReference[]) {
 
 /**
  * Right to erasure: delete the client document, their conversations with every message (and the stored webhook
- * events of those messages), and unlink their appointments (name removed, client id replaced). Appointments stay
- * as anonymous calendar history for the business's statistics.
+ * events of those messages), delete the reminders of their appointments, and unlink their appointments and
+ * payments (name removed, client id replaced). Appointments and payments stay as anonymous history for the
+ * business's statistics and accounts.
  */
 export async function deleteClient(ctx: Ctx, cmd: Cmd<"client.delete">): Promise<CommandResults["client.delete"]> {
   const p = paths(ctx.db, cmd.businessId);
   const g = globalPaths(ctx.db);
   const { snap, client } = await loadClientRecord(p, cmd.clientId);
 
-  const [appointments, conversations] = await Promise.all([
+  const [appointments, conversations, payments] = await Promise.all([
     p.appointments.where("clientId", "==", cmd.clientId).get(),
     clientConversations(p, cmd.clientId, client.phone),
+    p.payments.where("clientId", "==", cmd.clientId).get(),
   ]);
+  const reminders = await Promise.all(
+    appointments.docs.map((a) => p.reminders.where("appointmentId", "==", a.id).get()),
+  );
+  await deleteInBatches(
+    ctx,
+    reminders.flatMap((r) => r.docs.map((d) => d.ref)),
+  );
 
   for (const c of conversations) {
     const conv = c.data() as ConversationDoc;
@@ -95,11 +106,12 @@ export async function deleteClient(ctx: Ctx, cmd: Cmd<"client.delete">): Promise
   }
 
   const now = Timestamp.fromMillis(ctx.now());
-  const docs = appointments.docs;
+  const docs = [...appointments.docs, ...payments.docs];
   for (let i = 0; i < docs.length; i += BATCH_SIZE) {
     const batch = ctx.db.batch();
     for (const d of docs.slice(i, i + BATCH_SIZE)) {
-      batch.update(d.ref, { clientId: "deleted", clientName: null, updatedAt: now });
+      const isPayment = d.ref.parent.id === "payments";
+      batch.update(d.ref, { clientId: "deleted", ...(isPayment ? {} : { clientName: null }), updatedAt: now });
     }
     await batch.commit();
   }
@@ -110,8 +122,8 @@ export async function deleteClient(ctx: Ctx, cmd: Cmd<"client.delete">): Promise
 
   ctx.log.info("client deleted", {
     clientId: cmd.clientId,
-    appointments: docs.length,
+    appointments: appointments.size,
     conversations: conversations.length,
   });
-  return { ok: true, appointmentsAnonymised: docs.length, conversationsDeleted: conversations.length };
+  return { ok: true, appointmentsAnonymised: appointments.size, conversationsDeleted: conversations.length };
 }
