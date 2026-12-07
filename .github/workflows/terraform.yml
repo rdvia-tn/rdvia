@@ -1,0 +1,83 @@
+# Plan, and on request apply, infra/terraform for one environment (ADR-0013). Manual only. Configure first
+# (infra/terraform/README.md):
+# - repository variables GCP_WIF_PROVIDER (workload identity provider resource name) and TF_STATE_BUCKET;
+# - in each GitHub environment (`staging`, `production`): variables GCP_PROJECT_ID and GCP_TERRAFORM_SA (service
+#   account email) and the secret TFVARS (the content of envs/<env>.tfvars, which holds email addresses).
+# Give `production` required reviewers so nothing applies there without a second look.
+name: Terraform
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment
+        type: choice
+        options: [staging, production]
+        default: staging
+      apply:
+        description: Apply the plan (otherwise plan only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # workload identity federation: no service-account key
+
+concurrency:
+  group: terraform-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    if: vars.GCP_WIF_PROVIDER != '' && vars.TF_STATE_BUCKET != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.target }}
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      ENV_NAME: ${{ inputs.target == 'production' && 'prod' || 'staging' }}
+    steps:
+      - name: Production only from main
+        if: inputs.target == 'production' && github.ref != 'refs/heads/main'
+        working-directory: .
+        run: |
+          echo "::error::Run production from main."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-terraform
+      - uses: google-github-actions/auth@v2 # https://github.com/google-github-actions/auth
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_TERRAFORM_SA }}
+      - name: Write tfvars
+        env:
+          TFVARS: ${{ secrets.TFVARS }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          test -n "$TFVARS" || { echo "::error::Missing the TFVARS secret in this environment"; exit 1; }
+          printf '%s\n' "$TFVARS" > "envs/$ENV_NAME.tfvars"
+          grep -q "project_id *= *\"$GCP_PROJECT_ID\"" "envs/$ENV_NAME.tfvars" || {
+            echo "::error::TFVARS project_id does not match GCP_PROJECT_ID of this environment"
+            exit 1
+          }
+      - name: Init
+        env:
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: terraform init -input=false -lockfile=readonly -backend-config="bucket=$TF_STATE_BUCKET" -backend-config="prefix=rdvia/$ENV_NAME"
+      - name: Plan
+        run: |
+          terraform plan -input=false -lock-timeout=120s -var-file="envs/$ENV_NAME.tfvars" -out=tfplan
+          {
+            echo "### Terraform plan ($ENV_NAME)"
+            echo '```'
+            terraform show -no-color tfplan | grep -E '^\s*# |^Plan:|^No changes' || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply
+        if: inputs.apply
+        run: terraform apply -input=false -lock-timeout=120s tfplan
+      - name: Clean up
+        if: always()
+        run: rm -f "envs/$ENV_NAME.tfvars" tfplan

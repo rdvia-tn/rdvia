@@ -1,4 +1,4 @@
-# Lint, typecheck, checks, tests (including Firestore rules on the emulator) and build.
+# Lint, typecheck, checks, tests (including Firestore rules on the emulator) and build; Terraform checks.
 # Reusable: called by the PR (preview) and main (live) workflows before they deploy.
 name: CI
 
@@ -41,3 +41,19 @@ jobs:
         run: pnpm format:check
       - name: Lint, typecheck, checks, tests, build
         run: pnpm turbo run lint typecheck check test build
+
+  terraform:
+    name: terraform fmt, validate, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-terraform
+      - run: terraform fmt -check -recursive
+      # No backend and no credentials: the tests use a mocked Google provider.
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate
+      - run: terraform test

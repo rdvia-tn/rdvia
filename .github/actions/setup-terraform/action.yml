@@ -1,0 +1,21 @@
+# Installs the exact Terraform release that infra/terraform/versions.tf requires, checked against its SHA-256
+# (from https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_SHA256SUMS). Bump both together.
+name: Set up Terraform
+description: Install a pinned Terraform binary on linux/amd64 runners
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TF_VERSION: 1.17.3
+        TF_SHA256: c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510
+      run: |
+        set -euo pipefail
+        zip="terraform_${TF_VERSION}_linux_amd64.zip"
+        dir="$RUNNER_TEMP/terraform-$TF_VERSION"
+        mkdir -p "$dir"
+        curl -fsSLo "$dir/$zip" "https://releases.hashicorp.com/terraform/$TF_VERSION/$zip"
+        echo "$TF_SHA256  $dir/$zip" | sha256sum -c -
+        unzip -q -o "$dir/$zip" terraform -d "$dir"
+        echo "$dir" >> "$GITHUB_PATH"
+        "$dir/terraform" version
