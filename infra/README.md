@@ -61,6 +61,7 @@ The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) a
 - `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then `firebase deploy --only firestore:rules` and Hosting **live** for the `landing` target only (no dashboard or functions deploy yet).
 - Both stamp `?v=__VERSION__` in `apps/landing/index.html`, `script.js` and `firebase-client.js` with the commit SHA, so CSS/JS/SVG can be cached for a year (`immutable`) while `index.html` is `no-cache`.
 - Deploy jobs are skipped until `FIREBASE_PROJECT_ID` is set, so the tests still run before then.
+- `.github/workflows/deploy-functions.yml`: functions and Firestore indexes, see [Functions deploy](#functions-deploy).
 
 GitHub settings (**Settings → Secrets and variables → Actions**):
 
@@ -79,6 +80,26 @@ Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM
 | Service Usage Consumer | `roles/serviceusage.serviceUsageConsumer` | CLI checks that APIs are enabled |
 
 No Firestore data roles: the deploy account can't read sign-ups or create the database. Firebase Authentication Admin, which `firebase init hosting:github` also grants, is left out because the site uses no Auth (the CLI only logs a warning). Cloud Run Viewer is only needed for Hosting rewrites to Cloud Run/Functions.
+
+### Environments (dev, staging, prod)
+
+Today only prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Creating the dev and staging projects is a manual, approved step (each needs Blaze for Functions, Cloud Tasks and Cloud Scheduler). Once created:
+
+1. `firebase use --add <dev-project-id> --alias dev` and the same for `staging` (writes `.firebaserc`; commit it).
+2. Copy `services/functions/.env.example` to `services/functions/.env.<projectId>` for each project and fill in the values (no secrets; committed). Firebase loads `.env` plus the project-specific file at deploy ([docs](https://firebase.google.com/docs/functions/config-env)).
+3. Set the secrets per project: `firebase functions:secrets:set <NAME> --project <projectId>` for each name in `services/functions/.secret.local.example`.
+4. Dashboard: one Firebase web app per project; its `VITE_*` values go in CI variables or a git-ignored `.env.<mode>.local`.
+
+### Functions deploy
+
+`.github/workflows/deploy-functions.yml` deploys `functions` and `firestore:indexes`:
+
+- **staging**: on push to `main`, once the repository variable `FUNCTIONS_STAGING_PROJECT_ID` is set;
+- **production**: manual run (Actions → Deploy functions → Run workflow → production), once `FUNCTIONS_PROD_PROJECT_ID` is set, from `main` only.
+
+Each job runs in a GitHub environment (`staging`, `production`) that holds its own `FIREBASE_SERVICE_ACCOUNT` secret, so production can require a reviewer (**Settings → Environments → production → Required reviewers**). The job fails early if `services/functions/.env.<projectId>` is missing.
+
+IAM for the functions deploy account: Firebase documents **Cloud Functions Admin** (`roles/cloudfunctions.admin`) plus **Service Account User** (`roles/iam.serviceAccountUser`) ([Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions#functions), [Cloud Functions roles](https://cloud.google.com/functions/docs/reference/iam/roles)), on top of the Service Usage roles above. Those pages do not list the roles for the other resources this deploy touches (Secret Manager secrets, Cloud Scheduler jobs for `sweep`, Cloud Tasks queues, Firestore indexes). Do the **first** functions deploy of each project by hand as an owner (it enables the APIs and creates the queues and the scheduler job), then check in the IAM console which roles the CI account is missing before switching it on. Not verified here: confirm against the Google Cloud docs for each product.
 
 Manual deploy from your machine (after `firebase login`):
 
