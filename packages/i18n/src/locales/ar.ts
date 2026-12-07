@@ -445,4 +445,40 @@ export const ar: Messages<typeof en> = {
     failedTitle: "لم تكتمل عملية الدفع",
     failedBody: "لم يُخصم أي مبلغ. عد إلى واتساب للحصول على رابط جديد أو لطلب المساعدة.",
   },
+  mobile: {
+    configMissing: "التطبيق غير مُهيّأ. عيّن متغيرات EXPO_PUBLIC_FIREBASE_* (انظر .env.example).",
+    noBusiness:
+      "هذا الحساب ليس عضوًا في أي محل بعد. افتح رابط الدعوة الذي أرسله صاحب المحل، أو أنشئ المحل من لوحة التحكم.",
+    retry: "أعد المحاولة",
+    tabs: {
+      today: "اليوم",
+      inbox: "الرسائل",
+      settings: "الإعدادات",
+    },
+    today: {
+      empty: "لا توجد مواعيد في هذا اليوم.",
+      byAssistant: "سجّله المساعد",
+      cancelTitle: "إلغاء هذا الموعد؟",
+      cancelBody: "يصبح الوقت متاحًا من جديد.",
+      keep: "الإبقاء عليه",
+    },
+    inbox: {
+      attention: "تحتاج متابعة",
+      recent: "الأحدث",
+      empty: "لا توجد محادثات بعد.",
+      allClear: "لا شيء ينتظرك الآن.",
+    },
+    settings: {
+      business: "المحل",
+      language: "اللغة",
+      notifications: "الإشعارات",
+      attention: "محادثات تحتاج الفريق",
+      attentionHint: "تحويلات، مكالمات فائتة، رسائل لم تُرسل.",
+      bookings: "مواعيد سجّلها المساعد",
+      pushDenied: "الإشعارات متوقفة لتطبيق Rdvia. فعّلها من إعدادات الهاتف.",
+      pushUnavailable: "تعمل الإشعارات في تطبيق Rdvia المثبّت على الهاتف، وليس في هذه النسخة.",
+      signedInAs: "تم الدخول باسم {{email}}",
+      signOut: "تسجيل الخروج",
+    },
+  },
 };
