@@ -308,6 +308,42 @@ describe("parseWebhook: calls", () => {
     const c = parseWebhook(connect.body);
     expect(c.ok && c.numbers[0]?.calls).toEqual([]);
   });
+
+  it("finds the caller by user id only, or leaves the caller unknown", () => {
+    const byUserId = load("call-connect.json");
+    delete byUserId.call.from;
+    expect(parseWebhook(byUserId.body)).toMatchObject({
+      ok: true,
+      numbers: [{ calls: [{ fromPhone: "+21650000001", fromUserId: "TN.bsuid1", profileName: "Test Caller" }] }],
+    });
+
+    const unknown = load("call-connect.json");
+    delete unknown.call.from;
+    delete unknown.call.from_user_id;
+    const value = unknown.body.entry[0]?.changes[0]?.value as Record<string, unknown>;
+    delete value.contacts;
+    expect(parseWebhook(unknown.body)).toMatchObject({
+      ok: true,
+      numbers: [{ calls: [{ fromPhone: null, fromUserId: null, profileName: null }] }],
+    });
+  });
+
+  it("ignores unknown call events and invalid calls payloads, and nulls a missing status or bad duration", () => {
+    const other = load("call-terminate.json");
+    other.call.event = "ringing";
+    const o = parseWebhook(other.body);
+    expect(o.ok && o.numbers[0]?.calls).toEqual([]);
+
+    const noStatus = load("call-terminate.json");
+    delete noStatus.call.status;
+    noStatus.call.duration = "-5";
+    const n = parseWebhook(noStatus.body);
+    expect(n.ok && n.numbers[0]?.calls[0]).toMatchObject({ status: null, durationSec: null });
+
+    const invalid = load("call-connect.json");
+    (invalid.body.entry[0]?.changes[0] as { value: unknown }).value = { calls: "nope" };
+    expect(parseWebhook(invalid.body)).toEqual({ ok: true, numbers: [] });
+  });
 });
 
 describe("WhatsAppCloudClient.callAction", () => {
