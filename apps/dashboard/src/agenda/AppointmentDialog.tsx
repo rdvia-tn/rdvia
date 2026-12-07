@@ -8,6 +8,7 @@ import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { formatLongDate, formatTime, localParts } from "../lib/time";
 import type { Appointment } from "./AgendaPage";
+import { PaymentDetails } from "./PaymentDetails";
 
 /** Details of one appointment and the status changes allowed from its current status. */
 export function AppointmentDialog({ appointment: a, onClose }: { appointment: Appointment; onClose: () => void }) {
@@ -20,7 +21,7 @@ export function AppointmentDialog({ appointment: a, onClose }: { appointment: Ap
   const zone = business.timezone;
   const service = services.find((s) => s.id === a.serviceId);
   const member = staff.find((s) => s.id === a.staffId);
-  // pending_deposit is set by the deposit flow (Phase 3), never chosen by hand.
+  // pending_deposit is set by the deposit flow, never chosen by hand.
   const next = APPOINTMENT_TRANSITIONS[a.status].filter(
     (s): s is Exclude<AppointmentStatus, "pending_deposit"> => s !== "pending_deposit",
   );
@@ -60,6 +61,7 @@ export function AppointmentDialog({ appointment: a, onClose }: { appointment: Ap
           </div>
         ))}
       </dl>
+      <PaymentDetails appointment={a} locale={locale} />
       {error && (
         <div className="mt-4">
           <Alert reference={error.ref}>{t(error.key)}</Alert>

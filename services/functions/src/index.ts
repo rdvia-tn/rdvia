@@ -5,16 +5,20 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getFunctions } from "firebase-admin/functions";
 import { onCall, onRequest } from "firebase-functions/https";
 import { setGlobalOptions } from "firebase-functions/options";
-import { defineSecret, defineString } from "firebase-functions/params";
+import { defineBoolean, defineSecret, defineString } from "firebase-functions/params";
+import { onSchedule } from "firebase-functions/scheduler";
 import { onTaskDispatched } from "firebase-functions/tasks";
-import { FUNCTIONS_REGION } from "@rdvia/shared";
-import type { Deps, InboundTask } from "./deps.js";
+import { DEFAULT_TIMEZONE, FUNCTIONS_REGION } from "@rdvia/shared";
+import type { Deps, InboundTask, PaymentTask, ReminderTask } from "./deps.js";
 import { dispatch } from "./dispatch.js";
+import { expireHolds } from "./domain/deposits.js";
+import { dispatchReminders, REMINDER_QUEUE, sendReminder as handleReminder } from "./domain/reminders.js";
 import { checkHealth } from "./health.js";
 import { createLogger } from "./log.js";
 import { INBOUND_QUEUE, processInbound as handleInbound } from "./messaging/inbound.js";
 import { handleWhatsAppWebhook } from "./messaging/webhook.js";
-import { createChannel, createLlm, type ProviderConfig } from "./providers.js";
+import { handlePaymentWebhook, PAYMENT_QUEUE, processPayment as handlePayment } from "./payments/pipeline.js";
+import { createChannel, createLlm, createPayments } from "./providers.js";
 
 setGlobalOptions({ region: FUNCTIONS_REGION, memory: "256MiB", maxInstances: 10 });
 
@@ -23,12 +27,21 @@ const whatsappAppSecret = defineSecret("WHATSAPP_APP_SECRET");
 const whatsappVerifyToken = defineSecret("WHATSAPP_VERIFY_TOKEN");
 const whatsappAccessToken = defineSecret("WHATSAPP_ACCESS_TOKEN");
 const anthropicApiKey = defineSecret("ANTHROPIC_API_KEY");
+const flouciPublicKey = defineSecret("FLOUCI_PUBLIC_KEY");
+const flouciPrivateKey = defineSecret("FLOUCI_PRIVATE_KEY");
 // Plain parameters (services/functions/.env.<project>): see .env.example.
 const graphVersion = defineString("WHATSAPP_GRAPH_VERSION", { default: "v26.0" });
 const graphBaseUrl = defineString("WHATSAPP_GRAPH_BASE_URL", { default: "https://graph.facebook.com" });
 const llmProvider = defineString("LLM_PROVIDER", { default: "claude" });
 const llmModel = defineString("LLM_MODEL", { default: "" });
 const llmEffort = defineString("LLM_EFFORT", { default: "medium" });
+const flouciBaseUrl = defineString("FLOUCI_BASE_URL", { default: "https://developers.flouci.com" });
+const paymentWebhookUrl = defineString("PAYMENT_WEBHOOK_URL", { default: "" });
+const paymentSuccessUrl = defineString("PAYMENT_SUCCESS_URL", { default: "" });
+const paymentFailUrl = defineString("PAYMENT_FAIL_URL", { default: "" });
+const reminderTemplate = defineString("REMINDER_TEMPLATE", { default: "appointment_reminder" });
+/** Reject `api` calls without a valid App Check token. Off until the dashboard sends tokens (see its .env.example). */
+const appCheckEnforce = defineBoolean("APPCHECK_ENFORCE", { default: false });
 
 initializeApp();
 const db = getFirestore();
@@ -36,29 +49,65 @@ const db = getFirestore();
 /** Debounce: a client often sends several short messages; the task of the last one answers them together. */
 const INBOUND_DELAY_SECONDS = 2;
 const INBOUND_MAX_ATTEMPTS = 5;
+const REMINDER_MAX_ATTEMPTS = 5;
+const PAYMENT_MAX_ATTEMPTS = 8;
 
-/** Read at request time (secret values are only available inside functions that declare them). */
-const providerConfig = (): ProviderConfig => ({
-  whatsappAccessToken: whatsappAccessToken.value(),
-  graphVersion: graphVersion.value(),
-  graphBaseUrl: graphBaseUrl.value(),
-  llmProvider: llmProvider.value(),
-  anthropicApiKey: anthropicApiKey.value(),
-  llmModel: llmModel.value(),
-  llmEffort: llmEffort.value(),
-});
+const queue = <T>(name: string) => getFunctions().taskQueue<T>(`locations/${FUNCTIONS_REGION}/functions/${name}`);
 
+/** A task id that already exists means the task was queued before: enqueueing is idempotent by id. */
+const alreadyQueued = (err: unknown) =>
+  typeof err === "object" && err !== null && "code" in err && String(err.code).includes("task-already-exists");
+
+// Read at request time, and only the secrets a provider needs: secret values are only available inside
+// functions that declare them.
 const deps: Deps = {
   db,
   auth: getAuth(),
   now: () => Date.now(),
   newId: () => db.collection("_").doc().id,
-  channel: () => createChannel(providerConfig()),
-  llm: () => createLlm(providerConfig()),
+  channel: () =>
+    createChannel({
+      whatsappAccessToken: whatsappAccessToken.value(),
+      graphVersion: graphVersion.value(),
+      graphBaseUrl: graphBaseUrl.value(),
+    }),
+  llm: () =>
+    createLlm({
+      llmProvider: llmProvider.value(),
+      anthropicApiKey: anthropicApiKey.value(),
+      llmModel: llmModel.value(),
+      llmEffort: llmEffort.value(),
+    }),
+  payments: () =>
+    createPayments({
+      flouciPublicKey: flouciPublicKey.value(),
+      flouciPrivateKey: flouciPrivateKey.value(),
+      flouciBaseUrl: flouciBaseUrl.value(),
+    }),
   enqueueInbound: (task: InboundTask) =>
-    getFunctions()
-      .taskQueue<InboundTask>(`locations/${FUNCTIONS_REGION}/functions/${INBOUND_QUEUE}`)
-      .enqueue(task, { scheduleDelaySeconds: INBOUND_DELAY_SECONDS, dispatchDeadlineSeconds: 300 }),
+    queue<InboundTask>(INBOUND_QUEUE).enqueue(task, {
+      scheduleDelaySeconds: INBOUND_DELAY_SECONDS,
+      dispatchDeadlineSeconds: 300,
+    }),
+  enqueueReminder: async (task: ReminderTask, at: number, id: string) => {
+    try {
+      await queue<ReminderTask>(REMINDER_QUEUE).enqueue(task, {
+        scheduleTime: new Date(at),
+        dispatchDeadlineSeconds: 120,
+        id,
+      });
+    } catch (err) {
+      if (!alreadyQueued(err)) throw err;
+    }
+  },
+  enqueuePayment: (task: PaymentTask) =>
+    queue<PaymentTask>(PAYMENT_QUEUE).enqueue(task, { dispatchDeadlineSeconds: 120 }),
+  config: () => ({
+    paymentWebhookUrl: paymentWebhookUrl.value(),
+    paymentSuccessUrl: paymentSuccessUrl.value(),
+    paymentFailUrl: paymentFailUrl.value(),
+    reminderTemplate: reminderTemplate.value(),
+  }),
 };
 
 /** Cloud Run revision in production (`K_REVISION`), "local" in the emulator. */
@@ -69,7 +118,7 @@ const version = process.env.K_REVISION ?? "local";
  * App Check enforcement is switched on when the dashboard ships. Replies from the inbox send WhatsApp messages,
  * so the callable can read the WhatsApp token.
  */
-export const api = onCall({ enforceAppCheck: false, secrets: [whatsappAccessToken] }, (request) => {
+export const api = onCall({ enforceAppCheck: appCheckEnforce, secrets: [whatsappAccessToken] }, (request) => {
   const correlationId = randomUUID();
   const caller = request.auth ? { uid: request.auth.uid, email: request.auth.token.email ?? null } : null;
   return dispatch(deps, caller, request.data, correlationId);
@@ -124,7 +173,8 @@ export const processInbound = onTaskDispatched<InboundTask>(
     rateLimits: { maxConcurrentDispatches: 20 },
     timeoutSeconds: 300,
     memory: "512MiB",
-    secrets: [whatsappAccessToken, anthropicApiKey],
+    // Flouci keys: the agent's request_deposit tool creates payment links.
+    secrets: [whatsappAccessToken, anthropicApiKey, flouciPublicKey, flouciPrivateKey],
   },
   async (req) => {
     const correlationId = randomUUID();
@@ -135,5 +185,83 @@ export const processInbound = onTaskDispatched<InboundTask>(
       correlationId,
       createLogger({ correlationId }),
     );
+  },
+);
+
+/**
+ * Flouci payment webhook (`webhook` URL given with each payment, PAYMENT_WEBHOOK_URL). Public: Flouci signs every
+ * call with the app's private key. Stores the event once and answers; `processPayment` does the work.
+ */
+export const flouciWebhook = onRequest(
+  { invoker: "public", secrets: [flouciPrivateKey], timeoutSeconds: 30 },
+  async (req, res) => {
+    const correlationId = randomUUID();
+    const log = createLogger({ correlationId });
+    try {
+      const out = await handlePaymentWebhook(
+        deps,
+        { method: req.method, rawBody: req.rawBody, headers: req.headers },
+        flouciPrivateKey.value(),
+        log,
+      );
+      res.status(out.status).set("Content-Type", "text/plain").send(out.body);
+    } catch (err) {
+      log.error("payment webhook failed", { error: err instanceof Error ? err.message : String(err) });
+      res.status(500).send("Error");
+    }
+  },
+);
+
+/** One gateway event: verify the payment with Flouci, then confirm the booking (or record the failure). */
+export const processPayment = onTaskDispatched<PaymentTask>(
+  {
+    retryConfig: { maxAttempts: PAYMENT_MAX_ATTEMPTS, minBackoffSeconds: 30, maxBackoffSeconds: 900 },
+    rateLimits: { maxConcurrentDispatches: 10 },
+    timeoutSeconds: 120,
+    secrets: [flouciPublicKey, flouciPrivateKey, whatsappAccessToken],
+  },
+  async (req) => {
+    const correlationId = randomUUID();
+    await handlePayment(
+      deps,
+      { eventId: req.data.eventId },
+      { retryCount: req.retryCount, maxAttempts: PAYMENT_MAX_ATTEMPTS },
+      correlationId,
+      createLogger({ correlationId }),
+    );
+  },
+);
+
+/** One appointment reminder, as an approved WhatsApp template (queued by `sweep` close to its due time). */
+export const sendReminder = onTaskDispatched<ReminderTask>(
+  {
+    retryConfig: { maxAttempts: REMINDER_MAX_ATTEMPTS, minBackoffSeconds: 30, maxBackoffSeconds: 300 },
+    rateLimits: { maxConcurrentDispatches: 20 },
+    timeoutSeconds: 60,
+    secrets: [whatsappAccessToken],
+  },
+  async (req) => {
+    const correlationId = randomUUID();
+    await handleReminder(
+      deps,
+      { businessId: req.data.businessId, reminderId: req.data.reminderId, dueAt: req.data.dueAt },
+      { retryCount: req.retryCount, maxAttempts: REMINDER_MAX_ATTEMPTS },
+      correlationId,
+      createLogger({ correlationId }),
+    );
+  },
+);
+
+/**
+ * Every 5 minutes (one Cloud Scheduler job): queue the reminders due soon and release deposit holds that ran out.
+ * Each part is idempotent, so an overlapping or retried run does no harm.
+ */
+export const sweep = onSchedule(
+  { schedule: "every 5 minutes", timeZone: DEFAULT_TIMEZONE, timeoutSeconds: 300, secrets: [whatsappAccessToken] },
+  async () => {
+    const correlationId = randomUUID();
+    const log = createLogger({ correlationId });
+    await dispatchReminders(deps, log);
+    await expireHolds(deps, log, correlationId);
   },
 );

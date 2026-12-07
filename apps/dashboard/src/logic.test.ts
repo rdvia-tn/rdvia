@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { Timestamp } from "firebase/firestore";
+import { depositLine } from "./agenda/PaymentDetails";
 import { rolesFromClaims } from "./auth/AuthProvider";
 import { authErrorKey } from "./auth/LoginPage";
 import { pickBusiness, type Service, type Staff } from "./business/BusinessProvider";
@@ -75,5 +77,22 @@ describe("service form", () => {
     if (!result.ok) expect([...result.fields].sort()).toEqual(["durationMin", "name", "priceMillimes"]);
     const deposit = parseDraft({ ...draft, depositType: "fixed", depositAmount: "100" }); // more than the price
     expect(deposit.ok ? [] : [...deposit.fields]).toEqual(["deposit"]);
+  });
+});
+
+describe("deposit line", () => {
+  const format = { money: (m: number) => `${String(m)} m`, time: () => "10:00" };
+  const ts = (ms: number) => ({ toMillis: () => ms }) as unknown as Timestamp;
+  it("says paid, awaiting with the hold end, or nothing", () => {
+    expect(depositLine({ deposit: null }, format)).toBeNull();
+    const deposit = { amountMillimes: 20000, holdUntil: ts(1), paymentId: null, paidAt: null };
+    expect(depositLine({ deposit }, format)).toEqual({
+      key: "appointment.depositAwaiting",
+      amount: "20000 m",
+      time: "10:00",
+    });
+    expect(depositLine({ deposit: { ...deposit, paidAt: ts(2) } }, format)).toMatchObject({
+      key: "appointment.depositPaid",
+    });
   });
 });

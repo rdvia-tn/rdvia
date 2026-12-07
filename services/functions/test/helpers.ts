@@ -8,7 +8,14 @@ import { DateTime } from "luxon";
 import { expect } from "vitest";
 import { OfflineProvider, type LlmProvider } from "@rdvia/agent";
 import type { ChannelProvider, SendRequest, SendResult } from "@rdvia/channels";
-import type { Caller, Deps, InboundTask } from "../src/deps.js";
+import type {
+  CreatePaymentRequest,
+  CreatePaymentResult,
+  PaymentProvider,
+  VerifiedPayment,
+  VerifyPaymentResult,
+} from "@rdvia/payments";
+import type { Caller, Deps, InboundTask, PaymentTask, ReminderTask, RuntimeConfig } from "../src/deps.js";
 import { dispatch } from "../src/dispatch.js";
 import type { Logger } from "../src/log.js";
 
@@ -44,9 +51,48 @@ export class FakeChannel implements ChannelProvider {
   }
 }
 
+/** Gateway double: records created payments; `verified` answers Verify Payment by gateway id. */
+export class FakePayments implements PaymentProvider {
+  readonly name = "flouci" as const;
+  readonly created: CreatePaymentRequest[] = [];
+  readonly nextCreate: CreatePaymentResult[] = [];
+  readonly verified = new Map<string, VerifyPaymentResult>();
+  private seq = 0;
+  createPayment(request: CreatePaymentRequest): Promise<CreatePaymentResult> {
+    this.created.push(request);
+    const id = `FP${String(++this.seq)}`;
+    return Promise.resolve(
+      this.nextCreate.shift() ?? { ok: true, providerPaymentId: id, link: `https://checkout.test/${id}` },
+    );
+  }
+  verifyPayment(providerPaymentId: string): Promise<VerifyPaymentResult> {
+    return Promise.resolve(this.verified.get(providerPaymentId) ?? { ok: false, retryable: false, code: "http_404" });
+  }
+  /** Make the gateway report a payment with this status (amount defaults to what was requested). */
+  settle(providerPaymentId: string, status: VerifiedPayment["status"], amountMillimes?: number) {
+    const index = Number(providerPaymentId.slice(2)) - 1;
+    const amount = amountMillimes ?? this.created[index]?.amountMillimes ?? 0;
+    this.verified.set(providerPaymentId, {
+      ok: true,
+      payment: { providerPaymentId, status, amountMillimes: amount, method: "card" },
+    });
+  }
+}
+
+export const TEST_CONFIG: RuntimeConfig = {
+  paymentWebhookUrl: "https://hooks.test/flouciWebhook",
+  paymentSuccessUrl: "https://app.test/paid",
+  paymentFailUrl: "https://app.test/payment-failed",
+  reminderTemplate: "appointment_reminder",
+};
+
 export interface TestDeps extends Deps {
   fake: FakeChannel;
+  pay: FakePayments;
   tasks: InboundTask[];
+  reminderTasks: { task: ReminderTask; at: number; id: string }[];
+  paymentTasks: PaymentTask[];
+  setConfig: (config: Partial<RuntimeConfig>) => void;
   setLlm: (provider: LlmProvider) => void;
   setNow: (ms: number) => void;
 }
@@ -54,7 +100,11 @@ export interface TestDeps extends Deps {
 /** Deps with a fixed clock, a fake channel, a recorded task queue and a swappable LLM provider. */
 export function makeDeps(): TestDeps {
   const fake = new FakeChannel();
+  const pay = new FakePayments();
   const tasks: InboundTask[] = [];
+  const reminderTasks: TestDeps["reminderTasks"] = [];
+  const paymentTasks: PaymentTask[] = [];
+  let config: RuntimeConfig = { ...TEST_CONFIG };
   let llm: LlmProvider = new OfflineProvider();
   let now = NOW;
   return {
@@ -68,8 +118,24 @@ export function makeDeps(): TestDeps {
       tasks.push(task);
       return Promise.resolve();
     },
+    payments: () => pay,
+    enqueueReminder: (task, at, id) => {
+      if (!reminderTasks.some((t) => t.id === id)) reminderTasks.push({ task, at, id });
+      return Promise.resolve();
+    },
+    enqueuePayment: (task) => {
+      paymentTasks.push(task);
+      return Promise.resolve();
+    },
+    config: () => config,
+    setConfig: (c) => {
+      config = { ...config, ...c };
+    },
     fake,
+    pay,
     tasks,
+    reminderTasks,
+    paymentTasks,
     setLlm: (p) => {
       llm = p;
     },

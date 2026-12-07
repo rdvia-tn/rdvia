@@ -1,13 +1,13 @@
 # CLAUDE.md
 
-Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2). See `README.md`, `docs/architecture.md` and `docs/adr/`.
+Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3). See `README.md`, `docs/architecture.md` and `docs/adr/`.
 
 ## Layout
 
 - `apps/landing`: live static page. Its own rules are in `apps/landing/CLAUDE.md` (vanilla only, no build step).
 - `apps/dashboard`: React + Vite + Tailwind owner app (`apps/dashboard/README.md`). Strings in `@rdvia/i18n`, logical (RTL-safe) utilities only, writes only through the `api` callable.
-- `packages/*`: pure TypeScript domain packages (`@rdvia/<name>`: shared, scheduling, i18n, channels, agent). No Firebase or vendor SDK imports outside adapter folders (`packages/*/src/adapters/`).
-- `services/functions`: Cloud Functions 2nd gen, Node 24, region `europe-west1`, bundled with esbuild into `dist/` (ADR-0005). One `api` callable takes the commands defined in `@rdvia/shared`; `whatsappWebhook` + `processInbound` run the messaging pipeline (ADR-0007) and the agent tools (ADR-0008). Booking rules live in `src/domain/`, shared by commands and agent tools.
+- `packages/*`: pure TypeScript domain packages (`@rdvia/<name>`: shared, scheduling, i18n, channels, agent, payments). No Firebase or vendor SDK imports outside adapter folders (`packages/*/src/adapters/`).
+- `services/functions`: Cloud Functions 2nd gen, Node 24, region `europe-west1`, bundled with esbuild into `dist/` (ADR-0005). One `api` callable takes the commands defined in `@rdvia/shared`; `whatsappWebhook` + `processInbound` run the messaging pipeline (ADR-0007) and the agent tools (ADR-0008); reminders (ADR-0009) and deposits (ADR-0010) run on the `sweep` schedule and task queues. Booking rules live in `src/domain/`, shared by commands and agent tools.
 - `infra/`: Firestore rules, rules tests, indexes, emulator and export scripts. `firebase.json` and `.firebaserc` stay at the repo root.
 - `docs/adr/`: MADR decisions. Structural changes need an ADR in the same PR.
 

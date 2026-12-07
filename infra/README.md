@@ -25,10 +25,11 @@ pnpm test:rules   # rules tests (starts the Firestore emulator; needs Java 21+)
 | Hosting: landing   | http://127.0.0.1:5000                                                                                 |
 | Hosting: dashboard | http://127.0.0.1:5005 (serves `apps/dashboard/dist`: `pnpm --filter @rdvia/dashboard build:emulator`) |
 | Dashboard (Vite)   | http://127.0.0.1:5173                                                                                 |
-| Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health,whatsappWebhook,processInbound}             |
+| Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health,whatsappWebhook,flouciWebhook,…}            |
 | Firestore / Auth   | 127.0.0.1:8080 / 127.0.0.1:9099                                                                       |
-| Cloud Tasks        | 127.0.0.1:9499 (queue for `processInbound`)                                                           |
+| Cloud Tasks        | 127.0.0.1:9499 (queues `processInbound`, `processPayment`, `sendReminder`)                            |
 | Mock Graph API     | http://127.0.0.1:9988 (`pnpm --filter @rdvia/functions mock:graph`; prints the replies)               |
+| Mock Flouci        | http://127.0.0.1:9989 (`pnpm --filter @rdvia/functions mock:flouci`; checkout page with Pay / Fail)   |
 
 The emulators use the `demo-rdvia` project ID, which never touches real Firebase resources.
 
@@ -61,6 +62,7 @@ The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) a
 - `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then `firebase deploy --only firestore:rules` and Hosting **live** for the `landing` target only (no dashboard or functions deploy yet).
 - Both stamp `?v=__VERSION__` in `apps/landing/index.html`, `script.js` and `firebase-client.js` with the commit SHA, so CSS/JS/SVG can be cached for a year (`immutable`) while `index.html` is `no-cache`.
 - Deploy jobs are skipped until `FIREBASE_PROJECT_ID` is set, so the tests still run before then.
+- `.github/workflows/deploy-functions.yml`: functions and Firestore indexes, see [Functions deploy](#functions-deploy).
 
 GitHub settings (**Settings → Secrets and variables → Actions**):
 
@@ -79,6 +81,26 @@ Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM
 | Service Usage Consumer | `roles/serviceusage.serviceUsageConsumer` | CLI checks that APIs are enabled |
 
 No Firestore data roles: the deploy account can't read sign-ups or create the database. Firebase Authentication Admin, which `firebase init hosting:github` also grants, is left out because the site uses no Auth (the CLI only logs a warning). Cloud Run Viewer is only needed for Hosting rewrites to Cloud Run/Functions.
+
+### Environments (dev, staging, prod)
+
+Today only prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Creating the dev and staging projects is a manual, approved step (each needs Blaze for Functions, Cloud Tasks and Cloud Scheduler). Once created:
+
+1. `firebase use --add <dev-project-id> --alias dev` and the same for `staging` (writes `.firebaserc`; commit it).
+2. Copy `services/functions/.env.example` to `services/functions/.env.<projectId>` for each project and fill in the values (no secrets; committed). Firebase loads `.env` plus the project-specific file at deploy ([docs](https://firebase.google.com/docs/functions/config-env)).
+3. Set the secrets per project: `firebase functions:secrets:set <NAME> --project <projectId>` for each name in `services/functions/.secret.local.example`.
+4. Dashboard: one Firebase web app per project; its `VITE_*` values go in CI variables or a git-ignored `.env.<mode>.local`.
+
+### Functions deploy
+
+`.github/workflows/deploy-functions.yml` deploys `functions` and `firestore:indexes`:
+
+- **staging**: on push to `main`, once the repository variable `FUNCTIONS_STAGING_PROJECT_ID` is set;
+- **production**: manual run (Actions → Deploy functions → Run workflow → production), once `FUNCTIONS_PROD_PROJECT_ID` is set, from `main` only.
+
+Each job runs in a GitHub environment (`staging`, `production`) that holds its own `FIREBASE_SERVICE_ACCOUNT` secret, so production can require a reviewer (**Settings → Environments → production → Required reviewers**). The job fails early if `services/functions/.env.<projectId>` is missing.
+
+IAM for the functions deploy account: Firebase documents **Cloud Functions Admin** (`roles/cloudfunctions.admin`) plus **Service Account User** (`roles/iam.serviceAccountUser`) ([Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions#functions), [Cloud Functions roles](https://cloud.google.com/functions/docs/reference/iam/roles)), on top of the Service Usage roles above. Those pages do not list the roles for the other resources this deploy touches (Secret Manager secrets, Cloud Scheduler jobs for `sweep`, Cloud Tasks queues, Firestore indexes). Do the **first** functions deploy of each project by hand as an owner (it enables the APIs and creates the queues and the scheduler job), then check in the IAM console which roles the CI account is missing before switching it on. Not verified here: confirm against the Google Cloud docs for each product.
 
 Manual deploy from your machine (after `firebase login`):
 
@@ -109,6 +131,10 @@ pnpm --filter @rdvia/functions simulate -- --number 1234567890 "Bonjour, un dét
 
 Without an Anthropic key the assistant hands every conversation to the team (offline provider) and the reply appears in the mock Graph output and in `/inbox`. To try the real model locally, put `ANTHROPIC_API_KEY=…` in `services/functions/.secret.local` (git-ignored); each message then costs API usage.
 
+**Deposits locally.** Give a service a deposit in the dashboard and book it through the assistant (real model needed, see above). The link in the reply opens the mock Flouci checkout; **Pay** or **Fail** sends a signed v2 webhook to the emulated `flouciWebhook`, and the appointment turns confirmed (or stays held) in the agenda. The mock signs with `dev-flouci-private`, the dev placeholder of `FLOUCI_PRIVATE_KEY`.
+
+**Reminders and hold expiry** run in the `sweep` scheduled function. The integration tests (`services/functions/test/reminders-payments.test.ts`) call its two jobs directly with a controlled clock; whether the emulator fires the schedule on its own depends on the emulator version ([Emulator Suite docs](https://firebase.google.com/docs/emulator-suite)).
+
 ## WhatsApp setup (manual steps)
 
 Nothing below is automated: each step creates resources, costs money or touches production. Confirm the details in Meta's docs, which change often.
@@ -128,3 +154,17 @@ Nothing below is automated: each step creates resources, costs money or touches 
 7. **Link the number** to the business: `GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> pnpm --filter @rdvia/infra link-whatsapp <businessId> <phoneNumberId> <+216…> --yes`.
 8. **Retention**: create TTL policies on the `expireAt` field for the `messages` collection group, `webhookEvents` and `providerMessages` ([TTL docs](https://firebase.google.com/docs/firestore/ttl)), e.g. `gcloud firestore fields ttls update expireAt --collection-group=messages --enable-ttl --project <project>`.
 9. **Monitoring**: alert on log entries `inbound processing failed` with `last=true` and on new `deadLetters` documents.
+
+## Reminders and deposits setup (manual steps)
+
+1. **Reminder template.** In WhatsApp Manager create the template `appointment_reminder` (or set `REMINDER_TEMPLATE`) in French (`fr`), Arabic (`ar`) and English (`en`), category utility, with five body variables: `{{1}}` client name, `{{2}}` business name, `{{3}}` service, `{{4}}` day (e.g. "lundi 7 décembre"), `{{5}}` time ("09:00"). It must not be promotional. Meta reviews and categorises it ([message templates](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates)). Until it is approved, sends fail and reminders end as `failed` (visible in Firestore).
+2. **Flouci app.** Create an app in the Flouci dashboard (test keys first). Then per project:
+   ```bash
+   firebase functions:secrets:set FLOUCI_PUBLIC_KEY --project <project>
+   firebase functions:secrets:set FLOUCI_PRIVATE_KEY --project <project>
+   ```
+   and in `services/functions/.env.<project>`: `PAYMENT_WEBHOOK_URL` (the deployed `flouciWebhook` URL), `PAYMENT_SUCCESS_URL` / `PAYMENT_FAIL_URL` (dashboard `/paid` and `/payment-failed`). Empty URLs keep deposits off. API reference: [docs.flouci.com](https://docs.flouci.com).
+3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). Add a TTL policy on `expireAt` for `paymentEvents`: `gcloud firestore fields ttls update expireAt --collection-group=paymentEvents --enable-ttl --project <project>`.
+4. **Cloud Scheduler.** Deploying `sweep` creates one Cloud Scheduler job (billed per job beyond the free allowance: [pricing](https://cloud.google.com/scheduler/pricing)).
+5. **App Check (dashboard).** Register the dashboard web app with the reCAPTCHA Enterprise provider ([guide](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)), set `VITE_APPCHECK_SITE_KEY` for its build, watch the App Check metrics, then set `APPCHECK_ENFORCE=true` in `services/functions/.env.<project>` and redeploy.
+6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed` and on `deadLetters` from `sendReminder` / `processPayment`.

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { REASON_CATEGORIES, BUSINESS_TYPES } from "./constants.js";
 import {
+  businessSettingsSchema,
+  DEFAULT_BUSINESS_SETTINGS,
   depositRuleSchema,
+  effectiveSettings,
   exceptionInputSchema,
   localIntervalSchema,
   localizedTextSchema,
@@ -182,5 +185,25 @@ describe("waitlistSignupSchema", () => {
     expect(waitlistSignupSchema.safeParse({ ...signup, consent: false }).success).toBe(false);
     expect(waitlistSignupSchema.safeParse({ ...signup, email: "nope" }).success).toBe(false);
     expect(waitlistSignupSchema.safeParse({ ...signup, created_by: "x" }).success).toBe(false);
+  });
+});
+
+describe("businessSettingsSchema (reminders, deposit hold)", () => {
+  const base = { slotStepMin: 15, minNoticeMin: 60, maxDaysAhead: 60 };
+  it("accepts settings without the Phase 3 fields (older businesses) and fills defaults", () => {
+    const parsed = businessSettingsSchema.parse(base);
+    expect(effectiveSettings(parsed)).toEqual({ ...base, reminderOffsetsMin: [1440, 120], depositHoldMin: 60 });
+  });
+  it("accepts chosen offsets and hold, including no reminders", () => {
+    expect(businessSettingsSchema.safeParse({ ...base, reminderOffsetsMin: [], depositHoldMin: 30 }).success).toBe(
+      true,
+    );
+    expect(DEFAULT_BUSINESS_SETTINGS.reminderOffsetsMin).toEqual([1440, 120]);
+  });
+  it("rejects unknown, duplicate or too many offsets and unknown holds", () => {
+    expect(businessSettingsSchema.safeParse({ ...base, reminderOffsetsMin: [90] }).success).toBe(false);
+    expect(businessSettingsSchema.safeParse({ ...base, reminderOffsetsMin: [120, 120] }).success).toBe(false);
+    expect(businessSettingsSchema.safeParse({ ...base, reminderOffsetsMin: [60, 120, 180, 1440] }).success).toBe(false);
+    expect(businessSettingsSchema.safeParse({ ...base, depositHoldMin: 45 }).success).toBe(false);
   });
 });

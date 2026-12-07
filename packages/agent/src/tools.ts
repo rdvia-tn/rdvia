@@ -34,6 +34,11 @@ export const toolInputSchemas = {
         .max(20)
         .nullable()
         .describe("Only when the context says the client's phone number is unknown: the number they gave. Else null."),
+      reminders_opt_in: z
+        .boolean()
+        .describe(
+          "The client's answer when asked whether the business may send them appointment reminders and booking updates on WhatsApp. False unless they clearly said yes.",
+        ),
     })
     .strict(),
   reschedule_booking: z
@@ -65,12 +70,12 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   check_availability:
     "List free slots for a service on one local date. Returns slots with staff_id and start_at. Use it before proposing times; never invent a time.",
   create_booking:
-    "Book a slot for the client in this conversation. Only call it after the client explicitly confirmed the service, date, time and their name. Returns the appointment id, or an error code such as slot_unavailable.",
+    "Book a slot for the client in this conversation. Only call it after the client explicitly confirmed the service, date, time and their name, and answered whether they want WhatsApp reminders. Returns the appointment id and its status: confirmed, or pending_deposit when the service needs a deposit (the slot is then held until hold_until). Or an error code such as slot_unavailable.",
   reschedule_booking:
     "Move one of the client's upcoming appointments to a new free slot. Only after the client confirmed the new time.",
   cancel_booking: "Cancel one of the client's upcoming appointments, after the client confirmed which one.",
   request_deposit:
-    "Check whether an appointment requires a deposit and how much. Returns whether a payment link can be sent.",
+    "Get the deposit payment link for one of the client's appointments that is pending_deposit. Returns the amount, the payment link and the local time the slot is held until; send the link exactly as returned. Errors: deposit_not_required, already_paid, deposit_expired (the hold was released: offer to book again), payment_unavailable (hand off to the team).",
   handoff_to_human:
     "Hand the conversation to a person from the team. Use it when the client asks for a person, complains, asks something you cannot answer from the business information, or when you are unsure. After calling it, tell the client someone from the team will reply.",
 };

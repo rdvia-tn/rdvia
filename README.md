@@ -2,7 +2,7 @@
 
 AI receptionist for clinics, dentists, beauty salons, garages and gyms in Tunisia: answers WhatsApp messages and phone calls 24/7, books appointments, sends reminders, collects deposits and reduces no-shows.
 
-This is the monorepo for the whole platform. Live today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built and tested locally (Phases 1-2, not deployed yet): the owner dashboard (agenda, inbox, team), the Cloud Functions command API, the scheduling engine, the WhatsApp webhook with its task queue, and the AI receptionist agent. Reminders, deposits and voice arrive phase by phase (see [docs/architecture.md](docs/architecture.md)).
+This is the monorepo for the whole platform. Live today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built and tested locally (Phases 1-3, not deployed yet): the owner dashboard (agenda, inbox, team, reminder and deposit settings), the Cloud Functions command API, the scheduling engine, the WhatsApp webhook with its task queue, the AI receptionist agent, WhatsApp reminders, and deposits through Flouci. Voice and the mobile app arrive phase by phase (see [docs/architecture.md](docs/architecture.md)).
 
 ## Layout
 
@@ -34,17 +34,17 @@ Planned: `apps/mobile`, `packages/payments`.
 pnpm install
 ```
 
-| Command                             | What                                                                                                                                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                          | Emulators (incl. Cloud Tasks) + functions watcher + dashboard + mock WhatsApp Graph API: dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000 |
-| `pnpm test`                         | All tests (Vitest per package, functions integration and Firestore rules on the emulators)                                                                                                 |
-| `pnpm test:rules`                   | Firestore rules tests only                                                                                                                                                                 |
-| `pnpm lint`                         | ESLint                                                                                                                                                                                     |
-| `pnpm typecheck`                    | `tsc --noEmit` per TS package                                                                                                                                                              |
-| `pnpm check`                        | Landing checks (JS syntax, htmlhint, i18n keys) + infra script syntax                                                                                                                      |
-| `pnpm build`                        | Build packages, the functions bundle and the dashboard                                                                                                                                     |
-| `pnpm format` / `pnpm format:check` | Prettier                                                                                                                                                                                   |
-| `pnpm export out.csv`               | Export waitlist sign-ups (see `infra/README.md`)                                                                                                                                           |
+| Command                             | What                                                                                                                                                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                          | Emulators (incl. Cloud Tasks) + functions watcher + dashboard + mock WhatsApp Graph API + mock Flouci: dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000 |
+| `pnpm test`                         | All tests (Vitest per package, functions integration and Firestore rules on the emulators)                                                                                                               |
+| `pnpm test:rules`                   | Firestore rules tests only                                                                                                                                                                               |
+| `pnpm lint`                         | ESLint                                                                                                                                                                                                   |
+| `pnpm typecheck`                    | `tsc --noEmit` per TS package                                                                                                                                                                            |
+| `pnpm check`                        | Landing checks (JS syntax, htmlhint, i18n keys) + infra script syntax                                                                                                                                    |
+| `pnpm build`                        | Build packages, the functions bundle and the dashboard                                                                                                                                                   |
+| `pnpm format` / `pnpm format:check` | Prettier                                                                                                                                                                                                 |
+| `pnpm export out.csv`               | Export waitlist sign-ups (see `infra/README.md`)                                                                                                                                                         |
 
 Run one package: `pnpm --filter @rdvia/shared test`.
 

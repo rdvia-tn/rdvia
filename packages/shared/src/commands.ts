@@ -116,6 +116,9 @@ export const commandSchema = z.discriminatedUnion("type", [
     })
     .strict(),
   z.object({ type: z.literal("member.remove"), ...tenant, uid: z.string().min(1).max(128) }).strict(),
+
+  /** A payment taken after its hold expired (`paid_late`) was refunded by the team outside Rdvia. */
+  z.object({ type: z.literal("payment.markRefunded"), ...tenant, paymentId: idSchema }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -135,6 +138,7 @@ export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType
   "invitation.create",
   "invitation.revoke",
   "member.remove",
+  "payment.markRefunded",
 ]);
 
 export interface Slot {
@@ -162,6 +166,7 @@ export interface CommandResults {
     appointments: Record<string, unknown>[];
     /** Conversations with this client, each with its messages. */
     conversations: Record<string, unknown>[];
+    payments: Record<string, unknown>[];
   };
   "client.delete": { ok: true; appointmentsAnonymised: number; conversationsDeleted: number };
   "conversation.reply": { messageId: string };
@@ -171,6 +176,7 @@ export interface CommandResults {
   "invitation.revoke": { ok: true };
   "invitation.accept": { businessId: string };
   "member.remove": { ok: true };
+  "payment.markRefunded": { ok: true };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
@@ -192,5 +198,9 @@ export const DOMAIN_ERROR_CODES = [
   "invitation_invalid",
   "membership_limit",
   "cannot_remove_member",
+  "deposit_not_required",
+  "deposit_expired",
+  "already_paid",
+  "payment_unavailable",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

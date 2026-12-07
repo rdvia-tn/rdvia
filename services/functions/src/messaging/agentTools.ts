@@ -1,8 +1,9 @@
 import { Timestamp } from "firebase-admin/firestore";
-import { normalizePhone, type DepositRule } from "@rdvia/shared";
+import { normalizePhone } from "@rdvia/shared";
 import { formatDinars, type AgentToolHandlers, type ToolResult } from "@rdvia/agent";
 import type { DomainCtx } from "../deps.js";
-import { availableSlots, book, changeStatus, loadAppointment, reschedule } from "../domain/booking.js";
+import { availableSlots, book, changeStatus, reschedule } from "../domain/booking.js";
+import { requestDepositLink } from "../domain/deposits.js";
 import type { BusinessDoc } from "../domain/schedule.js";
 import { DomainError } from "../errors.js";
 import { paths } from "../paths.js";
@@ -19,12 +20,6 @@ export interface ToolScope {
   view: BusinessView;
   /** Mutable: `clientId` is set by create_booking so later tools in the same turn see the new client. */
   conversation: ConversationDoc;
-}
-
-export function depositAmount(rule: DepositRule, priceMillimes: number): number {
-  if (rule.type === "none") return 0;
-  if (rule.type === "fixed") return rule.amountMillimes;
-  return Math.round((priceMillimes * rule.percent) / 100);
 }
 
 /**
@@ -77,8 +72,13 @@ export function agentTools(ctx: DomainCtx, scope: ToolScope): AgentToolHandlers 
         staffId: i.staff_id,
         start: Date.parse(i.start_at),
         reasonCategory: i.reason_category,
-        // The client wrote to the business on WhatsApp: replies and booking messages on that channel.
-        client: { name: i.client_name, phone, preferredLanguage: i.client_language, consentWhatsapp: true },
+        // Opt-in to business-initiated WhatsApp messages (reminders), as the client answered when asked.
+        client: {
+          name: i.client_name,
+          phone,
+          preferredLanguage: i.client_language,
+          consentWhatsapp: i.reminders_opt_in,
+        },
         channel: "whatsapp",
         createdBy: { type: "ai" },
         applyClientLimits: true,
@@ -92,15 +92,18 @@ export function agentTools(ctx: DomainCtx, scope: ToolScope): AgentToolHandlers 
           });
         conv.clientId = booked.clientId;
       }
-      const service = view.services.get(i.service_id);
-      const deposit = service ? depositAmount(service.deposit, service.priceMillimes) : 0;
       return {
         ok: true,
         data: {
           appointment_id: booked.appointmentId,
-          status: "confirmed",
+          status: booked.status,
           start_at: localIso(booked.start, zone),
-          deposit_required: deposit > 0,
+          ...(booked.deposit
+            ? {
+                deposit: formatDinars(booked.deposit.amountMillimes),
+                hold_until: localIso(booked.deposit.holdUntil, zone),
+              }
+            : {}),
         },
       };
     }),
@@ -128,17 +131,13 @@ export function agentTools(ctx: DomainCtx, scope: ToolScope): AgentToolHandlers 
 
     request_deposit: guard("request_deposit", async (i) => {
       if (!conv.clientId) return { ok: false, error: "not_found" };
-      const appt = await loadAppointment(paths(ctx.db, businessId), i.appointment_id, conv.clientId);
-      const service = view.services.get(appt.serviceId);
-      const amount = service ? depositAmount(service.deposit, service.priceMillimes) : 0;
-      if (amount === 0) return { ok: true, data: { required: false } };
+      const link = await requestDepositLink(ctx, businessId, i.appointment_id, conv.clientId);
       return {
         ok: true,
         data: {
-          required: true,
-          amount: formatDinars(amount),
-          payment_link: null,
-          note: "Online payment is not available yet; the team will send payment details.",
+          amount: formatDinars(link.amountMillimes),
+          payment_link: link.link,
+          hold_until: localIso(link.holdUntil, zone),
         },
       };
     }),

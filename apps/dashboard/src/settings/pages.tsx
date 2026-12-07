@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Card } from "../components/ui";
 import { ExceptionsEditor } from "./ExceptionsEditor";
 import { HoursForm } from "./HoursForm";
+import { RemindersForm } from "./RemindersForm";
 import { ServicesEditor } from "./ServicesEditor";
 import { StaffEditor } from "./StaffEditor";
 
@@ -45,5 +46,14 @@ export function HoursPage() {
         <ExceptionsEditor />
       </Page>
     </div>
+  );
+}
+
+export function RemindersPage() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t("reminders.title")} intro={t("reminders.intro")}>
+      <RemindersForm />
+    </Page>
   );
 }

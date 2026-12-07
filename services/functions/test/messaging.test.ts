@@ -247,6 +247,7 @@ describe("processInbound", () => {
               client_name: "Sami Ben Ali",
               client_language: "fr",
               client_phone: null,
+              reminders_opt_in: true,
             },
           },
         ],
@@ -287,6 +288,12 @@ describe("processInbound", () => {
     expect(messages.at(-1)).toMatchObject({ text: "C'est réservé pour lundi 7 décembre à 09:00.", status: "sent" });
     const audit = await s.p.auditLog.where("action", "==", "appointment.create").get();
     expect(audit.docs[0]?.get("actor")).toEqual({ type: "ai" });
+    // Default reminders: the day before (due in 1 h) and two hours before.
+    const reminders = await s.p.reminders.orderBy("dueAt").get();
+    expect(reminders.docs.map((r): unknown[] => [r.get("offsetMin"), r.get("status")])).toEqual([
+      [1440, "scheduled"],
+      [120, "scheduled"],
+    ]);
   });
 
   it("answers a burst of messages once, from the newest task, with the messages merged", async () => {

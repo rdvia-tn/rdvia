@@ -1,5 +1,6 @@
 import { FUNCTIONS_REGION } from "@rdvia/shared";
 import { initializeApp, type FirebaseApp } from "firebase/app";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import {
   browserLocalPersistence,
   connectAuthEmulator,
@@ -31,10 +32,29 @@ export function readConfig(env: ImportMetaEnv): Record<"apiKey" | "authDomain" |
   return Object.values(config).every(Boolean) ? config : null;
 }
 
+declare global {
+  var FIREBASE_APPCHECK_DEBUG_TOKEN: boolean | string | undefined;
+}
+
+/**
+ * App Check with reCAPTCHA Enterprise (https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider),
+ * when VITE_APPCHECK_SITE_KEY is set. Must start before any other Firebase service. On a dev build against a real
+ * project, VITE_APPCHECK_DEBUG=true prints a debug token in the console to register in Firebase console → App Check
+ * (https://firebase.google.com/docs/app-check/web/debug-provider); never set it in production builds.
+ */
+export function startAppCheck(app: FirebaseApp, env: ImportMetaEnv): boolean {
+  const siteKey = env.VITE_APPCHECK_SITE_KEY;
+  if (!siteKey || env.VITE_USE_EMULATORS === "true") return false;
+  if (env.DEV && env.VITE_APPCHECK_DEBUG === "true") globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true });
+  return true;
+}
+
 function init(): FirebaseServices | null {
   const config = readConfig(import.meta.env);
   if (!config) return null;
   const app = initializeApp(config);
+  startAppCheck(app, import.meta.env);
   // initializeAuth without the popup/redirect resolver: email/password only, no auth iframe (strict CSP).
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
   const db = getFirestore(app);

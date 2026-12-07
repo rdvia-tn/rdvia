@@ -8,28 +8,34 @@ Cloud Functions 2nd gen (Node 24, `europe-west1`), bundled with esbuild into `di
 | `health`          | HTTPS GET      | 200 when Firestore answers                                                                             |
 | `whatsappWebhook` | HTTPS (public) | Meta webhook: signature check, store each message once, enqueue `processInbound`, apply statuses       |
 | `processInbound`  | Cloud Tasks    | One inbound message: debounce, agent turn, idempotent reply, retries, dead letter (ADR-0007, ADR-0008) |
+| `flouciWebhook`   | HTTPS (public) | Flouci v2 webhook: signature check on the raw body, store each event once, enqueue `processPayment`    |
+| `processPayment`  | Cloud Tasks    | Verify Payment, then confirm the held booking, record late / failed payments (ADR-0010)                |
+| `sendReminder`    | Cloud Tasks    | One reminder as an approved template, if still valid and consented (ADR-0009)                          |
+| `sweep`           | every 5 min    | Queue reminders due soon, release unpaid deposit holds                                                 |
 
 ## Layout
 
 - `src/dispatch.ts`, `src/handlers/`: command API (appointments, business, config, clients, conversations, team)
-- `src/domain/`: booking rules on Firestore (book, reschedule, change status, availability), shared by commands and agent tools
+- `src/domain/`: booking rules on Firestore (book, reschedule, change status, availability), reminders and deposits, shared by commands, agent tools and tasks
+- `src/payments/`: payment webhook and the `processPayment` task
 - `src/messaging/`: webhook, inbound storage, task handler, outbound delivery, statuses, agent context and tools
-- `src/providers.ts`: WhatsApp client and LLM provider from secrets and parameters
+- `src/providers.ts`: WhatsApp client, LLM provider and payment gateway from secrets and parameters
 - `test/`: integration tests on the Firestore + Auth emulators with a fake channel and scripted LLM responses
 
 ## Configuration
 
-- Parameters: `.env.example` (Graph API version and base URL, LLM provider, model, effort).
-- Secrets (Secret Manager): `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`. Locally the build copies `.secret.local` (git-ignored) or the dev placeholders in `.secret.local.example` into `dist/`. With a placeholder Anthropic key the agent runs offline (hands every conversation to the team).
-- `.env.local.example` points the emulated functions at the mock Graph API (`pnpm mock:graph`).
+- Parameters: `.env.example` (Graph API version and base URL, LLM provider, model, effort, Flouci base URL, payment URLs, reminder template, App Check enforcement).
+- Secrets (Secret Manager): `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`. Locally the build copies `.secret.local` (git-ignored) or the dev placeholders in `.secret.local.example` into `dist/`. With a placeholder Anthropic key the agent runs offline (hands every conversation to the team).
+- `.env.local.example` points the emulated functions at the mock Graph API (`pnpm mock:graph`) and the mock Flouci (`pnpm mock:flouci`).
 
 ## Scripts
 
-| Script         | What                                                                 |
-| -------------- | -------------------------------------------------------------------- |
-| `build`, `dev` | esbuild bundle (`dev` watches)                                       |
-| `test`         | unit tests, then integration tests inside `firebase emulators:exec`  |
-| `mock:graph`   | local stand-in for the Graph API send endpoint on port 9988          |
-| `simulate`     | sends a signed webhook with one text message to the emulated webhook |
+| Script         | What                                                                               |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `build`, `dev` | esbuild bundle (`dev` watches)                                                     |
+| `test`         | unit tests, then integration tests inside `firebase emulators:exec`                |
+| `mock:graph`   | local stand-in for the Graph API send endpoint on port 9988                        |
+| `mock:flouci`  | local stand-in for Flouci (generate, verify, checkout page, webhooks) on port 9989 |
+| `simulate`     | sends a signed webhook with one text message to the emulated webhook               |
 
-Setup for a real project (Meta app, secrets, webhook URL, TTL): [infra/README.md](../../infra/README.md#whatsapp-setup-manual-steps).
+Setup for a real project (Meta app, secrets, webhook URL, TTL): [infra/README.md](../../infra/README.md#whatsapp-setup-manual-steps); reminders and deposits: [infra/README.md](../../infra/README.md#reminders-and-deposits-setup-manual-steps).

@@ -18,22 +18,14 @@ import {
   type MessageDoc,
 } from "./conversations.js";
 import { deliver, recordOutbound } from "./outbound.js";
+import { RetryableError, type TaskAttempt } from "../tasks.js";
 
 export const INBOUND_QUEUE = "processInbound";
 
 /** Messages of history given to the agent (most recent). */
 export const HISTORY_LIMIT = 20;
 
-export interface TaskAttempt {
-  /** Retries so far (0 on the first attempt). */
-  retryCount: number;
-  maxAttempts: number;
-}
-
-/** A retryable failure (provider outage, rate limit): the task queue retries with backoff. */
-export class RetryableError extends Error {
-  override name = "RetryableError";
-}
+export { RetryableError, type TaskAttempt } from "../tasks.js";
 
 type EventDoc = WebhookEventRecord<Timestamp>;
 

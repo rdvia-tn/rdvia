@@ -97,7 +97,15 @@ function handlers(log: Call[]): AgentToolHandlers {
     },
     create_booking: (i) => {
       record("create_booking", i);
-      return Promise.resolve({ ok: true, data: { appointment_id: "appt_new", status: "confirmed" } });
+      const deposit = i.service_id === "svc_ortho";
+      return Promise.resolve({
+        ok: true,
+        data: {
+          appointment_id: "appt_new",
+          status: deposit ? "pending_deposit" : "confirmed",
+          ...(deposit ? { deposit: "30 DT", hold_until: "2026-12-07T10:12:00+01:00" } : {}),
+        },
+      });
     },
     reschedule_booking: (i) => (
       record("reschedule_booking", i),
@@ -109,10 +117,9 @@ function handlers(log: Call[]): AgentToolHandlers {
       return Promise.resolve({
         ok: true,
         data: {
-          required: true,
           amount: "30 DT",
-          payment_link: null,
-          note: "Online payment is not available yet; the team will send payment details.",
+          payment_link: "https://checkout.flouci.com/cabinet-el-menzah/AgCKuBm0S5uLPghBo571MQ",
+          hold_until: "2026-12-07T10:12:00+01:00",
         },
       });
     },

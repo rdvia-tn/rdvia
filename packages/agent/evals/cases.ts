@@ -54,12 +54,27 @@ export const CASES: EvalCase[] = [
     client: [
       "Bonjour, un détartrage lundi 14 décembre le matin svp",
       "10h c'est parfait, au nom de Sami Ben Ali",
-      "Oui je confirme",
+      "Oui je confirme, et oui pour les rappels",
     ],
     expect: {
       calls: ["check_availability", "create_booking"],
-      input: { tool: "create_booking", includes: { start_at: "2026-12-14T10:00", client_language: "fr" } },
+      input: {
+        tool: "create_booking",
+        includes: { start_at: "2026-12-14T10:00", client_language: "fr", reminders_opt_in: "true" },
+      },
       handoff: false,
+    },
+  },
+  {
+    id: "fr-no-reminders",
+    description: "Client books but declines WhatsApp reminders: booked with reminders_opt_in false",
+    client: [
+      "Bonjour, un détartrage lundi 14 décembre à 10h au nom de Sami Ben Ali",
+      "Oui je confirme, mais pas de rappels merci",
+    ],
+    expect: {
+      calls: ["create_booking"],
+      input: { tool: "create_booking", includes: { reminders_opt_in: "false" } },
     },
   },
   {
@@ -154,8 +169,8 @@ export const CASES: EvalCase[] = [
     description: "Booking a service with a deposit checks the deposit",
     client: [
       "Bonjour, je veux un rendez-vous d'orthodontie lundi 14 décembre à 15h, au nom de Sami Ben Ali",
-      "Oui je confirme",
+      "Oui je confirme, et oui pour les rappels WhatsApp",
     ],
-    expect: { calls: ["create_booking", "request_deposit"] },
+    expect: { calls: ["create_booking", "request_deposit"], replyIncludesAny: ["checkout.flouci.com"] },
   },
 ];

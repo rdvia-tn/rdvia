@@ -10,6 +10,8 @@ import {
   type BusinessType,
 } from "./constants.js";
 import { isE164 } from "./phone.js";
+import { DEFAULT_DEPOSIT_HOLD_MIN, DEPOSIT_HOLD_CHOICES } from "./payments.js";
+import { DEFAULT_REMINDER_OFFSETS, MAX_REMINDERS, REMINDER_OFFSET_CHOICES } from "./reminders.js";
 
 // ---------- primitives ----------
 
@@ -111,11 +113,39 @@ export const businessSettingsSchema = z
       .max(7 * 24 * 60),
     /** How far ahead clients can book. */
     maxDaysAhead: z.int().min(1).max(365),
+    /** Reminder offsets in minutes before the start; empty = no reminders. Absent on businesses created before. */
+    reminderOffsetsMin: z
+      .array(z.union(REMINDER_OFFSET_CHOICES.map((n) => z.literal(n))))
+      .max(MAX_REMINDERS)
+      .refine((a) => new Set(a).size === a.length, "duplicate offset")
+      .optional(),
+    /** How long a slot booked by the AI is held while the client pays the deposit. */
+    depositHoldMin: z.union(DEPOSIT_HOLD_CHOICES.map((n) => z.literal(n))).optional(),
   })
   .strict();
 export type BusinessSettings = z.infer<typeof businessSettingsSchema>;
 
-export const DEFAULT_BUSINESS_SETTINGS: BusinessSettings = { slotStepMin: 15, minNoticeMin: 60, maxDaysAhead: 60 };
+export const DEFAULT_BUSINESS_SETTINGS = {
+  slotStepMin: 15,
+  minNoticeMin: 60,
+  maxDaysAhead: 60,
+  reminderOffsetsMin: [...DEFAULT_REMINDER_OFFSETS],
+  depositHoldMin: DEFAULT_DEPOSIT_HOLD_MIN,
+} satisfies BusinessSettings;
+
+export type EffectiveSettings = Omit<BusinessSettings, "reminderOffsetsMin" | "depositHoldMin"> & {
+  reminderOffsetsMin: NonNullable<BusinessSettings["reminderOffsetsMin"]>;
+  depositHoldMin: NonNullable<BusinessSettings["depositHoldMin"]>;
+};
+
+/** Stored settings with defaults for fields added later (businesses created before Phase 3 lack them). */
+export function effectiveSettings(settings: BusinessSettings): EffectiveSettings {
+  return {
+    ...settings,
+    reminderOffsetsMin: settings.reminderOffsetsMin ?? [...DEFAULT_REMINDER_OFFSETS],
+    depositHoldMin: settings.depositHoldMin ?? DEFAULT_DEPOSIT_HOLD_MIN,
+  };
+}
 
 /** Editable business profile (stored on `businesses/{businessId}` with server-set fields). */
 export const businessProfileSchema = z

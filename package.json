@@ -7,7 +7,7 @@
     "node": ">=24.12.0"
   },
   "scripts": {
-    "dev": "turbo run build --filter=@rdvia/functions... --filter=@rdvia/dashboard^... && concurrently --kill-others --names functions,emulators,dashboard,graph --prefix-colors blue,magenta,green,yellow \"pnpm --filter @rdvia/functions dev\" \"pnpm --filter @rdvia/infra dev\" \"pnpm --filter @rdvia/dashboard dev\" \"pnpm --filter @rdvia/functions mock:graph\"",
+    "dev": "turbo run build --filter=@rdvia/functions... --filter=@rdvia/dashboard^... && concurrently --kill-others --names functions,emulators,dashboard,graph,flouci --prefix-colors blue,magenta,green,yellow,cyan \"pnpm --filter @rdvia/functions dev\" \"pnpm --filter @rdvia/infra dev\" \"pnpm --filter @rdvia/dashboard dev\" \"pnpm --filter @rdvia/functions mock:graph\" \"pnpm --filter @rdvia/functions mock:flouci\"",
     "build": "turbo run build",
     "check": "turbo run check",
     "lint": "turbo run lint",
