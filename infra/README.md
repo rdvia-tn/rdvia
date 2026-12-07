@@ -180,3 +180,15 @@ WhatsApp calls (ADR-0011) need the voice worker on a VM and Meta's Calling API t
 5. **Worker.** Image in Artifact Registry, VM with a static IP, Caddy for TLS, UDP open for media.
 6. **Meta.** Subscribe to the `calls` webhook field and enable calling on the number ([call settings](https://developers.facebook.com/docs/whatsapp/cloud-api/calling/call-settings)).
 7. **Monitoring.** Uptime check on the worker's `/health`, plus log alerts on `voice call failed`, `voice forward failed` and `call refused: worker full`.
+
+## Push notifications and mobile app setup (manual steps)
+
+Pushes to the owner app go through the Expo Push Service (ADR-0012). Nothing is sent until devices register from the app.
+
+1. **Secret first.** Create `EXPO_ACCESS_TOKEN` before the next functions deploy (`sendPush` and `sweep` declare it): an Expo access token with push security turned on for the project ([push security](https://docs.expo.dev/push-notifications/sending-notifications/#additional-security)). `firebase functions:secrets:set EXPO_ACCESS_TOKEN --project <project>`.
+2. **Deploy.** `firebase deploy --only functions` adds `pushOnAttention`, `pushOnBooking` (Firestore triggers, which run through Eventarc: the first deploy may ask to enable its APIs, see [Firestore triggers](https://firebase.google.com/docs/functions/firestore-events)) and `sendPush` (Cloud Tasks). Add TTL on `expireAt` for `pushEvents` and `pushTickets`: `gcloud firestore fields ttls update expireAt --collection-group=pushEvents --enable-ttl --project <project>` (same for `pushTickets`).
+3. **Expo project.** Create the project on expo.dev; its id goes in `EAS_PROJECT_ID` (EAS environment variables and the GitHub repository variable). Set the `EXPO_PUBLIC_FIREBASE_*` values of the project's web app as EAS environment variables per environment.
+4. **Credentials.** Android: upload the FCM V1 service account key in EAS ([guide](https://docs.expo.dev/push-notifications/fcm-credentials/)). iOS: an Apple Developer account, then let `eas build` create the push key ([setup](https://docs.expo.dev/push-notifications/push-notifications-setup/)).
+5. **Builds.** `EXPO_TOKEN` secret in GitHub, then run `mobile-build.yml` (or `eas build` locally). Store listings and `eas submit` stay manual.
+6. **App Check.** The app uses the Firebase JS SDK, which has no App Check provider on React Native. Keep `APPCHECK_ENFORCE=false` on `api` while the app is in use, or add a native App Check provider first (open question in ADR-0012).
+7. **Monitoring.** Alert on log entries `push task failed` and on `deadLetters` from `sendPush`; watch `push receipt error` warnings.

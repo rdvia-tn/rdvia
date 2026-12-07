@@ -17,7 +17,7 @@ flowchart LR
   subgraph People
     visitor["Prospect<br/>(browser)"]
     client["Client<br/>(WhatsApp, phone)"]
-    owner["Owner / staff<br/>(browser, later mobile)"]
+    owner["Owner / staff<br/>(browser, mobile app)"]
   end
 
   subgraph External["External providers"]
@@ -25,11 +25,13 @@ flowchart LR
     voice["Meta WhatsApp<br/>Calling API (WebRTC)"]
     pay["Flouci<br/>(payment gateway)"]
     llm["LLM API<br/>(Claude by default)"]
+    expo["Expo Push Service<br/>(→ FCM / APNs)"]
   end
 
   subgraph GCP["Firebase / Google Cloud (europe-west1)"]
     landing["Hosting: landing<br/>(Live)"]
     dash["Hosting: dashboard<br/>(Built, not deployed)"]
+    app["Mobile app (Expo)<br/>(Built, not published)"]
     auth["Firebase Auth<br/>(Built)"]
     fn["Cloud Functions 2nd gen<br/>commands, WhatsApp webhook,<br/>agent, payments, sweep (Built)"]
     tasks["Cloud Tasks<br/>inbound messages (Built),<br/>reminders, payments (Built)"]
@@ -47,6 +49,12 @@ flowchart LR
   dash --> auth
   dash -- "rules-scoped reads,<br/>commands via functions" --> fs
   dash --> fn
+  owner --> app
+  app --> auth
+  app -- "rules-scoped reads,<br/>commands via functions" --> fs
+  app --> fn
+  fn -- "push (needs attention,<br/>AI booking)" --> expo
+  expo -.-> app
   client <--> meta
   client <--> voice
   voice <-- "WebRTC audio" --> vm
@@ -71,21 +79,21 @@ flowchart LR
 
 ## Repository layout
 
-| Path                           | What                                                                                                                                                                                                                | Status                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `apps/landing`                 | Static waitlist page, EN/FR/AR, vanilla HTML/CSS/JS, no build step                                                                                                                                                  | **Live**              |
-| `apps/dashboard`               | Owner web app: React + Vite + TS + Tailwind (logical properties, RTL) + i18next                                                                                                                                     | **Built** (Phase 1)   |
-| `apps/mobile`                  | Expo app: push notifications, today's agenda, handoff replies                                                                                                                                                       | Phase 5               |
-| `services/functions`           | Cloud Functions 2nd gen, Node 24, `europe-west1`: `api`, `health`, `whatsappWebhook`, `processInbound`, `flouciWebhook`, `processPayment`, `sendReminder`, `sweep`, `voiceAgent` (ADR-0005, 0007, 0009, 0010, 0011) | **Built** (Phase 1-4) |
-| `services/voice`               | Voice worker: Python 3.13, Pipecat, FastAPI; WhatsApp calls over WebRTC, Google STT/TTS, recordings; on a GCE VM (ADR-0011)                                                                                         | **Built** (Phase 4)   |
-| `packages/shared`              | Domain constants, zod schemas, record shapes, command API                                                                                                                                                           | **Built** (Phase 1)   |
-| `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                                                                                                                                                             | **Built** (Phase 1)   |
-| `packages/agent`               | Receptionist agent: prompt, 7 tool contracts, tool loop, `LlmProvider` + Claude adapter, evals (ADR-0008)                                                                                                           | **Built** (Phase 2)   |
-| `packages/channels`            | `ChannelProvider` + WhatsApp Cloud API adapter (signature, webhook parsing incl. calls, send, call actions)                                                                                                         | **Built** (Phase 2)   |
-| `packages/payments`            | `PaymentProvider` + Flouci adapter (v2 API, signed webhooks) (ADR-0010)                                                                                                                                             | **Built** (Phase 3)   |
-| `packages/i18n`                | Translations (en, fr, ar) for the dashboard; later the agent's fixed messages                                                                                                                                       | **Built** (Phase 1)   |
-| `infra`                        | Firestore rules + tests, indexes, emulator config script, waitlist export, WhatsApp number linking                                                                                                                  | **Live**              |
-| `firebase.json`, `.firebaserc` | Firebase CLI config (repo root, see ADR-0003)                                                                                                                                                                       | **Live**              |
+| Path                           | What                                                                                                                                                                                                                                                         | Status                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| `apps/landing`                 | Static waitlist page, EN/FR/AR, vanilla HTML/CSS/JS, no build step                                                                                                                                                                                           | **Live**              |
+| `apps/dashboard`               | Owner web app: React + Vite + TS + Tailwind (logical properties, RTL) + i18next                                                                                                                                                                              | **Built** (Phase 1)   |
+| `apps/mobile`                  | Owner and staff app: Expo SDK 58 + Expo Router; today's agenda, inbox, handoff replies, push notifications, en/fr/ar RTL (ADR-0012)                                                                                                                          | **Built** (Phase 5)   |
+| `services/functions`           | Cloud Functions 2nd gen, Node 24, `europe-west1`: `api`, `health`, `whatsappWebhook`, `processInbound`, `flouciWebhook`, `processPayment`, `sendReminder`, `sweep`, `voiceAgent`, `pushOnAttention`, `pushOnBooking`, `sendPush` (ADR-0005, 0007, 0009-0012) | **Built** (Phase 1-5) |
+| `services/voice`               | Voice worker: Python 3.13, Pipecat, FastAPI; WhatsApp calls over WebRTC, Google STT/TTS, recordings; on a GCE VM (ADR-0011)                                                                                                                                  | **Built** (Phase 4)   |
+| `packages/shared`              | Domain constants, zod schemas, record shapes, command API                                                                                                                                                                                                    | **Built** (Phase 1)   |
+| `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                                                                                                                                                                                                      | **Built** (Phase 1)   |
+| `packages/agent`               | Receptionist agent: prompt, 7 tool contracts, tool loop, `LlmProvider` + Claude adapter, evals (ADR-0008)                                                                                                                                                    | **Built** (Phase 2)   |
+| `packages/channels`            | `ChannelProvider` + WhatsApp Cloud API adapter (signature, webhook parsing incl. calls, send, call actions); `PushProvider` + Expo Push Service adapter                                                                                                      | **Built** (Phase 2)   |
+| `packages/payments`            | `PaymentProvider` + Flouci adapter (v2 API, signed webhooks) (ADR-0010)                                                                                                                                                                                      | **Built** (Phase 3)   |
+| `packages/i18n`                | Translations (en, fr, ar) for the dashboard and the mobile app                                                                                                                                                                                               | **Built** (Phase 1)   |
+| `infra`                        | Firestore rules + tests, indexes, emulator config script, waitlist export, WhatsApp number linking                                                                                                                                                           | **Live**              |
+| `firebase.json`, `.firebaserc` | Firebase CLI config (repo root, see ADR-0003)                                                                                                                                                                                                                | **Live**              |
 
 Dependency direction: `apps/*` and `services/*` depend on `packages/*`; `packages/scheduling`, `packages/agent` and `packages/shared` never import Firebase or vendor SDKs (ADR-0004). Vendor SDKs live only in adapter folders.
 
@@ -159,6 +167,32 @@ sequenceDiagram
 
 The worker carries audio only: each turn runs the same agent and tools as chat in `voiceAgent`, so the LLM never touches Firestore and `businessId` comes from the stored call, not from the worker. Requests between the functions and the worker are signed both ways with `VOICE_SHARED_SECRET`. Deploy steps: [voice-deploy.md](voice-deploy.md). Decision: ADR-0011.
 
+## Push notification (Built, Phase 5)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant F as Firestore
+  participant T as pushOnAttention / pushOnBooking
+  participant Q as sendPush (Cloud Tasks)
+  participant E as Expo Push Service
+  participant P as Phones (Rdvia app)
+  participant S as sweep
+
+  F->>T: conversation turns needsAttention, or the assistant books
+  T->>F: pushEvents/{sha256(event)} created once (ids, no client data)
+  T->>Q: task id = push id
+  Q->>F: members who want this kind → their pushDevices
+  Q->>E: up to 100 messages per request, in each device's language
+  E-->>Q: one ticket per message (DeviceNotRegistered → device deleted)
+  Q->>F: pushTickets, sentTo (a retry skips them)
+  E->>P: FCM / APNs
+  S->>E: receipts for tickets older than 15 min
+  S->>F: delete tickets; delete devices Expo reports gone
+```
+
+Push texts name the reason or the day, time and service, never the client. Tapping a push opens the conversation or the appointment in the app. Decision: ADR-0012.
+
 ## Data model
 
 Tenant data lives under `businesses/{businessId}/…`, so the tenant is part of every document path. Security rules let members of a business read its documents; all writes go through the `api` function, which checks the caller's role in the `members` document and writes an audit entry. Server code receives `businessId` from the verified command (checked against the caller's membership) or, from Phase 2, the verified webhook route, never from LLM output. The zod schemas and record types in `packages/shared` and `infra/firestore.rules` are the source of truth; decisions are in ADR-0006.
@@ -167,7 +201,7 @@ Tenant data lives under `businesses/{businessId}/…`, so the tenant is part of 
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `waitlist/{e164}`                           | whatsapp, business_type, business_name, email, consent, language, page, referrer, utm_*, created_at                                                                                                                                                                        | **Live.** Create-only from the landing page; see [`apps/landing/README.md`](../apps/landing/README.md).                                                                                     |
 | `businesses/{businessId}`                   | name, type (`clinic` \| `dentist` \| `salon` \| `garage` \| `gym`), defaultLanguage, phone, timezone (`Africa/Tunis`), openingHours (ISO weekday → intervals), settings (slotStepMin, minNoticeMin, maxDaysAhead, reminderOffsetsMin, depositHoldMin), onboarded, ownerUid | **Built.** `whatsapp: {phoneNumberId, displayPhone}` once linked (Phase 2). Plan arrives later.                                                                                             |
-| `…/members/{uid}`                           | role (`owner` \| `staff`), email                                                                                                                                                                                                                                           | **Built.** Source of truth for roles; mirrored to the `r` custom claim for rules.                                                                                                           |
+| `…/members/{uid}`                           | role (`owner` \| `staff`), email, notifications `{attention, bookings}`                                                                                                                                                                                                    | **Built.** Source of truth for roles; mirrored to the `r` custom claim for rules. Missing notification preferences mean on (ADR-0012).                                                      |
 | `…/services/{serviceId}`                    | name (per language), durationMin, bufferMin, priceMillimes, deposit (none / fixed / percent), active                                                                                                                                                                       | **Built.** Money as integer millimes (1 TND = 1000 millimes).                                                                                                                               |
 | `…/staff/{staffId}`                         | name, serviceIds, hours (own weekly hours or null = opening hours, always capped by them), active                                                                                                                                                                          | **Built.** Bookable resources (people, chairs, rooms).                                                                                                                                      |
 | `…/exceptions/{exceptionId}`                | label, from, to (local dates), closed, intervals                                                                                                                                                                                                                           | **Built** (API, agenda and editor on the hours page). Holidays, Ramadan hours.                                                                                                              |
@@ -188,6 +222,9 @@ Tenant data lives under `businesses/{businessId}/…`, so the tenant is part of 
 | `paymentRefs/{sha256(provider:id)}`         | businessId, paymentId                                                                                                                                                                                                                                                      | **Built.** Server only. Gateway payment id → tenant payment.                                                                                                                                |
 | `paymentEvents/{sha256(event id)}`          | provider, providerEventId, providerPaymentId, announced, status, expireAt                                                                                                                                                                                                  | **Built.** Server only. Webhook idempotency; TTL 30 days.                                                                                                                                   |
 | `voiceCalls/{sha256(whatsapp:callId)}`      | businessId, phoneNumberId, conversationId, providerCallId, events, expireAt                                                                                                                                                                                                | **Built.** Server only. Call → business for the voice worker endpoints; webhook idempotency per event.                                                                                      |
+| `pushDevices/{sha256(expo:token)}`          | uid, token, platform (`ios` \| `android`), language, createdAt, updatedAt                                                                                                                                                                                                  | **Built.** Server only. One per phone; belongs to the member signed in last; deleted on sign-out or when Expo reports it gone.                                                              |
+| `pushEvents/{sha256(push:event)}`           | businessId, content (ids only), data, status (`queued` \| `sent` \| `skipped` \| `dead`), sentTo, expireAt                                                                                                                                                                 | **Built.** Server only. Created once per trigger event (idempotency); TTL 7 days.                                                                                                           |
+| `pushTickets/{ticketId}`                    | deviceId, checkAfter, expireAt                                                                                                                                                                                                                                             | **Built.** Server only. Expo tickets waiting for their receipt; TTL 24 hours.                                                                                                               |
 | `deadLetters/{id}`                          | queue, payload (ids), error, attempts, correlationId                                                                                                                                                                                                                       | **Built.** Server only. Tasks that failed their last attempt.                                                                                                                               |
 
 ## Deposit payment (Built, Phase 3)

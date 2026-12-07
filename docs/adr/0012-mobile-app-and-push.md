@@ -82,7 +82,8 @@ The `mobile-build.yml` workflow is manual (`workflow_dispatch`) and does nothing
 ### Consequences
 
 - Good: one app for both platforms in the same monorepo and language; push for every flagged conversation with no change to the messaging pipeline; dead tokens are cleaned up automatically.
-- Bad: a second test runner (Jest) in the repo. Push depends on Expo's service (no SLA, at-least-once delivery, so duplicates are possible). Development builds and store accounts cost money and time (Apple Developer $99/year, Play Console $25 once).
+- Bad: a second test runner (Jest) in the repo. Push depends on Expo's service (no SLA, at-least-once delivery, so duplicates are possible). Development builds and store accounts cost money and time (Apple Developer $99/year, Play Console $25 once). React Native needs `react` at its renderer's exact version, so the whole workspace (dashboard included) follows the Expo SDK's React version through pnpm overrides.
+- Open: App Check. The Firebase JS SDK has no App Check provider on React Native, so `api` calls from the app carry no App Check token and `APPCHECK_ENFORCE` must stay off while the app is in use. Enforcing it later needs a native provider (Play Integrity, App Attest) through `@react-native-firebase/app-check`, a new native dependency to decide then.
 - Privacy: tokens are device identifiers, kept only while the user is signed in on the device. Push text carries no client data, but Expo (USA), Apple and Google see it, which is a transfer abroad like the others in ADR-0003. Confirm with the INPDP with the rest.
 
 ## More information

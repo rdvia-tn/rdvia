@@ -1,11 +1,12 @@
 # CLAUDE.md
 
-Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3), WhatsApp voice calls (`voiceAgent` + the Pipecat worker in `services/voice`, Phase 4). See `README.md`, `docs/architecture.md` and `docs/adr/`.
+Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3), WhatsApp voice calls (`voiceAgent` + the Pipecat worker in `services/voice`, Phase 4), the Expo owner app with push through the Expo Push Service (`apps/mobile`, `pushOnAttention`, `pushOnBooking`, `sendPush`, Phase 5). See `README.md`, `docs/architecture.md` and `docs/adr/`.
 
 ## Layout
 
 - `apps/landing`: live static page. Its own rules are in `apps/landing/CLAUDE.md` (vanilla only, no build step).
 - `apps/dashboard`: React + Vite + Tailwind owner app (`apps/dashboard/README.md`). Strings in `@rdvia/i18n`, logical (RTL-safe) utilities only, writes only through the `api` callable.
+- `apps/mobile`: Expo SDK 58 + Expo Router owner/staff app (`apps/mobile/README.md`). Same rules as the dashboard: strings in `@rdvia/i18n` (`mobile.*`), writes only through `api`. Expo packages must match the SDK (`pnpm --filter @rdvia/mobile exec expo install --check`); React stays at the SDK's exact version for the whole workspace (`pnpm-workspace.yaml` overrides). Jest (jest-expo) here, Vitest elsewhere.
 - `packages/*`: pure TypeScript domain packages (`@rdvia/<name>`: shared, scheduling, i18n, channels, agent, payments). No Firebase or vendor SDK imports outside adapter folders (`packages/*/src/adapters/`).
 - `services/functions`: Cloud Functions 2nd gen, Node 24, region `europe-west1`, bundled with esbuild into `dist/` (ADR-0005). One `api` callable takes the commands defined in `@rdvia/shared`; `whatsappWebhook` + `processInbound` run the messaging pipeline (ADR-0007) and the agent tools (ADR-0008); reminders (ADR-0009) and deposits (ADR-0010) run on the `sweep` schedule and task queues. Booking rules live in `src/domain/`, shared by commands and agent tools.
 - `services/voice`: Python 3.13 voice worker (Pipecat, FastAPI, uv), runs on a GCE VM (ADR-0011). It carries audio and speech only; every turn goes to the functions' `voiceAgent` over HMAC-signed requests. Ruff + mypy strict + pytest; pin versions exactly in `pyproject.toml`, lock with `uv.lock`.
@@ -35,6 +36,7 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - `pnpm test`: Vitest, functions integration tests and Firestore rules tests (emulators; needs Java 21+)
 - `pnpm --filter @rdvia/functions simulate -- --number <phoneNumberId> "text"`: signed webhook to the emulator
 - `pnpm --filter @rdvia/voice dev|lint|typecheck|test`: voice worker through uv (needs uv 0.11+)
+- `pnpm --filter @rdvia/mobile dev|test|typecheck|lint|build`: mobile app (dev needs a development build on a phone or emulator; EAS builds cost money beyond the free quota: ask first)
 - `pnpm --filter @rdvia/agent eval`: agent evals against the real model (costs money: ask first)
 - `pnpm lint` / `pnpm typecheck` / `pnpm check` / `pnpm build` / `pnpm format:check`
 - One package: `pnpm --filter @rdvia/<name> <task>`
