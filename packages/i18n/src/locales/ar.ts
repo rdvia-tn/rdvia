@@ -23,6 +23,7 @@ export const ar: Messages<typeof en> = {
     staff: "الفريق",
     hours: "أوقات العمل",
     reminders: "التذكيرات والعربون",
+    calls: "المكالمات",
     language: "اللغة",
     signOut: "تسجيل الخروج",
   },
@@ -71,6 +72,7 @@ export const ar: Messages<typeof en> = {
       deposit_expired: "انتهت مهلة دفع العربون وأُلغي حجز الموعد.",
       already_paid: "تم دفع العربون مسبقًا.",
       payment_unavailable: "الدفع الإلكتروني غير متاح حاليًا.",
+      recording_unavailable: "هذا التسجيل غير متاح.",
     },
   },
   auth: {
@@ -289,6 +291,28 @@ export const ar: Messages<typeof en> = {
     windowOpen: "الردود الحرة ممكنة حتى {{time}}.",
     windowClosed: "انتهت مهلة 24 ساعة: يجب أن يكتب العميل من جديد قبل أن تتمكّن من الرد هنا.",
     unsupported: "رسالة غير مدعومة ({{type}}). افتح واتساب لرؤيتها.",
+    voiceMessage: "قيلت أثناء مكالمة",
+    calls: {
+      title: "المكالمات",
+      at: "مكالمة {{time}}",
+      duration: "{{value}}",
+      turns: "{{count}} تبادل",
+      play: "استمع للتسجيل",
+      loading: "جارٍ التحميل…",
+      status: {
+        ringing: "يرنّ",
+        answered: "جارية",
+        completed: "تمّ الرد",
+        missed: "فائتة",
+        rejected: "لم يتمّ الرد",
+      },
+      rejectReasons: {
+        voice_disabled: "المكالمات موقوفة",
+        no_worker: "المكالمات غير مهيّأة",
+        worker_unavailable: "الخط مشغول",
+        not_linked: "ما فماش رقم واتساب",
+      },
+    },
     senders: {
       client: "العميل",
       ai: "المساعد",
@@ -310,6 +334,8 @@ export const ar: Messages<typeof en> = {
       out_of_scope: "خارج ما يتولاه المساعد",
       unsupported_message: "نوع رسالة غير مدعوم",
       no_phone_number: "لا يوجد رقم: ردّ من واتساب",
+      payment_link_not_sent: "ابعث رابط العربون (طُلب أثناء مكالمة)",
+      missed_call: "مكالمة فائتة: عاود اتصل بالحريف",
       error: "مشكلة في الإرسال أو المعالجة",
     },
   },
@@ -361,6 +387,17 @@ export const ar: Messages<typeof en> = {
     range: "{{from}} → {{to}}",
     invalid: "تحقّق من التواريخ والأوقات.",
     delete: "حذف",
+  },
+  calls: {
+    title: "المكالمات",
+    intro:
+      "يجّم الحرفاء يتصلو برقم الواتساب متاعك. المساعد يجاوب ويحجز بنفس القواعد متاع الرسائل، والمكالمة تظهر في صندوق الرسائل.",
+    enabled: "خلّي المساعد يجاوب على مكالمات الواتساب",
+    enabledHint:
+      "لازم المكالمات تكون مفعّلة زادة على رقم الواتساب متاعك: Rdvia يتكفّل بيها. كي تكون موقوفة، المكالمات تترفض.",
+    record: "سجّل المكالمات",
+    recordHint:
+      "اللي يتصل يسمع إلي المكالمة مسجّلة. إنت برك تنجم تسمع التسجيلات، وتتفسخ مع الحريف. ثبّت مع INPDP قبل ما تسجّل الحرفاء.",
   },
   reminders: {
     title: "التذكيرات",

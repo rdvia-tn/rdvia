@@ -1,0 +1,32 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "100000000000001",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": { "phone_number_id": "200000000000001", "display_phone_number": "21670000000" },
+            "contacts": [{ "profile": { "name": "Test Caller" }, "wa_id": "21650000001" }],
+            "calls": [
+              {
+                "id": "wacid.TEST_CALL_1",
+                "to": "21670000000",
+                "from": "21650000001",
+                "event": "terminate",
+                "direction": "USER_INITIATED",
+                "timestamp": "1796630520",
+                "status": "COMPLETED",
+                "start_time": "1796630402",
+                "end_time": "1796630520",
+                "duration": 118
+              }
+            ]
+          },
+          "field": "calls"
+        }
+      ]
+    }
+  ]
+}

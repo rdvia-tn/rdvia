@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Card } from "../components/ui";
+import { CallsForm } from "./CallsForm";
 import { ExceptionsEditor } from "./ExceptionsEditor";
 import { HoursForm } from "./HoursForm";
 import { RemindersForm } from "./RemindersForm";
@@ -54,6 +55,15 @@ export function RemindersPage() {
   return (
     <Page title={t("reminders.title")} intro={t("reminders.intro")}>
       <RemindersForm />
+    </Page>
+  );
+}
+
+export function CallsPage() {
+  const { t } = useTranslation();
+  return (
+    <Page title={t("calls.title")} intro={t("calls.intro")}>
+      <CallsForm />
     </Page>
   );
 }

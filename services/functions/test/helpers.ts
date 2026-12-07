@@ -15,7 +15,16 @@ import type {
   VerifiedPayment,
   VerifyPaymentResult,
 } from "@rdvia/payments";
-import type { Caller, Deps, InboundTask, PaymentTask, ReminderTask, RuntimeConfig } from "../src/deps.js";
+import type {
+  Caller,
+  Deps,
+  InboundTask,
+  PaymentTask,
+  RecordingStore,
+  ReminderTask,
+  RuntimeConfig,
+} from "../src/deps.js";
+import type { ConnectOutcome, VoiceWorker, WorkerCall } from "../src/voice/worker.js";
 import { dispatch } from "../src/dispatch.js";
 import type { Logger } from "../src/log.js";
 
@@ -48,6 +57,40 @@ export class FakeChannel implements ChannelProvider {
   markRead(_from: string, providerMessageId: string): Promise<boolean> {
     this.read.push(providerMessageId);
     return Promise.resolve(true);
+  }
+  readonly callActions: { from: string; providerCallId: string; action: "reject" | "terminate" }[] = [];
+  callAction(from: string, providerCallId: string, action: "reject" | "terminate"): Promise<boolean> {
+    this.callActions.push({ from, providerCallId, action });
+    return Promise.resolve(true);
+  }
+}
+
+/** Voice worker double: records connects and terminates; `outcome` answers the next connects. */
+export class FakeVoiceWorker implements VoiceWorker {
+  readonly connects: (WorkerCall & { sdpOffer: string })[] = [];
+  readonly terminates: WorkerCall[] = [];
+  outcome: ConnectOutcome = "accepted";
+  connect(call: WorkerCall & { sdpOffer: string }): Promise<ConnectOutcome> {
+    this.connects.push(call);
+    return Promise.resolve(this.outcome);
+  }
+  terminate(call: WorkerCall): Promise<void> {
+    this.terminates.push(call);
+    return Promise.resolve();
+  }
+}
+
+/** Recording bucket double: `objects` holds the uploaded paths. */
+export class FakeRecordings implements RecordingStore {
+  readonly objects = new Set<string>();
+  readonly deleted: string[] = [];
+  signedUrl(path: string, ttlMs: number): Promise<string | null> {
+    return Promise.resolve(this.objects.has(path) ? `https://storage.test/${path}?ttl=${String(ttlMs)}` : null);
+  }
+  delete(path: string): Promise<void> {
+    this.deleted.push(path);
+    this.objects.delete(path);
+    return Promise.resolve();
   }
 }
 
@@ -88,6 +131,10 @@ export const TEST_CONFIG: RuntimeConfig = {
 
 export interface TestDeps extends Deps {
   fake: FakeChannel;
+  worker: FakeVoiceWorker;
+  recs: FakeRecordings;
+  /** Unset the worker or the bucket (null), or put them back. */
+  setVoice: (v: { worker?: boolean; recordings?: boolean }) => void;
   pay: FakePayments;
   tasks: InboundTask[];
   reminderTasks: { task: ReminderTask; at: number; id: string }[];
@@ -101,6 +148,9 @@ export interface TestDeps extends Deps {
 export function makeDeps(): TestDeps {
   const fake = new FakeChannel();
   const pay = new FakePayments();
+  const worker = new FakeVoiceWorker();
+  const recs = new FakeRecordings();
+  let voice = { worker: true, recordings: true };
   const tasks: InboundTask[] = [];
   const reminderTasks: TestDeps["reminderTasks"] = [];
   const paymentTasks: PaymentTask[] = [];
@@ -128,6 +178,13 @@ export function makeDeps(): TestDeps {
       return Promise.resolve();
     },
     config: () => config,
+    voiceWorker: () => (voice.worker ? worker : null),
+    recordings: () => (voice.recordings ? recs : null),
+    worker,
+    recs,
+    setVoice: (v) => {
+      voice = { ...voice, ...v };
+    },
     setConfig: (c) => {
       config = { ...config, ...c };
     },

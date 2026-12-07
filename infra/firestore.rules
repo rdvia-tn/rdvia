@@ -73,6 +73,12 @@ service cloud.firestore {
         allow read: if isMember(businessId);
         allow write: if false;
       }
+      // WhatsApp calls (status, duration, recording path): shown in the inbox to every member, written by the
+      // webhook and the voice endpoints. Recordings themselves are only reachable through owner-only signed URLs.
+      match /calls/{callId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+      }
       // Staff invitations: owners manage the team. Holds only a hash of the link token.
       match /invitations/{invitationId} {
         allow read: if isOwner(businessId);
@@ -99,6 +105,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /paymentEvents/{id} {
+      allow read, write: if false;
+    }
+    // Voice plumbing: WhatsApp call id -> business, for the voice worker endpoints (ADR-0011).
+    match /voiceCalls/{id} {
       allow read, write: if false;
     }
 

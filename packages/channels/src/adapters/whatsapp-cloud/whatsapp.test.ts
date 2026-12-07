@@ -51,6 +51,7 @@ describe("parseWebhook", () => {
         {
           phoneNumberId: "106540352242922",
           statuses: [],
+          calls: [],
           messages: [
             {
               providerMessageId: "wamid.TEST-INBOUND-1",
@@ -234,5 +235,134 @@ describe("WhatsAppCloudClient", () => {
     await expect(failing.markRead("P1", "wamid.IN")).resolves.toBe(false);
     const rejected = new WhatsAppCloudClient({ accessToken: "T", fetch: fakeFetch(400, {}) });
     await expect(rejected.markRead("P1", "wamid.IN")).resolves.toBe(false);
+  });
+});
+
+describe("parseWebhook: calls", () => {
+  const parse = (name: string) => parseWebhook(JSON.parse(fixture(name).toString("utf8")));
+  interface CallsBody {
+    entry: { changes: { value: { calls: Record<string, unknown>[] } }[] }[];
+  }
+  /** The fixture and its first call, to edit before parsing. */
+  const load = (name: string): { body: CallsBody; call: Record<string, unknown> } => {
+    const body = JSON.parse(fixture(name).toString("utf8")) as CallsBody;
+    const call = body.entry[0]?.changes[0]?.value.calls[0];
+    if (!call) throw new Error("fixture has no call");
+    return { body, call };
+  };
+
+  it("normalises a user-initiated call connect with its SDP offer", () => {
+    const r = parse("call-connect.json");
+    expect(r).toEqual({
+      ok: true,
+      numbers: [
+        {
+          phoneNumberId: "200000000000001",
+          messages: [],
+          statuses: [],
+          calls: [
+            {
+              event: "connect",
+              providerCallId: "wacid.TEST_CALL_1",
+              at: 1796630400000,
+              fromPhone: "+21650000001",
+              fromUserId: "TN.bsuid1",
+              profileName: "Test Caller",
+              sdpOffer: "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\n",
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("normalises a terminate with status and duration", () => {
+    const r = parse("call-terminate.json");
+    expect(r.ok && r.numbers[0]?.calls).toEqual([
+      {
+        event: "terminate",
+        providerCallId: "wacid.TEST_CALL_1",
+        at: 1796630520000,
+        status: "COMPLETED",
+        durationSec: 118,
+      },
+    ]);
+  });
+
+  it("accepts status as an array and tolerates a missing duration", () => {
+    const { body, call } = load("call-terminate.json");
+    call.status = ["Failed"];
+    delete call.duration;
+    const r = parseWebhook(body);
+    expect(r.ok && r.numbers[0]?.calls[0]).toMatchObject({ status: "FAILED", durationSec: null });
+  });
+
+  it("skips business-initiated calls and connects without an offer", () => {
+    const terminate = load("call-terminate.json");
+    terminate.call.direction = "BUSINESS_INITIATED";
+    const t = parseWebhook(terminate.body);
+    expect(t.ok && t.numbers[0]?.calls).toEqual([]);
+
+    const connect = load("call-connect.json");
+    delete connect.call.session;
+    const c = parseWebhook(connect.body);
+    expect(c.ok && c.numbers[0]?.calls).toEqual([]);
+  });
+
+  it("finds the caller by user id only, or leaves the caller unknown", () => {
+    const byUserId = load("call-connect.json");
+    delete byUserId.call.from;
+    expect(parseWebhook(byUserId.body)).toMatchObject({
+      ok: true,
+      numbers: [{ calls: [{ fromPhone: "+21650000001", fromUserId: "TN.bsuid1", profileName: "Test Caller" }] }],
+    });
+
+    const unknown = load("call-connect.json");
+    delete unknown.call.from;
+    delete unknown.call.from_user_id;
+    const value = unknown.body.entry[0]?.changes[0]?.value as Record<string, unknown>;
+    delete value.contacts;
+    expect(parseWebhook(unknown.body)).toMatchObject({
+      ok: true,
+      numbers: [{ calls: [{ fromPhone: null, fromUserId: null, profileName: null }] }],
+    });
+  });
+
+  it("ignores unknown call events and invalid calls payloads, and nulls a missing status or bad duration", () => {
+    const other = load("call-terminate.json");
+    other.call.event = "ringing";
+    const o = parseWebhook(other.body);
+    expect(o.ok && o.numbers[0]?.calls).toEqual([]);
+
+    const noStatus = load("call-terminate.json");
+    delete noStatus.call.status;
+    noStatus.call.duration = "-5";
+    const n = parseWebhook(noStatus.body);
+    expect(n.ok && n.numbers[0]?.calls[0]).toMatchObject({ status: null, durationSec: null });
+
+    const invalid = load("call-connect.json");
+    (invalid.body.entry[0]?.changes[0] as { value: unknown }).value = { calls: "nope" };
+    expect(parseWebhook(invalid.body)).toEqual({ ok: true, numbers: [] });
+  });
+});
+
+describe("WhatsAppCloudClient.callAction", () => {
+  it("posts reject and terminate to the calls endpoint", async () => {
+    const f = fakeFetch(200, { success: true });
+    const client = new WhatsAppCloudClient({ accessToken: "T", fetch: f, baseUrl: "http://mock" });
+    await expect(client.callAction("200000000000001", "wacid.X", "reject")).resolves.toBe(true);
+    const [url] = f.mock.calls[0] ?? [];
+    expect(url).toBe("http://mock/v26.0/200000000000001/calls");
+    expect(sentBody(f)).toEqual({ messaging_product: "whatsapp", call_id: "wacid.X", action: "reject" });
+  });
+
+  it("returns false on an error response or a network failure", async () => {
+    const bad = new WhatsAppCloudClient({ accessToken: "T", fetch: fakeFetch(400, { error: { code: 100 } }) });
+    await expect(bad.callAction("1", "wacid.X", "terminate")).resolves.toBe(false);
+    const down = new WhatsAppCloudClient({
+      accessToken: "T",
+      fetch: vi.fn<typeof fetch>().mockRejectedValue(new TypeError("fetch failed")),
+    });
+    await expect(down.callAction("1", "wacid.X", "terminate")).resolves.toBe(false);
   });
 });

@@ -17,6 +17,7 @@ const SUBCOLLECTIONS = [
   "conversations",
   "reminders",
   "payments",
+  "calls",
 ];
 const SERVER_ONLY_TOP_LEVEL = [
   "whatsappNumbers",
@@ -25,6 +26,7 @@ const SERVER_ONLY_TOP_LEVEL = [
   "deadLetters",
   "paymentRefs",
   "paymentEvents",
+  "voiceCalls",
 ];
 let env;
 

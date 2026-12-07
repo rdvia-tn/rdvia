@@ -2,6 +2,7 @@ import type { AppointmentStatus, BusinessType, Channel, Language, ReasonCategory
 import type { ConversationMode, HandoffReason, MessageDirection, OutboundStatus } from "./messaging.js";
 import type { PaymentProviderName, PaymentStatus } from "./payments.js";
 import type { ReminderOffset, ReminderSkipReason, ReminderStatus } from "./reminders.js";
+import type { CallEndReason, CallRejectReason, CallStatus } from "./voice.js";
 import type {
   BusinessSettings,
   DepositRule,
@@ -32,12 +33,14 @@ import type {
  *   businesses/{businessId}/invitations/{invitationId}          (owners read)
  *   businesses/{businessId}/reminders/{appointmentId}_{offsetMin} (members read, server writes)
  *   businesses/{businessId}/payments/{paymentId}                (members read, server writes)
+ *   businesses/{businessId}/calls/{sha256(whatsapp:callId)}     (members read, server writes)
  *   whatsappNumbers/{phoneNumberId}                             (server only: WhatsApp number → business)
  *   webhookEvents/{sha256(provider event id)}                   (server only: idempotency + task payload)
  *   providerMessages/{sha256(wamid)}                            (server only: outbound wamid → message)
  *   deadLetters/{id}                                            (server only: tasks that exhausted retries)
  *   paymentRefs/{sha256(provider:providerPaymentId)}            (server only: gateway payment → business payment)
  *   paymentEvents/{sha256(provider:eventId)}                    (server only: gateway webhook idempotency + task payload)
+ *   voiceCalls/{sha256(whatsapp:callId)}                        (server only: call → business, for the voice worker)
  *   waitlist/{e164}                                             (landing page, create only)
  */
 export const COLLECTIONS = {
@@ -62,6 +65,8 @@ export const COLLECTIONS = {
   deadLetters: "deadLetters",
   paymentRefs: "paymentRefs",
   paymentEvents: "paymentEvents",
+  calls: "calls",
+  voiceCalls: "voiceCalls",
   waitlist: "waitlist",
 } as const;
 
@@ -246,8 +251,11 @@ export type MessageSender = { type: "client" } | { type: "ai" } | { type: "membe
 export interface MessageRecord<T> {
   direction: MessageDirection;
   sender: MessageSender;
-  /** `unsupported`: an inbound type Rdvia does not handle yet (image, audio, …); only its type is kept. */
-  kind: "text" | "template" | "unsupported";
+  /**
+   * `unsupported`: an inbound type Rdvia does not handle yet (image, audio, …); only its type is kept.
+   * `voice`: a turn of a WhatsApp call, as transcribed (client) or spoken (assistant); `callId` links the call.
+   */
+  kind: "text" | "template" | "unsupported" | "voice";
   text: string | null;
   template: { name: string; language: string; params: string[] } | null;
   /** Original WhatsApp type for unsupported messages (e.g. `image`). */
@@ -255,6 +263,8 @@ export interface MessageRecord<T> {
   /** Inbound: `received`; outbound: delivery status from the provider. */
   status: "received" | OutboundStatus;
   error: { code: string; title: string } | null;
+  /** Call document id (`calls/{callId}`) for voice turns; absent on other messages. */
+  callId?: string;
   createdAt: T;
   updatedAt: T;
   /** Firestore TTL deletes the message after this time (MESSAGE_RETENTION_DAYS). */
@@ -325,4 +335,48 @@ export interface DeadLetterRecord<T> {
   attempts: number;
   correlationId: string;
   createdAt: T;
+}
+
+/**
+ * A WhatsApp call to the business (ADR-0011). Created by the webhook on Meta's `connect` event; the voice turns are
+ * messages of the client's conversation. Holds no phone number: the conversation has it.
+ */
+export interface CallRecord<T> {
+  channel: "whatsapp";
+  direction: "inbound";
+  conversationId: string;
+  clientId: string | null;
+  status: CallStatus;
+  rejectReason: CallRejectReason | null;
+  endReason: CallEndReason | null;
+  /** Language the assistant speaks on this call. */
+  language: "en" | "fr" | "ar";
+  /** Agent turns answered so far. */
+  turns: number;
+  /** True when the business recorded the call (the caller heard the notice). */
+  recorded: boolean;
+  /** Storage object once the worker uploaded the recording, else null. */
+  recordingPath: string | null;
+  startedAt: T;
+  answeredAt: T | null;
+  endedAt: T | null;
+  /** From Meta's terminate webhook. */
+  durationSec: number | null;
+  createdAt: T;
+  updatedAt: T;
+  /** Firestore TTL: same retention as messages. */
+  expireAt: T;
+}
+
+/** Server-only index from a WhatsApp call id (hashed) to its business, used by the voice worker endpoints. */
+export interface VoiceCallRecord<T> {
+  businessId: string;
+  phoneNumberId: string;
+  conversationId: string;
+  /** Provider call id (`wacid.…`). Stored, never logged. */
+  providerCallId: string;
+  /** Webhook events already applied (`connect`, `terminate`): Meta retries are no-ops. */
+  events: string[];
+  createdAt: T;
+  expireAt: T;
 }

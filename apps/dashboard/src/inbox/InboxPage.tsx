@@ -10,12 +10,13 @@ import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveDoc, useLiveQuery } from "../lib/live";
-import { conversationTitle, replyState, type Conversation, type Message } from "./logic";
-import type { ConversationRecord, MessageRecord } from "@rdvia/shared";
+import { conversationTitle, formatDuration, replyState, type Call, type Conversation, type Message } from "./logic";
+import type { CallRecord, ConversationRecord, MessageRecord } from "@rdvia/shared";
 import type { Timestamp } from "firebase/firestore";
 
 const LIST_SIZE = 50;
 const THREAD_SIZE = 100;
+const CALLS_SIZE = 10;
 
 function formatStamp(ms: number, zone: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
@@ -161,10 +162,17 @@ function Thread({ conversationId }: { conversationId: string }) {
     return {
       conv,
       messages: query(collection(conv, COLLECTIONS.messages), orderBy("createdAt"), limitToLast(THREAD_SIZE)),
+      calls: query(
+        collection(db, COLLECTIONS.businesses, businessId, COLLECTIONS.calls),
+        where("conversationId", "==", conversationId),
+        orderBy("startedAt", "desc"),
+        limit(CALLS_SIZE),
+      ),
     };
   }, [db, businessId, conversationId]);
   const conv = useLiveDoc<ConversationRecord<Timestamp>>(refs.conv);
   const messages = useLiveQuery<MessageRecord<Timestamp>>(refs.messages);
+  const calls = useLiveQuery<CallRecord<Timestamp>>(refs.calls);
   const [error, setError] = useState<ShownError | null>(null);
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -233,6 +241,7 @@ function Thread({ conversationId }: { conversationId: string }) {
         </p>
       )}
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
+      {calls.data && calls.data.length > 0 && <CallList calls={calls.data} timezone={business.timezone} />}
       <ol className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto rounded-lg bg-slate-50 p-3" aria-live="polite">
         {messages.data === undefined && <Spinner />}
         {messages.data?.length === 0 && <li className="text-sm text-slate-600">{t("inbox.noMessages")}</li>}
@@ -243,6 +252,71 @@ function Thread({ conversationId }: { conversationId: string }) {
       </ol>
       <ReplyBox conversation={c} />
     </Card>
+  );
+}
+
+function CallList({ calls, timezone }: { calls: Call[]; timezone: string }) {
+  const { t } = useTranslation();
+  const locale = formatLocale(currentLanguage());
+  return (
+    <section aria-label={t("inbox.calls.title")} className="flex flex-col gap-1">
+      <h3 className="text-sm font-semibold">{t("inbox.calls.title")}</h3>
+      <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200">
+        {calls.map((call) => (
+          <CallRow key={call.id} call={call} timezone={timezone} locale={locale} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CallRow({ call, timezone, locale }: { call: Call; timezone: string; locale: string }) {
+  const { t } = useTranslation();
+  const { businessId, role } = useLoadedBusiness();
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ShownError | null>(null);
+
+  async function play() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await run({ type: "call.recordingUrl", businessId, callId: call.id });
+      setUrl(res.url);
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const details = [
+    t(`inbox.calls.status.${call.status}`) +
+      (call.status === "rejected" && call.rejectReason
+        ? ` (${t(`inbox.calls.rejectReasons.${call.rejectReason}`)})`
+        : ""),
+    call.durationSec !== null ? t("inbox.calls.duration", { value: formatDuration(call.durationSec) }) : null,
+    call.turns > 0 ? t("inbox.calls.turns", { count: call.turns }) : null,
+  ].filter((d): d is string => d !== null);
+
+  return (
+    <li className="flex flex-col gap-2 px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <span className="font-medium">
+            {t("inbox.calls.at", { time: formatStamp(call.startedAt.toMillis(), timezone, locale) })}
+          </span>
+          <span className="text-slate-600"> · {details.join(" · ")}</span>
+        </span>
+        {role === "owner" && call.recordingPath && url === null && (
+          <Button variant="ghost" disabled={busy} onClick={() => void play()}>
+            {busy ? t("inbox.calls.loading") : t("inbox.calls.play")}
+          </Button>
+        )}
+      </div>
+      {url && <audio controls autoPlay src={url} className="w-full" aria-label={t("inbox.calls.play")} />}
+      {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
+    </li>
   );
 }
 
@@ -264,7 +338,10 @@ function MessageBubble({ message: m, timezone, locale }: { message: Message; tim
           m.status === "failed" && "border border-red-300",
         )}
       >
-        <p className="text-xs font-medium text-slate-600">{t(`inbox.senders.${m.sender.type}`)}</p>
+        <p className="text-xs font-medium text-slate-600">
+          {t(`inbox.senders.${m.sender.type}`)}
+          {m.kind === "voice" && ` · ${t("inbox.voiceMessage")}`}
+        </p>
         <p className={cx("break-words whitespace-pre-wrap", m.kind === "unsupported" && "italic")} dir="auto">
           {text}
         </p>

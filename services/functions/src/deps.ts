@@ -4,6 +4,7 @@ import type { LlmProvider } from "@rdvia/agent";
 import type { ChannelProvider } from "@rdvia/channels";
 import type { PaymentProvider } from "@rdvia/payments";
 import type { Logger } from "./log.js";
+import type { VoiceWorker } from "./voice/worker.js";
 
 /** Payload of the `processInbound` task: ids only, never message content. */
 export interface InboundTask {
@@ -33,6 +34,14 @@ export interface RuntimeConfig {
   reminderTemplate: string;
 }
 
+/** Cloud Storage bucket holding call recordings (ADR-0011). */
+export interface RecordingStore {
+  /** V4 signed read URL valid for `ttlMs`, or null when the object does not exist. */
+  signedUrl(path: string, ttlMs: number): Promise<string | null>;
+  /** Delete one object; missing objects are ignored. */
+  delete(path: string): Promise<void>;
+}
+
 /**
  * External dependencies, injected so handlers are testable against the emulators with a fixed clock and fake
  * providers. Providers are factories: secrets are only readable at request time.
@@ -50,6 +59,10 @@ export interface Deps {
   enqueueReminder: (task: ReminderTask, at: number, id: string) => Promise<void>;
   enqueuePayment: (task: PaymentTask) => Promise<void>;
   config: () => RuntimeConfig;
+  /** The voice worker, or null when VOICE_WORKER_URL is not set (calls are then rejected). */
+  voiceWorker: () => VoiceWorker | null;
+  /** Recording bucket, or null when RECORDINGS_BUCKET is not set (calls are then never recorded). */
+  recordings: () => RecordingStore | null;
 }
 
 export interface Caller {

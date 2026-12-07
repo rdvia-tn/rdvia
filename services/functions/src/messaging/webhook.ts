@@ -11,6 +11,7 @@ import type { Logger } from "../log.js";
 import { globalPaths, sha256 } from "../paths.js";
 import { storeInbound } from "./conversations.js";
 import { applyStatuses } from "./status.js";
+import { handleCallEvent } from "../voice/calls.js";
 
 export interface WebhookRequest {
   method: string;
@@ -41,7 +42,7 @@ export const eventIdFor = (providerMessageId: string): string => sha256(`whatsap
 
 /**
  * WhatsApp Cloud API webhook. GET: subscription check. POST: verify `X-Hub-Signature-256` on the raw body, then
- * store each inbound message once (event id from the provider message id) in its conversation and enqueue its
+ * apply call events (connect is forwarded to the voice worker, ADR-0011), store each inbound message once (event id from the provider message id) in its conversation and enqueue its
  * processing (stored before the delayed task runs, so a burst of messages is answered once); apply
  * delivery statuses inline. Answers 200 quickly; any storage or queue failure answers 500 so Meta retries the
  * whole delivery, and the event ids make that retry harmless.
@@ -81,6 +82,7 @@ export async function handleWhatsAppWebhook(
   let queued = 0;
   let duplicates = 0;
   let statuses = 0;
+  let calls = 0;
   for (const number of parsed.numbers) {
     const route = (await g.whatsappNumbers.doc(number.phoneNumberId).get()).data() as
       WhatsAppNumberRecord<Timestamp> | undefined;
@@ -88,10 +90,17 @@ export async function handleWhatsAppWebhook(
       log.warn("webhook for unknown phone number id", {
         messages: number.messages.length,
         statuses: number.statuses.length,
+        calls: number.calls.length,
       });
       continue;
     }
     const scoped = log.with({ businessId: route.businessId });
+    // Calls first: Meta gives the business 30 to 60 seconds to answer a connect.
+    for (const call of number.calls) {
+      const ctx: DomainCtx = { ...deps, actor: { type: "system" }, correlationId, log: scoped };
+      await handleCallEvent(ctx, route.businessId, number.phoneNumberId, call);
+      calls++;
+    }
     for (const message of number.messages) {
       const ctx: DomainCtx = { ...deps, actor: { type: "system" }, correlationId, log: scoped };
       const result = await queueMessage(ctx, route.businessId, number.phoneNumberId, message);
@@ -100,7 +109,7 @@ export async function handleWhatsAppWebhook(
     }
     statuses += await applyStatuses(deps, number.statuses, scoped);
   }
-  log.info("webhook handled", { queued, duplicates, statuses });
+  log.info("webhook handled", { queued, duplicates, statuses, calls });
   return { status: 200, body: "EVENT_RECEIVED" };
 }
 

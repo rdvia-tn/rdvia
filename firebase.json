@@ -120,6 +120,9 @@
     "rules": "infra/firestore.rules",
     "indexes": "infra/firestore.indexes.json"
   },
+  "storage": {
+    "rules": "infra/storage.rules"
+  },
   "functions": [
     {
       "source": "services/functions/dist",
@@ -142,6 +145,10 @@
     "firestore": {
       "host": "127.0.0.1",
       "port": 8080
+    },
+    "storage": {
+      "host": "127.0.0.1",
+      "port": 9199
     },
     "tasks": {
       "host": "127.0.0.1",

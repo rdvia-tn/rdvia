@@ -6,5 +6,6 @@ export * from "./schemas.js";
 export * from "./messaging.js";
 export * from "./reminders.js";
 export * from "./payments.js";
+export * from "./voice.js";
 export * from "./records.js";
 export * from "./commands.js";

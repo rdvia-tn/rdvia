@@ -7,6 +7,8 @@ export interface LogContext {
   conversationId?: string;
   command?: string;
   uid?: string;
+  /** Call document id (hashed provider call id), never the provider id itself. */
+  callId?: string;
 }
 
 export type LogFields = Record<string, string | number | boolean | null | undefined>;

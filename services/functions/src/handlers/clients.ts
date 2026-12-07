@@ -25,6 +25,12 @@ async function clientConversations(p: TenantPaths, clientId: string, phone: stri
   return [...all.values()];
 }
 
+/** Calls of the given conversations (a call belongs to one conversation). */
+async function conversationCalls(p: TenantPaths, conversationIds: string[]) {
+  const snaps = await Promise.all(conversationIds.map((id) => p.calls.where("conversationId", "==", id).get()));
+  return snaps.flatMap((s) => s.docs);
+}
+
 async function loadClientRecord(p: TenantPaths, clientId: string) {
   const snap = await p.clients.doc(clientId).get();
   const client = snap.data() as ClientRecord<Timestamp> | undefined;
@@ -41,12 +47,18 @@ export async function exportClient(ctx: Ctx, cmd: Cmd<"client.export">): Promise
     clientConversations(p, cmd.clientId, client.phone),
     p.payments.where("clientId", "==", cmd.clientId).get(),
   ]);
-  const withMessages = await Promise.all(
-    conversations.map(async (c) => {
-      const messages = await p.messages(c.id).orderBy("createdAt").get();
-      return { ...withId(c), messages: messages.docs.map(withId) };
-    }),
-  );
+  const [withMessages, calls] = await Promise.all([
+    Promise.all(
+      conversations.map(async (c) => {
+        const messages = await p.messages(c.id).orderBy("createdAt").get();
+        return { ...withId(c), messages: messages.docs.map(withId) };
+      }),
+    ),
+    conversationCalls(
+      p,
+      conversations.map((c) => c.id),
+    ),
+  ]);
 
   const batch = ctx.db.batch();
   audit(ctx, p, batch, "client.export", { type: "client", id: cmd.clientId });
@@ -57,6 +69,7 @@ export async function exportClient(ctx: Ctx, cmd: Cmd<"client.export">): Promise
     appointments: appointments.docs.map(withId),
     conversations: withMessages,
     payments: payments.docs.map(withId),
+    calls: calls.map(withId),
   };
 }
 
@@ -92,6 +105,21 @@ export async function deleteClient(ctx: Ctx, cmd: Cmd<"client.delete">): Promise
     reminders.flatMap((r) => r.docs.map((d) => d.ref)),
   );
 
+  // Calls and their recordings (ADR-0011): metadata, the server-only index, and the audio itself.
+  const calls = await conversationCalls(
+    p,
+    conversations.map((c) => c.id),
+  );
+  const store = ctx.recordings();
+  for (const call of calls) {
+    const path = call.get("recordingPath") as string | null | undefined;
+    if (path) {
+      if (!store) throw new DomainError("recording_unavailable", "Recording storage is not configured");
+      await store.delete(path);
+    }
+  }
+  await deleteInBatches(ctx, [...calls.map((c) => c.ref), ...calls.map((c) => g.voiceCalls.doc(c.id))]);
+
   for (const c of conversations) {
     const conv = c.data() as ConversationDoc;
     const messages = await p.messages(c.id).get();
@@ -124,6 +152,7 @@ export async function deleteClient(ctx: Ctx, cmd: Cmd<"client.delete">): Promise
     clientId: cmd.clientId,
     appointments: appointments.size,
     conversations: conversations.length,
+    calls: calls.length,
   });
   return { ok: true, appointmentsAnonymised: appointments.size, conversationsDeleted: conversations.length };
 }

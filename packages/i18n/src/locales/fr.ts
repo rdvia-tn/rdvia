@@ -23,6 +23,7 @@ export const fr: Messages<typeof en> = {
     staff: "Équipe",
     hours: "Horaires",
     reminders: "Rappels et acomptes",
+    calls: "Appels",
     language: "Langue",
     signOut: "Se déconnecter",
   },
@@ -72,6 +73,7 @@ export const fr: Messages<typeof en> = {
       deposit_expired: "Le délai de l'acompte est dépassé : le créneau a été libéré.",
       already_paid: "L'acompte est déjà payé.",
       payment_unavailable: "Le paiement en ligne n'est pas disponible pour le moment.",
+      recording_unavailable: "Cet enregistrement n'est pas disponible.",
     },
   },
   auth: {
@@ -294,6 +296,28 @@ export const fr: Messages<typeof en> = {
     windowOpen: "Réponses libres possibles jusqu'à {{time}}.",
     windowClosed: "La fenêtre de 24 heures est fermée : le client doit réécrire avant que vous puissiez répondre ici.",
     unsupported: "Message non pris en charge ({{type}}). Ouvrez WhatsApp pour le voir.",
+    voiceMessage: "Dit pendant un appel",
+    calls: {
+      title: "Appels",
+      at: "Appel du {{time}}",
+      duration: "{{value}}",
+      turns: "{{count}} échanges",
+      play: "Écouter l'enregistrement",
+      loading: "Chargement…",
+      status: {
+        ringing: "Sonne",
+        answered: "En cours",
+        completed: "Répondu",
+        missed: "Manqué",
+        rejected: "Non répondu",
+      },
+      rejectReasons: {
+        voice_disabled: "appels désactivés",
+        no_worker: "appels non configurés",
+        worker_unavailable: "ligne occupée",
+        not_linked: "pas de numéro WhatsApp",
+      },
+    },
     senders: {
       client: "Client",
       ai: "Assistant",
@@ -315,6 +339,8 @@ export const fr: Messages<typeof en> = {
       out_of_scope: "Hors de ce que gère l'assistant",
       unsupported_message: "Type de message non pris en charge",
       no_phone_number: "Pas de numéro : répondez depuis WhatsApp",
+      payment_link_not_sent: "Envoyer le lien d'acompte (demandé pendant un appel)",
+      missed_call: "Appel manqué : rappelez le client",
       error: "Problème d'envoi ou de traitement",
     },
   },
@@ -368,6 +394,17 @@ export const fr: Messages<typeof en> = {
     range: "{{from}} → {{to}}",
     invalid: "Vérifiez les dates et les horaires.",
     delete: "Supprimer",
+  },
+  calls: {
+    title: "Appels",
+    intro:
+      "Vos clients peuvent appeler votre numéro WhatsApp. L'assistant répond, réserve avec les mêmes règles que par message, et l'appel apparaît dans la messagerie.",
+    enabled: "Répondre aux appels WhatsApp avec l'assistant",
+    enabledHint:
+      "Les appels doivent aussi être activés sur votre numéro WhatsApp : Rdvia s'en charge. Désactivé, les appels sont refusés.",
+    record: "Enregistrer les appels",
+    recordHint:
+      "Les appelants entendent que l'appel est enregistré. Vous seul pouvez écouter les enregistrements ; ils sont supprimés avec le client. Vérifiez auprès de l'INPDP avant d'enregistrer vos clients.",
   },
   reminders: {
     title: "Rappels",

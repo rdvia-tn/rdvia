@@ -1,7 +1,9 @@
+import { getStorage } from "firebase-admin/storage";
 import { OfflineProvider, type LlmProvider } from "@rdvia/agent";
 import { ClaudeProvider } from "@rdvia/agent/anthropic";
 import { WhatsAppCloudClient, type ChannelProvider } from "@rdvia/channels";
 import { FlouciClient, type PaymentProvider } from "@rdvia/payments";
+import type { RecordingStore } from "./deps.js";
 
 export interface ProviderConfig {
   whatsappAccessToken: string;
@@ -56,4 +58,25 @@ export function createPayments(
     privateKey: c.flouciPrivateKey,
     ...(c.flouciBaseUrl ? { baseUrl: c.flouciBaseUrl } : {}),
   });
+}
+
+/**
+ * Call recordings in a Cloud Storage bucket. Signed URLs (V4) are signed with the runtime service account, which
+ * needs `iam.serviceAccounts.signBlob` on itself (infra/README.md → Voice).
+ */
+export function createRecordings(bucketName: string): RecordingStore | null {
+  if (!bucketName) return null;
+  const bucket = () => getStorage().bucket(bucketName);
+  return {
+    async signedUrl(path, ttlMs) {
+      const file = bucket().file(path);
+      const [exists] = await file.exists();
+      if (!exists) return null;
+      const [url] = await file.getSignedUrl({ version: "v4", action: "read", expires: Date.now() + ttlMs });
+      return url;
+    },
+    async delete(path) {
+      await bucket().file(path).delete({ ignoreNotFound: true });
+    },
+  };
 }

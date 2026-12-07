@@ -65,6 +65,8 @@ export interface BusinessSnapshot {
 export interface TurnSnapshot {
   /** Local date and time in the business timezone, e.g. `2026-12-07 09:12 (Monday)`. */
   localNow: string;
+  /** `voice`: a WhatsApp call, the reply is spoken (ADR-0011). Chat when absent. */
+  channel?: "chat" | "voice";
   client: {
     profileName: string | null;
     knownName: string | null;
@@ -126,9 +128,21 @@ export function renderBusinessContext(b: BusinessSnapshot): string {
   return lines.filter(Boolean).join("\n");
 }
 
+/**
+ * Rules for a phone call, added to the turn context (not to INSTRUCTIONS, whose cached prefix stays the same for
+ * chat and voice). They override the WhatsApp style rules.
+ */
+export const VOICE_RULES = `Channel: a WhatsApp voice call. The client's words come from speech recognition and may contain errors; your reply is read aloud by a text-to-speech voice. These rules replace the WhatsApp style rules:
+- One or two short spoken sentences. No lists, symbols, emojis, links or markdown.
+- Say dates and times as people say them (e.g. "Tuesday the 9th at half past two"). Offer at most two slots at a time.
+- The Arabic voice speaks Modern Standard Arabic: when the client speaks Derja, reply in simple Arabic close to Derja, in Arabic script, never in Latin letters.
+- Never read a payment link aloud. After request_deposit, give the amount and the hold time, and say the link was sent by WhatsApp message when link_sent is true, otherwise that the team will send it.
+- If you did not understand, ask the client to repeat. When the client says goodbye, say goodbye briefly.`;
+
 export function renderTurnContext(t: TurnSnapshot): string {
   const c = t.client;
   return [
+    ...(t.channel === "voice" ? [VOICE_RULES] : []),
     `Now: ${t.localNow}.`,
     `Client: WhatsApp name ${c.profileName ?? "unknown"}; name on file ${c.knownName ?? "none"}; preferred language ${c.preferredLanguage ?? "unknown"}; phone number ${c.phoneKnown ? "known" : "UNKNOWN (ask for it before booking)"}.`,
     t.upcoming.length

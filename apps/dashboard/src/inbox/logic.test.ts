@@ -1,6 +1,6 @@
 import { Timestamp } from "firebase/firestore";
 import { describe, expect, it } from "vitest";
-import { conversationTitle, replyState } from "./logic";
+import { conversationTitle, formatDuration, replyState } from "./logic";
 
 const H = 3_600_000;
 const NOW = Date.UTC(2026, 11, 6, 12);
@@ -25,5 +25,12 @@ describe("inbox logic", () => {
     );
     expect(replyState({ clientPhone: "+21620123456", lastInboundAt: null }, NOW)).toEqual({ kind: "closed" });
     expect(replyState({ clientPhone: null, lastInboundAt: last }, NOW)).toEqual({ kind: "noRecipient" });
+  });
+
+  it("formats call durations", () => {
+    expect(formatDuration(0)).toBe("0:00");
+    expect(formatDuration(65)).toBe("1:05");
+    expect(formatDuration(899.6)).toBe("15:00");
+    expect(formatDuration(3725)).toBe("1:02:05");
   });
 });

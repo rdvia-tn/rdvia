@@ -73,8 +73,12 @@ export class WhatsAppCloudClient implements ChannelProvider {
     this.fetchFn = config.fetch ?? fetch;
   }
 
-  private async post(phoneNumberId: string, body: Body): Promise<{ status: number; json: unknown }> {
-    const url = `${this.baseUrl}/${this.version}/${encodeURIComponent(phoneNumberId)}/messages`;
+  private async post(
+    phoneNumberId: string,
+    body: Body,
+    edge: "messages" | "calls" = "messages",
+  ): Promise<{ status: number; json: unknown }> {
+    const url = `${this.baseUrl}/${this.version}/${encodeURIComponent(phoneNumberId)}/${edge}`;
     const res = await this.fetchFn(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.config.accessToken}` },
@@ -123,6 +127,19 @@ export class WhatsAppCloudClient implements ChannelProvider {
         message_id: providerMessageId,
       });
       return res.status >= 200 && res.status < 300;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Reject a ringing call or end an ongoing one (Calls API, `action: "reject"` / `"terminate"`):
+   * https://developers.facebook.com/docs/whatsapp/cloud-api/calling/user-initiated-calls
+   */
+  async callAction(from: string, providerCallId: string, action: "reject" | "terminate"): Promise<boolean> {
+    try {
+      const res = await this.post(from, { messaging_product: "whatsapp", call_id: providerCallId, action }, "calls");
+      return res.status >= 200 && res.status < 300 && (res.json as { success?: unknown } | null)?.success === true;
     } catch {
       return false;
     }

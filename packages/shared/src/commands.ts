@@ -119,6 +119,8 @@ export const commandSchema = z.discriminatedUnion("type", [
 
   /** A payment taken after its hold expired (`paid_late`) was refunded by the team outside Rdvia. */
   z.object({ type: z.literal("payment.markRefunded"), ...tenant, paymentId: idSchema }).strict(),
+  /** Short-lived link to play a call recording (owners only; recordings are personal data). */
+  z.object({ type: z.literal("call.recordingUrl"), ...tenant, callId: idSchema }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -138,6 +140,7 @@ export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType
   "invitation.create",
   "invitation.revoke",
   "member.remove",
+  "call.recordingUrl",
   "payment.markRefunded",
 ]);
 
@@ -167,6 +170,8 @@ export interface CommandResults {
     /** Conversations with this client, each with its messages. */
     conversations: Record<string, unknown>[];
     payments: Record<string, unknown>[];
+    /** WhatsApp calls with this client (metadata; transcripts are in the conversations, audio is not exported). */
+    calls: Record<string, unknown>[];
   };
   "client.delete": { ok: true; appointmentsAnonymised: number; conversationsDeleted: number };
   "conversation.reply": { messageId: string };
@@ -177,6 +182,7 @@ export interface CommandResults {
   "invitation.accept": { businessId: string };
   "member.remove": { ok: true };
   "payment.markRefunded": { ok: true };
+  "call.recordingUrl": { url: string; expiresAt: string };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
@@ -202,5 +208,6 @@ export const DOMAIN_ERROR_CODES = [
   "deposit_expired",
   "already_paid",
   "payment_unavailable",
+  "recording_unavailable",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];
