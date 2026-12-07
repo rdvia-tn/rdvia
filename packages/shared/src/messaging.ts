@@ -18,6 +18,8 @@ export const HANDOFF_REASONS = [
   "no_phone_number",
   /** During a call the deposit link could not be sent by message (window closed): the team sends it. */
   "payment_link_not_sent",
+  /** A WhatsApp call nobody answered (calls off, worker busy or failing, caller hung up first): call back. */
+  "missed_call",
   "error",
 ] as const;
 export type HandoffReason = (typeof HANDOFF_REASONS)[number];

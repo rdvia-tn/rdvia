@@ -10,7 +10,7 @@ import {
 import type { CallEvent } from "@rdvia/channels";
 import type { DomainCtx } from "../deps.js";
 import { loadBusiness } from "../domain/schedule.js";
-import { conversationForCall, loadClient } from "../messaging/conversations.js";
+import { conversationForCall, flagMissedCall, loadClient } from "../messaging/conversations.js";
 import { globalPaths, paths, sha256 } from "../paths.js";
 
 export type CallDoc = CallRecord<Timestamp>;
@@ -60,6 +60,8 @@ export async function handleCallEvent(
       });
     }
     await batch.commit();
+    // The caller hung up (or Meta timed out) before the worker answered.
+    if (call?.status === "ringing") await flagMissedCall(ctx, businessId, index.conversationId);
     if (call && (call.status === "ringing" || call.status === "answered")) {
       await ctx.voiceWorker()?.terminate({ callId: id, providerCallId: event.providerCallId, phoneNumberId });
     }
@@ -143,6 +145,7 @@ export async function handleCallEvent(
     endedAt: Timestamp.fromMillis(ctx.now()),
     updatedAt: Timestamp.fromMillis(ctx.now()),
   });
+  await flagMissedCall(ctx, businessId, conversationId);
   ctx.log.warn("call rejected", { callId: id, reason, providerAccepted: rejected });
   return "rejected";
 }

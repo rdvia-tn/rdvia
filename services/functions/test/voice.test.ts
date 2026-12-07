@@ -156,6 +156,8 @@ describe("call webhooks", () => {
       { from: off.phoneNumberId, providerCallId: off.providerCallId, action: "reject" },
     ]);
     expect(await off.callDoc()).toMatchObject({ status: "rejected", rejectReason: "voice_disabled" });
+    // Nobody else hears a Cloud API number ring: the team is asked to call back.
+    expect((await off.conversation()).conv).toMatchObject({ needsAttention: true, handoffReason: "missed_call" });
 
     const none = await setup();
     none.d.setVoice({ worker: false });
@@ -179,10 +181,13 @@ describe("call webhooks", () => {
     await s.terminate();
     expect(s.d.worker.terminates).toHaveLength(1);
 
+    expect((await s.conversation()).conv).toMatchObject({ needsAttention: false });
+
     const missed = await setup();
     await missed.connect();
     await missed.terminate();
     expect(await missed.callDoc()).toMatchObject({ status: "missed" });
+    expect((await missed.conversation()).conv).toMatchObject({ needsAttention: true, handoffReason: "missed_call" });
   });
 });
 
@@ -228,6 +233,7 @@ describe("voiceAgent endpoint", () => {
     await voice(failed.d, { action: "session", callId: failed.callId });
     await voice(failed.d, { action: "end", callId: failed.callId, reason: "error", recordingUploaded: false });
     expect(await failed.callDoc()).toMatchObject({ status: "rejected", rejectReason: "worker_unavailable" });
+    expect((await failed.conversation()).conv).toMatchObject({ needsAttention: true, handoffReason: "missed_call" });
     expect((await voice(failed.d, { action: "answered", callId: failed.callId })).status).toBe(409);
     await failed.terminate();
     expect(await failed.callDoc()).toMatchObject({ status: "rejected" });

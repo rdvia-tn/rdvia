@@ -158,6 +158,20 @@ export async function flag(ctx: DomainCtx, businessId: string, conversationId: s
   ctx.log.warn("conversation flagged", { reason });
 }
 
+/** A call nobody answered: flag the conversation and bring it to the top of the inbox so the team calls back. */
+export async function flagMissedCall(ctx: DomainCtx, businessId: string, conversationId: string) {
+  const now = Timestamp.fromMillis(ctx.now());
+  await paths(ctx.db, businessId)
+    .conversations.doc(conversationId)
+    .update({
+      needsAttention: true,
+      handoffReason: "missed_call" satisfies HandoffReason,
+      lastMessageAt: now,
+      updatedAt: now,
+    });
+  ctx.log.warn("conversation flagged", { reason: "missed_call" });
+}
+
 /**
  * Find or create the client's conversation for a call (ADR-0011), without storing a message. Unlike `storeInbound`,
  * a call never moves `lastInboundAt`: whether a call opens the WhatsApp customer service window is not documented,

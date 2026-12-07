@@ -19,7 +19,14 @@ import type { Deps, DomainCtx } from "../deps.js";
 import { loadBusiness } from "../domain/schedule.js";
 import type { Logger } from "../log.js";
 import type { ToolScope } from "../messaging/agentTools.js";
-import { flag, handoff, loadClient, loadConversation, storeVoiceTurn } from "../messaging/conversations.js";
+import {
+  flag,
+  flagMissedCall,
+  handoff,
+  loadClient,
+  loadConversation,
+  storeVoiceTurn,
+} from "../messaging/conversations.js";
 import { runAgent } from "../messaging/inbound.js";
 import { deliver, recordOutbound } from "../messaging/outbound.js";
 import { globalPaths, paths } from "../paths.js";
@@ -267,7 +274,8 @@ async function end(ctx: DomainCtx, index: VoiceCallDoc, call: CallDoc, req: Extr
         : {}),
       updatedAt: now,
     });
-  if (req.reason === "error") await flag(ctx, index.businessId, index.conversationId, "error");
+  if (call.status === "ringing") await flagMissedCall(ctx, index.businessId, index.conversationId);
+  else if (req.reason === "error") await flag(ctx, index.businessId, index.conversationId, "error");
   ctx.log.info("call closed by worker", { reason: req.reason, recorded: uploaded, turns: call.turns });
   return json(200, { ok: true });
 }
