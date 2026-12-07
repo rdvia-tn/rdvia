@@ -54,8 +54,12 @@ export type PushData =
   | { kind: "attention"; businessId: string; conversationId: string }
   | { kind: "booking"; businessId: string; appointmentId: string };
 
-/** What the server knows about the event, before it is put into words for each device. */
+/** What a push event is about, as stored. Put into words per device language when sent. */
 export type PushContent =
+  { kind: "attention"; reason: HandoffReason | null } | { kind: "booking"; startAt: number; serviceId: string };
+
+/** The words of a push, before translation: booking day, time and service are already formatted. */
+export type PushTextInput =
   { kind: "attention"; reason: HandoffReason | null } | { kind: "booking"; day: string; time: string; service: string };
 
 const ATTENTION_TITLE: Readonly<Record<Language, string>> = {
@@ -104,7 +108,7 @@ const BOOKING_BODY: Readonly<Record<Language, (c: { day: string; time: string; s
 };
 
 /** Title and body of a push in the device's language. */
-export function pushText(language: Language, content: PushContent): { title: string; body: string } {
+export function pushText(language: Language, content: PushTextInput): { title: string; body: string } {
   if (content.kind === "attention") {
     const reasons = ATTENTION_REASON[language];
     return {
