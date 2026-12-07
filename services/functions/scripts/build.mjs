@@ -1,7 +1,16 @@
 #!/usr/bin/env node
 // Bundles the functions with esbuild into dist/index.js (workspace packages, zod and luxon inlined) and writes
 // dist/package.json with only the runtime dependencies Cloud Build must install. firebase.json deploys dist/.
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { context, build } from "esbuild";
 
 const root = new URL("..", import.meta.url);
@@ -31,6 +40,21 @@ writeFileSync(
     2,
   ) + "\n",
 );
+
+// Parameters and emulator secrets are read from the functions source dir (dist/): copy .env, .env.<project> and
+// .env.local; for the emulator, .secret.local (git-ignored) or else the committed dev placeholders. firebase.json
+// keeps .secret.local and .env.local out of deploys.
+const fromRoot = (name) => new URL(name, root);
+for (const name of readdirSync(root)) {
+  if (/^\.env(\..+)?$/.test(name) && !name.endsWith(".example")) copyFileSync(fromRoot(name), fromRoot(`dist/${name}`));
+}
+const fallbacks = [
+  [".secret.local", ".secret.local.example"],
+  [".env.local", ".env.local.example"],
+];
+for (const [target, example] of fallbacks) {
+  if (!existsSync(fromRoot(target))) copyFileSync(fromRoot(example), fromRoot(`dist/${target}`));
+}
 
 const options = {
   entryPoints: [new URL("src/index.ts", root).pathname],

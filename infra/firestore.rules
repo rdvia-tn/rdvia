@@ -48,6 +48,41 @@ service cloud.firestore {
       match /slotLocks/{lockId} {
         allow read, write: if false;  // server only (double-booking guard)
       }
+
+      // WhatsApp conversations and their messages: the inbox. Written by the webhook pipeline and the `api`
+      // function (staff replies), read by every member (staff answer clients too).
+      match /conversations/{conversationId} {
+        allow read: if isMember(businessId);
+        allow write: if false;
+
+        match /messages/{messageId} {
+          allow read: if isMember(businessId);
+          allow write: if false;
+        }
+      }
+      match /conversationKeys/{key} {
+        allow read, write: if false;  // server only: hashed client identifier -> conversation
+      }
+      // Staff invitations: owners manage the team. Holds only a hash of the link token.
+      match /invitations/{invitationId} {
+        allow read: if isOwner(businessId);
+        allow write: if false;
+      }
+    }
+
+    // Server-only messaging plumbing (no client access): number routing, webhook idempotency, provider message
+    // index and dead letters. Listed explicitly; the catch-all below denies them too.
+    match /whatsappNumbers/{id} {
+      allow read, write: if false;
+    }
+    match /webhookEvents/{id} {
+      allow read, write: if false;
+    }
+    match /providerMessages/{id} {
+      allow read, write: if false;
+    }
+    match /deadLetters/{id} {
+      allow read, write: if false;
     }
 
     // Deny everything else.

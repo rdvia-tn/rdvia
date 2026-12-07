@@ -7,7 +7,16 @@ import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "
 
 const A = "bizA";
 const B = "bizB";
-const SUBCOLLECTIONS = ["members", "services", "staff", "exceptions", "clients", "appointments"];
+const SUBCOLLECTIONS = [
+  "members",
+  "services",
+  "staff",
+  "exceptions",
+  "clients",
+  "appointments",
+  "conversations",
+];
+const SERVER_ONLY_TOP_LEVEL = ["whatsappNumbers", "webhookEvents", "providerMessages", "deadLetters"];
 let env;
 
 beforeAll(async () => {
@@ -25,10 +34,12 @@ beforeEach(async () => {
     const db = ctx.firestore();
     for (const biz of [A, B]) {
       await setDoc(doc(db, "businesses", biz), { name: biz });
-      for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks"]) {
+      for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks", "conversationKeys", "invitations"]) {
         await setDoc(doc(db, "businesses", biz, sub, "doc1"), { v: 1 });
       }
+      await setDoc(doc(db, "businesses", biz, "conversations", "doc1", "messages", "m1"), { v: 1 });
     }
+    for (const top of SERVER_ONLY_TOP_LEVEL) await setDoc(doc(db, top, "doc1"), { businessId: A });
   });
 });
 
@@ -94,7 +105,51 @@ describe("audit log", () => {
   });
 });
 
+describe("conversation messages", () => {
+  const messages = (db, biz = A) => collection(db, "businesses", biz, "conversations", "doc1", "messages");
+  test("owner and staff can read the messages of their business", async () => {
+    for (const db of [owner(), staff()]) {
+      await assertSucceeds(getDocs(messages(db)));
+      await assertSucceeds(getDoc(doc(messages(db), "m1")));
+    }
+  });
+  test("other tenants and anonymous users cannot read", async () => {
+    await assertFails(getDocs(messages(ownerOfB())));
+    await assertFails(getDoc(doc(messages(anon()), "m1")));
+  });
+  test("nobody can write a message from a client (replies go through the api function)", async () => {
+    await assertFails(setDoc(doc(messages(owner()), "new"), { text: "hi" }));
+    await assertFails(updateDoc(doc(messages(staff()), "m1"), { text: "edited" }));
+    await assertFails(deleteDoc(doc(messages(owner()), "m1")));
+  });
+});
+
+describe("invitations", () => {
+  test("only owners of the business can read", async () => {
+    await assertSucceeds(getDocs(collection(owner(), "businesses", A, "invitations")));
+    await assertFails(getDocs(collection(staff(), "businesses", A, "invitations")));
+    await assertFails(getDoc(doc(ownerOfB(), "businesses", A, "invitations", "doc1")));
+    await assertFails(getDoc(doc(noClaims(), "businesses", A, "invitations", "doc1")));
+  });
+  test("no client writes", async () => {
+    await assertFails(setDoc(doc(owner(), "businesses", A, "invitations", "new"), { role: "staff" }));
+    await assertFails(updateDoc(doc(owner(), "businesses", A, "invitations", "doc1"), { status: "accepted" }));
+  });
+});
+
 describe("server-only data", () => {
+  test("conversation keys are not readable or writable by clients", async () => {
+    await assertFails(getDocs(collection(owner(), "businesses", A, "conversationKeys")));
+    await assertFails(getDoc(doc(staff(), "businesses", A, "conversationKeys", "doc1")));
+    await assertFails(setDoc(doc(owner(), "businesses", A, "conversationKeys", "x"), { a: 1 }));
+  });
+  test.each(SERVER_ONLY_TOP_LEVEL)("%s is closed to every client", async (top) => {
+    for (const db of [owner(), staff(), noClaims(), anon()]) {
+      await assertFails(getDoc(doc(db, top, "doc1")));
+      await assertFails(getDocs(collection(db, top)));
+      await assertFails(setDoc(doc(db, top, "x"), { businessId: A }));
+    }
+  });
   test("slot locks are not readable or writable by clients", async () => {
     await assertFails(getDocs(collection(owner(), "businesses", A, "slotLocks")));
     await assertFails(setDoc(doc(owner(), "businesses", A, "slotLocks", "x"), { a: 1 }));
@@ -108,5 +163,8 @@ describe("server-only data", () => {
 
 test("fixture sanity: rules file mentions every tenant subcollection", () => {
   const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
-  for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks"]) expect(rules).toContain(`/${sub}/`);
+  for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks", "conversationKeys", "invitations", "messages"]) {
+    expect(rules).toContain(`/${sub}/`);
+  }
+  for (const top of SERVER_ONLY_TOP_LEVEL) expect(rules).toContain(`/${top}/`);
 });

@@ -126,7 +126,7 @@
       "codebase": "default",
       "runtime": "nodejs24",
       "predeploy": ["pnpm --filter @rdvia/functions build"],
-      "ignore": ["node_modules"]
+      "ignore": ["node_modules", ".secret.local", ".env.local"]
     }
   ],
   "emulators": {
@@ -142,6 +142,10 @@
     "firestore": {
       "host": "127.0.0.1",
       "port": 8080
+    },
+    "tasks": {
+      "host": "127.0.0.1",
+      "port": 9499
     },
     "hosting": {
       "host": "127.0.0.1",

@@ -1,108 +1,20 @@
 // Integration tests for the command API against the Firestore + Auth emulators (run via `pnpm test`).
-import { randomUUID } from "node:crypto";
-import { getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import type { HttpsError } from "firebase-functions/https";
-import { DateTime } from "luxon";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Caller, Deps } from "../src/deps.js";
-import { dispatch } from "../src/dispatch.js";
 import { checkHealth } from "../src/health.js";
-import type { Logger } from "../src/log.js";
-
-if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
-  throw new Error("Run inside `firebase emulators:exec --only firestore,auth` (see package.json test script)");
-}
-
-const app = getApps()[0] ?? initializeApp({ projectId: "demo-rdvia" });
-const db = getFirestore(app);
-const auth = getAuth(app);
-
-const TZ = "Africa/Tunis";
-const at = (iso: string) => DateTime.fromISO(iso, { zone: TZ }).toMillis();
-const isoAt = (local: string) => new Date(at(local)).toISOString();
-// Sunday 2026-12-06 08:00 Tunis; Monday 2026-12-07 is a working day in the default hours.
-const NOW = at("2026-12-06T08:00");
-
-const noop = (): void => undefined;
-const silent: Logger = { debug: noop, info: noop, warn: noop, error: noop, with: () => silent };
-const deps: Deps = { db, auth, now: () => NOW, newId: () => db.collection("_").doc().id };
-
-async function newUser(): Promise<Caller> {
-  const user = await auth.createUser({ email: `${randomUUID()}@example.test`, password: "secret123" });
-  return { uid: user.uid, email: user.email ?? null };
-}
-
-const call = <T = Record<string, unknown>>(caller: Caller | null, data: unknown) =>
-  dispatch(deps, caller, data, randomUUID(), silent) as Promise<T>;
-
-async function expectError(p: Promise<unknown>, code: string, domainCode?: string) {
-  try {
-    await p;
-  } catch (e) {
-    const err = e as HttpsError;
-    expect(err.code).toBe(code);
-    if (domainCode) expect((err.details as { code?: string }).code).toBe(domainCode);
-    return err;
-  }
-  throw new Error(`expected ${code}`);
-}
-
-const client = { name: "Sami", phone: "+21620123456", preferredLanguage: "ar", consent: { whatsapp: true } } as const;
-
-/** A business with one 30-min cleaning (+10 min buffer) and one staff member. */
-async function setupBusiness() {
-  const owner = await newUser();
-  const { businessId } = await call<{ businessId: string }>(owner, {
-    type: "business.create",
-    profile: { name: "Cabinet El Menzah", type: "dentist", defaultLanguage: "fr" },
-  });
-  const { serviceId } = await call<{ serviceId: string }>(owner, {
-    type: "service.upsert",
-    businessId,
-    service: {
-      name: { fr: "Détartrage" },
-      durationMin: 30,
-      bufferMin: 10,
-      priceMillimes: 60_000,
-      deposit: { type: "none" },
-      active: true,
-    },
-  });
-  const { staffId } = await call<{ staffId: string }>(owner, {
-    type: "staff.upsert",
-    businessId,
-    staff: { name: "Dr Amel", serviceIds: [serviceId], hours: null, active: true },
-  });
-  return { owner, businessId, serviceId, staffId };
-}
-
-const book = (
-  caller: Caller,
-  b: Awaited<ReturnType<typeof setupBusiness>>,
-  local: string,
-  phone: string = client.phone,
-) =>
-  call<{ appointmentId: string; clientId: string }>(caller, {
-    type: "appointment.create",
-    businessId: b.businessId,
-    serviceId: b.serviceId,
-    staffId: b.staffId,
-    startAt: isoAt(local),
-    reasonCategory: "cleaning",
-    client: { ...client, phone },
-  });
-
-async function addStaffMember(businessId: string) {
-  const staff = await newUser();
-  await db.doc(`businesses/${businessId}/members/${staff.uid}`).set({
-    role: "staff",
-    email: staff.email,
-    createdAt: Timestamp.now(),
-  });
-  return staff;
-}
+import {
+  addStaffMember,
+  auth,
+  book,
+  call,
+  client,
+  db,
+  deps,
+  expectError,
+  isoAt,
+  newUser,
+  setupBusiness,
+  TZ,
+} from "./helpers.js";
 
 describe("authentication and validation", () => {
   it("rejects anonymous callers", async () => {

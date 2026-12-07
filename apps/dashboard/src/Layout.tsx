@@ -7,10 +7,15 @@ import { Button, cx } from "./components/ui";
 
 const LINKS = [
   { to: "/agenda", key: "nav.agenda" },
+  { to: "/inbox", key: "nav.inbox" },
   { to: "/services", key: "nav.services" },
   { to: "/staff", key: "nav.staff" },
   { to: "/hours", key: "nav.hours" },
+  { to: "/team", key: "nav.team" },
 ] as const;
+
+/** Pages every member sees; the others are owner-only. */
+const MEMBER_LINKS = new Set<string>(["/agenda", "/inbox"]);
 
 export function Layout() {
   const { t } = useTranslation();
@@ -32,7 +37,7 @@ export function Layout() {
           </div>
           <nav aria-label={t("nav.main")} className="order-last w-full sm:order-none sm:w-auto">
             <ul className="flex gap-1 overflow-x-auto">
-              {LINKS.filter((l) => role === "owner" || l.to === "/agenda").map((link) => (
+              {LINKS.filter((l) => role === "owner" || MEMBER_LINKS.has(l.to)).map((link) => (
                 <li key={link.to}>
                   <NavLink
                     to={link.to}

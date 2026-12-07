@@ -59,3 +59,12 @@ export const MILLIMES_PER_DINAR = 1000;
 /** ISO weekday numbers, 1 = Monday … 7 = Sunday (Luxon convention). */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
+
+/**
+ * Businesses one account may belong to (any role). Roles are mirrored in the `r` custom claim, and custom claims
+ * are limited to 1000 bytes (https://firebase.google.com/docs/auth/admin/custom-claims).
+ */
+export const MAX_MEMBERSHIPS_PER_USER = 10;
+
+/** How long a staff invitation link stays valid. */
+export const INVITATION_TTL_DAYS = 7;

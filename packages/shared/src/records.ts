@@ -1,4 +1,5 @@
 import type { AppointmentStatus, BusinessType, Channel, Language, ReasonCategory, Role } from "./constants.js";
+import type { ConversationMode, HandoffReason, MessageDirection, OutboundStatus } from "./messaging.js";
 import type {
   BusinessSettings,
   DepositRule,
@@ -23,6 +24,14 @@ import type {
  *   businesses/{businessId}/appointments/{appointmentId}
  *   businesses/{businessId}/slotLocks/{staffId}_{yyyyMMddHHmm}   (server only)
  *   businesses/{businessId}/auditLog/{entryId}                  (server only, owners read)
+ *   businesses/{businessId}/conversations/{conversationId}
+ *   businesses/{businessId}/conversations/{conversationId}/messages/{messageId}
+ *   businesses/{businessId}/conversationKeys/{sha256(client key)} (server only: client → conversation)
+ *   businesses/{businessId}/invitations/{invitationId}          (owners read)
+ *   whatsappNumbers/{phoneNumberId}                             (server only: WhatsApp number → business)
+ *   webhookEvents/{sha256(provider event id)}                   (server only: idempotency + task payload)
+ *   providerMessages/{sha256(wamid)}                            (server only: outbound wamid → message)
+ *   deadLetters/{id}                                            (server only: tasks that exhausted retries)
  *   waitlist/{e164}                                             (landing page, create only)
  */
 export const COLLECTIONS = {
@@ -35,6 +44,14 @@ export const COLLECTIONS = {
   appointments: "appointments",
   slotLocks: "slotLocks",
   auditLog: "auditLog",
+  conversations: "conversations",
+  messages: "messages",
+  conversationKeys: "conversationKeys",
+  invitations: "invitations",
+  whatsappNumbers: "whatsappNumbers",
+  webhookEvents: "webhookEvents",
+  providerMessages: "providerMessages",
+  deadLetters: "deadLetters",
   waitlist: "waitlist",
 } as const;
 
@@ -49,6 +66,8 @@ export interface BusinessRecord<T> {
   /** True once the owner finished onboarding (services, staff, hours). */
   onboarded: boolean;
   ownerUid: string;
+  /** WhatsApp number connected by Rdvia (`infra/scripts/link-whatsapp-number.mjs`), or absent. */
+  whatsapp?: { phoneNumberId: string; displayPhone: string } | null;
   createdAt: T;
   updatedAt: T;
 }
@@ -108,4 +127,122 @@ export interface AuditLogRecord<T> {
   target: { type: string; id: string };
   correlationId: string;
   at: T;
+}
+
+/**
+ * One client's thread on a channel. Created by the webhook pipeline on the first inbound message. The client is
+ * identified by phone number when WhatsApp sends one (`wa_id`), and by the business-scoped user id otherwise
+ * (users with a WhatsApp username may not expose their number).
+ */
+export interface ConversationRecord<T> {
+  channel: "whatsapp";
+  /** E.164 phone number, when known. */
+  clientPhone: string | null;
+  /** WhatsApp business-scoped user id (BSUID), when sent. */
+  clientUserId: string | null;
+  /** WhatsApp profile name, as shown to the business. */
+  profileName: string | null;
+  /** Linked client record once the client booked, else null. */
+  clientId: string | null;
+  mode: ConversationMode;
+  /** Set when the AI hands off or a message could not be handled; cleared when a member takes over or replies. */
+  needsAttention: boolean;
+  handoffReason: HandoffReason | null;
+  /** Anchor of the 24-hour customer service window. */
+  lastInboundAt: T | null;
+  /** Id of the last inbound message: a task only answers if no newer message arrived (debounce). */
+  lastInboundMessageId: string | null;
+  lastMessageAt: T;
+  lastMessagePreview: string;
+  lastMessageDirection: MessageDirection;
+  /** Inbound messages since a member last opened the conversation. */
+  unreadCount: number;
+  createdAt: T;
+  updatedAt: T;
+}
+
+export type MessageSender = { type: "client" } | { type: "ai" } | { type: "member"; uid: string } | { type: "system" };
+
+export interface MessageRecord<T> {
+  direction: MessageDirection;
+  sender: MessageSender;
+  /** `unsupported`: an inbound type Rdvia does not handle yet (image, audio, …); only its type is kept. */
+  kind: "text" | "template" | "unsupported";
+  text: string | null;
+  template: { name: string; language: string; params: string[] } | null;
+  /** Original WhatsApp type for unsupported messages (e.g. `image`). */
+  providerType: string | null;
+  /** Inbound: `received`; outbound: delivery status from the provider. */
+  status: "received" | OutboundStatus;
+  error: { code: string; title: string } | null;
+  createdAt: T;
+  updatedAt: T;
+  /** Firestore TTL deletes the message after this time (MESSAGE_RETENTION_DAYS). */
+  expireAt: T;
+}
+
+export interface InvitationRecord<T> {
+  role: "staff";
+  /** Optional: when set, only an account with this email can accept. Lower-cased. */
+  email: string | null;
+  /** SHA-256 (hex) of the secret token in the invitation link. The token itself is never stored. */
+  tokenHash: string;
+  status: "pending" | "accepted" | "revoked";
+  createdBy: string;
+  acceptedBy: string | null;
+  expiresAt: T;
+  createdAt: T;
+  updatedAt: T;
+}
+
+/** Server-only routing: which business a WhatsApp phone number id belongs to. */
+export interface WhatsAppNumberRecord<T> {
+  businessId: string;
+  displayPhone: string;
+  createdAt: T;
+}
+
+/** Normalised inbound WhatsApp message, stored by the webhook and processed by the `processInbound` task. */
+export interface InboundMessageEvent {
+  /** Provider message id (wamid). Stored, never logged. */
+  providerMessageId: string;
+  /** Sender phone number in E.164, when WhatsApp sends it. */
+  fromPhone: string | null;
+  fromUserId: string | null;
+  profileName: string | null;
+  /** Epoch ms from the provider timestamp. */
+  sentAt: number;
+  type: string;
+  text: string | null;
+}
+
+export interface WebhookEventRecord<T> {
+  provider: "whatsapp";
+  kind: "message";
+  businessId: string;
+  phoneNumberId: string;
+  message: InboundMessageEvent;
+  status: "queued" | "done" | "dead";
+  receivedAt: T;
+  updatedAt: T;
+  expireAt: T;
+}
+
+/** Server-only index from a provider message id (hashed) to the stored outbound message, for status webhooks. */
+export interface ProviderMessageRecord<T> {
+  businessId: string;
+  conversationId: string;
+  messageId: string;
+  createdAt: T;
+  expireAt: T;
+}
+
+/** A task that failed on its last allowed attempt. Reviewed by the team; payload holds ids only. */
+export interface DeadLetterRecord<T> {
+  queue: string;
+  payload: Record<string, string>;
+  error: string;
+  attempts: number;
+  correlationId: string;
+  createdAt: T;
 }
