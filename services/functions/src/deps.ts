@@ -80,6 +80,8 @@ export interface Deps {
 export interface Caller {
   uid: string;
   email: string | null;
+  /** When the user last signed in (ID token `auth_time`, epoch seconds). Destructive commands need it recent. */
+  authTime?: number;
 }
 
 export type Actor = { type: "member"; uid: string } | { type: "ai" } | { type: "system" };

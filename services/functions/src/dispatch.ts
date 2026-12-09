@@ -12,6 +12,7 @@ import {
   updateProfile,
 } from "./handlers/business.js";
 import { deleteClient, exportClient } from "./handlers/clients.js";
+import { deleteAccount, deleteBusiness, transferOwnership } from "./handlers/account.js";
 import { callRecordingUrl } from "./handlers/calls.js";
 import { registerDevice, setNotifications, unregisterDevice } from "./handlers/devices.js";
 import { markPaymentRefunded } from "./handlers/payments.js";
@@ -45,6 +46,9 @@ const handlers: Handlers = {
   "invitation.revoke": revokeInvitation,
   "invitation.accept": acceptInvitation,
   "member.remove": removeMember,
+  "business.transferOwnership": transferOwnership,
+  "business.delete": deleteBusiness,
+  "account.delete": deleteAccount,
   "payment.markRefunded": markPaymentRefunded,
   "call.recordingUrl": callRecordingUrl,
   "device.register": registerDevice,
