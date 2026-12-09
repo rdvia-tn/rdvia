@@ -10,6 +10,7 @@ import { doc, type Timestamp } from "firebase/firestore";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { DeleteAccount } from "../../components/DeleteAccount";
 import { LanguagePicker } from "../../components/LanguagePicker";
 import { Banner, Button, Muted, colors, styles } from "../../components/ui";
 import { withBusiness } from "../../components/withBusiness";
@@ -107,6 +108,10 @@ function SettingsScreen({ b }: { b: LoadedBusiness }) {
         <Muted>{t("mobile.settings.signedInAs", { email })}</Muted>
         <Button label={t("mobile.settings.signOut")} variant="secondary" onPress={() => void signOut()} />
         <Muted>{`Rdvia ${Constants.expoConfig?.version ?? ""}`}</Muted>
+      </Section>
+
+      <Section title={t("mobile.settings.deleteAccount")}>
+        <DeleteAccount />
       </Section>
     </ScrollView>
   );
