@@ -21,7 +21,7 @@ Task failures on the last retry write `deadLetters/{id}` (30-day TTL) and log `d
 
 ## Layout
 
-- `src/dispatch.ts`, `src/handlers/`: command API (appointments, business, config, clients, conversations, team)
+- `src/dispatch.ts`, `src/handlers/`: command API (appointments, business, config, clients, conversations, team, account: transfer and deletion, ADR-0014)
 - `src/domain/`: booking rules on Firestore (book, reschedule, change status, availability), reminders and deposits, shared by commands, agent tools and tasks
 - `src/payments/`: payment webhook and the `processPayment` task
 - `src/messaging/`: webhook, inbound storage, task handler, outbound delivery, statuses, agent context and tools

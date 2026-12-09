@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3), WhatsApp voice calls (`voiceAgent` + the Pipecat worker in `services/voice`, Phase 4), the Expo owner app with push through the Expo Push Service (`apps/mobile`, `pushOnAttention`, `pushOnBooking`, `sendPush`, Phase 5), production readiness (Terraform monitoring/SLOs/backups in `infra/terraform`, staging-first `deploy.yml` with smoke tests, `api` rate limits, runbooks, privacy register, Phase 6). See `README.md`, `docs/architecture.md` and `docs/adr/`.
+Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3), WhatsApp voice calls (`voiceAgent` + the Pipecat worker in `services/voice`, Phase 4), the Expo owner app with push through the Expo Push Service (`apps/mobile`, `pushOnAttention`, `pushOnBooking`, `sendPush`, Phase 5), production readiness (Terraform monitoring/SLOs/backups in `infra/terraform`, staging-first `deploy.yml` with smoke tests, `api` rate limits, runbooks, privacy register, Phase 6), pilot launch (account and business deletion, ownership transfer, on-time reminder SLO, deploys on WIF, pilot onboarding kit in `infra/whatsapp` + `docs/runbooks/pilot-onboarding.md`, Phase 7). See `README.md`, `docs/architecture.md` and `docs/adr/`.
 
 ## Layout
 
@@ -42,4 +42,6 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - `pnpm lint` / `pnpm typecheck` / `pnpm check` / `pnpm build` / `pnpm format:check`
 - `cd infra/terraform && terraform init -backend=false && terraform test`: Terraform checks (no credentials). `terraform apply` against a real project: ask first.
 - `pnpm --filter @rdvia/infra smoke -- --project <id>`: read-only smoke tests of a deployed environment
+- `pnpm --filter @rdvia/infra pilot-readiness -- --project <id> --business <businessId> [--waba <id>]`: read-only readiness check of a pilot business
+- `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`: WhatsApp template status (`--submit --yes` sends missing ones to Meta for review: ask first on prod)
 - One package: `pnpm --filter @rdvia/<name> <task>`

@@ -279,6 +279,18 @@ sequenceDiagram
 
 The agent tools call the same domain functions with `businessId` and the client taken from the conversation.
 
+## Account lifecycle (Built, Phase 7)
+
+Three `api` commands, each requiring a sign-in less than 5 minutes old (ID token `auth_time`; clients reauthenticate with the password first) and rate-limited to 5 per hour (ADR-0014):
+
+| Command                      | Who        | Effect                                                                                                                                                                                                |
+| ---------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `business.transferOwnership` | owner      | a staff member becomes owner and the owner becomes staff (one transaction, audit entry), claims updated                                                                                               |
+| `business.delete`            | owner      | after typing the business name: number routing, recordings, root collections that reference the business, then `businesses/{id}` recursively; every member's claims cleared, other members signed out |
+| `account.delete`             | any member | refused while the caller owns a business; removes memberships (audit `member.leave`), push devices and the Auth user                                                                                  |
+
+The dashboard's Account page and the mobile app's settings call them. Onboarding a pilot business: [docs/runbooks/pilot-onboarding.md](runbooks/pilot-onboarding.md).
+
 ## Cross-cutting rules
 
 **Privacy (Organic Law 2004-63, INPDP).** Store the minimum: phone, name if given, language, consent, appointments with a reason category only (no medical details). Record consent with time and source. Support per-client export and deletion. Cross-border hosting and the LLM API are open legal questions to confirm before real client data (ADR-0003).
