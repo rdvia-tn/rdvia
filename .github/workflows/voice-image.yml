@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 30
     environment: staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Log in to Artifact Registry
         # JSON key login: https://cloud.google.com/artifact-registry/docs/docker/authentication#json-key
         env:
