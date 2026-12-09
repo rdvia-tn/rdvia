@@ -1,0 +1,13 @@
+# Copy to envs/prod.tfvars (untracked: it holds email addresses and the billing account id).
+environment        = "prod"
+project_id         = "rdvia-b824f"
+firestore_location = "<location shown in Firestore console, e.g. eur3>"
+alert_emails       = ["<you@example.com>"]
+
+enable_pitr                  = true
+daily_backup_retention_days  = 7
+weekly_backup_retention_days = 56
+
+# voice_worker_host  = "voice.example.com"
+# billing_account_id = "XXXXXX-XXXXXX-XXXXXX"
+# monthly_budget     = 50

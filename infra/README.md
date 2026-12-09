@@ -6,10 +6,12 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 
 - `firestore.rules`: Firestore security rules, deny by default: `waitlist` create-only from the landing page; members of a business read its documents under `businesses/{businessId}` (owners only for `auditLog`, nobody for `slotLocks`); no client writes there (writes go through the `api` function, ADR-0006)
 - `firestore.indexes.json`: composite indexes
-- `tests/waitlist.rules.test.mjs`, `tests/tenant.rules.test.mjs`: rules tests for every collection on the Firestore emulator (Vitest)
+- `tests/waitlist.rules.test.mjs`, `tests/tenant.rules.test.mjs`, `tests/storage.rules.test.mjs`: rules tests for every collection on the Firestore emulator (Vitest)
 - `scripts/dev-config.mjs`: writes `firebase.dev.json` (git-ignored) for `pnpm dev`: `firebase.json` + the local emulators (Firestore, Auth, Functions) in each Hosting site's CSP
 - `scripts/export-waitlist.mjs`: export `waitlist` to CSV
 - `scripts/link-whatsapp-number.mjs`: connect a WhatsApp phone number id to a business (routing for the webhook)
+- `scripts/smoke.mjs`, `scripts/smoke-checks.mjs`: read-only smoke tests of a deployed environment (`tests/smoke.test.mjs`)
+- `terraform/`: monitoring, SLOs, alerts, Firestore PITR, backups and TTL ([README](terraform/README.md), ADR-0013)
 - `package.json`: pins `firebase-tools`, `firebase-admin`, `firebase` and `@firebase/rules-unit-testing`
 
 ## Commands (from the repo root)
@@ -59,10 +61,11 @@ The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) a
 ## Deploy (CI/CD)
 
 - `.github/workflows/firebase-hosting-pr.yml`: on every PR, CI (`ci.yml`: format, lint, typecheck, checks, tests incl. Firestore rules, build), then a Hosting **preview channel** of the `landing` target (expires after 7 days, URL posted as a PR comment). Skipped for PRs from forks.
-- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then `firebase deploy --only firestore:rules` and Hosting **live** for the `landing` target only (no dashboard or functions deploy yet).
+- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then Hosting **live** for the `landing` target. It also deploys `firestore:rules` to `FIREBASE_PROJECT_ID`, but only while `FUNCTIONS_PROD_PROJECT_ID` is unset. Once the production pipeline is set up, rules ship with the functions (below), so production rules never run ahead of production code.
 - Both stamp `?v=__VERSION__` in `apps/landing/index.html`, `script.js` and `firebase-client.js` with the commit SHA, so CSS/JS/SVG can be cached for a year (`immutable`) while `index.html` is `no-cache`.
 - Deploy jobs are skipped until `FIREBASE_PROJECT_ID` is set, so the tests still run before then.
-- `.github/workflows/deploy-functions.yml`: functions and Firestore indexes, see [Functions deploy](#functions-deploy).
+- `.github/workflows/deploy.yml`: the platform (functions, rules, indexes, Storage rules, dashboard) to staging, then to production on request, with smoke tests. See [Deploy pipeline](#deploy-pipeline).
+- `.github/workflows/terraform.yml`: monitoring, SLOs, backups and Firestore settings (`infra/terraform`). Manual: it plans, and applies only when asked. See [infra/terraform/README.md](terraform/README.md).
 
 GitHub settings (**Settings → Secrets and variables → Actions**):
 
@@ -91,16 +94,56 @@ Today only prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Creating
 3. Set the secrets per project: `firebase functions:secrets:set <NAME> --project <projectId>` for each name in `services/functions/.secret.local.example`.
 4. Dashboard: one Firebase web app per project; its `VITE_*` values go in CI variables or a git-ignored `.env.<mode>.local`.
 
-### Functions deploy
+### Deploy pipeline
 
-`.github/workflows/deploy-functions.yml` deploys `functions` and `firestore:indexes`:
+`.github/workflows/deploy.yml` (ADR-0013) deploys one project per run:
 
-- **staging**: on push to `main`, once the repository variable `FUNCTIONS_STAGING_PROJECT_ID` is set;
-- **production**: manual run (Actions → Deploy functions → Run workflow → production), once `FUNCTIONS_PROD_PROJECT_ID` is set, from `main` only.
+- `functions`, `firestore:rules`, `firestore:indexes`;
+- `storage` when the environment variable `DEPLOY_STORAGE_RULES` is `true`. The default bucket must exist first (Phase 4 setup).
+- `hosting:dashboard` when `DASHBOARD_SITE` is set. The run maps the `dashboard` target to that site with `firebase target:apply`, so `.firebaserc` needs no entry per project.
 
-Each job runs in a GitHub environment (`staging`, `production`) that holds its own `FIREBASE_SERVICE_ACCOUNT` secret, so production can require a reviewer (**Settings → Environments → production → Required reviewers**). The job fails early if `services/functions/.env.<projectId>` is missing.
+Targets:
 
-IAM for the functions deploy account: Firebase documents **Cloud Functions Admin** (`roles/cloudfunctions.admin`) plus **Service Account User** (`roles/iam.serviceAccountUser`) ([Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions#functions), [Cloud Functions roles](https://cloud.google.com/functions/docs/reference/iam/roles)), on top of the Service Usage roles above. Those pages do not list the roles for the other resources this deploy touches (Secret Manager secrets, Cloud Scheduler jobs for `sweep`, Cloud Tasks queues, Firestore indexes). Do the **first** functions deploy of each project by hand as an owner (it enables the APIs and creates the queues and the scheduler job), then check in the IAM console which roles the CI account is missing before switching it on. Not verified here: confirm against the Google Cloud docs for each product.
+- **staging**: on every push to `main`, once the repository variable `FUNCTIONS_STAGING_PROJECT_ID` is set;
+- **production**: manual run (Actions → Deploy → Run workflow → production), once `FUNCTIONS_PROD_PROJECT_ID` is set, from `main` only.
+
+After the deploy, `infra/scripts/smoke.mjs` checks the live endpoints. It tries three times, 30 s apart, then fails the run. The checks:
+
+- `/health` answers 200;
+- the WhatsApp webhook refuses a wrong verify token and an unsigned POST;
+- the payment and voice endpoints refuse unsigned POSTs;
+- `api` refuses an anonymous command;
+- the dashboard is served with its CSP.
+
+The checks write nothing. Run them by hand with `pnpm --filter @rdvia/infra smoke -- --project <projectId>`, or against the emulator with `--base http://127.0.0.1:5001/demo-rdvia/europe-west1`.
+
+**Promotion**:
+
+1. merge to `main`;
+2. staging deploys and passes its smoke tests;
+3. check staging by hand (dashboard, one simulated WhatsApp conversation);
+4. run the workflow for `production`, which a required reviewer approves;
+5. production runs the same smoke tests.
+
+**Rollback**: revert the commit on `main`, which redeploys staging, then run production again. Firestore data is not rolled back: see `docs/runbooks/restore.md`.
+
+GitHub settings per environment (**Settings → Environments → staging / production**):
+
+| Kind     | Name                                                                                                                               | Value                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Secret   | `FIREBASE_SERVICE_ACCOUNT`                                                                                                         | that project's deploy service account JSON key                           |
+| Variable | `DASHBOARD_SITE`                                                                                                                   | Hosting site id of the dashboard (e.g. `rdvia-staging-dashboard`)        |
+| Variable | `DEPLOY_STORAGE_RULES`                                                                                                             | `true` once the default Storage bucket exists                            |
+| Variable | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_APPCHECK_SITE_KEY` | the dashboard web app config (public, see `apps/dashboard/.env.example`) |
+
+Also set **required reviewers** on `production`. The job fails early if `services/functions/.env.<projectId>` is missing, or if `VITE_FIREBASE_PROJECT_ID` is not the project being deployed.
+
+IAM for the deploy account:
+
+- Firebase documents **Cloud Functions Admin** (`roles/cloudfunctions.admin`) and **Service Account User** (`roles/iam.serviceAccountUser`) ([Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions#functions), [Cloud Functions roles](https://cloud.google.com/functions/docs/reference/iam/roles)).
+- Add the Hosting, Rules and Service Usage roles listed above. Firebase Rules Admin releases both Firestore and Storage rules.
+- Those pages do not list the roles for the other resources this deploy touches: Secret Manager secrets, Cloud Scheduler jobs for `sweep`, Cloud Tasks queues and Firestore indexes. Do the **first** deploy of each project by hand as an owner. It enables the APIs and creates the queues and the scheduler job. Then check in the IAM console which roles the CI account is missing before you switch it on.
+- Not verified here: confirm against the Google Cloud docs for each product.
 
 Manual deploy from your machine (after `firebase login`):
 
@@ -152,7 +195,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
 5. **Deploy the functions and indexes** (prod only with approval): `firebase deploy --only functions,firestore:indexes --project <project>`. The first deploy of a task queue function creates the Cloud Tasks queue. The deploy service account then also needs the Functions, Cloud Tasks and Secret Manager roles listed in the [Firebase docs](https://firebase.google.com/docs/functions/task-functions).
 6. **Webhook**: in the Meta app, set the callback URL to the `whatsappWebhook` URL printed by the deploy, the verify token from step 3, and subscribe to the `messages` field ([create a webhook endpoint](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint)).
 7. **Link the number** to the business: `GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> pnpm --filter @rdvia/infra link-whatsapp <businessId> <phoneNumberId> <+216…> --yes`.
-8. **Retention**: create TTL policies on the `expireAt` field for the `messages` collection group, `webhookEvents` and `providerMessages` ([TTL docs](https://firebase.google.com/docs/firestore/ttl)), e.g. `gcloud firestore fields ttls update expireAt --collection-group=messages --enable-ttl --project <project>`.
+8. **Retention**: TTL policies on `expireAt` (`messages`, `webhookEvents`, `providerMessages` and the other retention collections) come from Terraform: `infra/terraform` (`ttl_collection_groups`, [TTL docs](https://firebase.google.com/docs/firestore/ttl)).
 9. **Monitoring**: alert on log entries `inbound processing failed` with `last=true` and on new `deadLetters` documents.
 
 ## Reminders and deposits setup (manual steps)
@@ -164,7 +207,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
    firebase functions:secrets:set FLOUCI_PRIVATE_KEY --project <project>
    ```
    and in `services/functions/.env.<project>`: `PAYMENT_WEBHOOK_URL` (the deployed `flouciWebhook` URL), `PAYMENT_SUCCESS_URL` / `PAYMENT_FAIL_URL` (dashboard `/paid` and `/payment-failed`). Empty URLs keep deposits off. API reference: [docs.flouci.com](https://docs.flouci.com).
-3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). Add a TTL policy on `expireAt` for `paymentEvents`: `gcloud firestore fields ttls update expireAt --collection-group=paymentEvents --enable-ttl --project <project>`.
+3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). The TTL policy on `expireAt` for `paymentEvents` comes from Terraform (`infra/terraform`).
 4. **Cloud Scheduler.** Deploying `sweep` creates one Cloud Scheduler job (billed per job beyond the free allowance: [pricing](https://cloud.google.com/scheduler/pricing)).
 5. **App Check (dashboard).** Register the dashboard web app with the reCAPTCHA Enterprise provider ([guide](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)), set `VITE_APPCHECK_SITE_KEY` for its build, watch the App Check metrics, then set `APPCHECK_ENFORCE=true` in `services/functions/.env.<project>` and redeploy.
 6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed` and on `deadLetters` from `sendReminder` / `processPayment`.
@@ -175,7 +218,7 @@ WhatsApp calls (ADR-0011) need the voice worker on a VM and Meta's Calling API t
 
 1. **Secret first.** Create `VOICE_SHARED_SECRET` before the next functions deploy: `whatsappWebhook` and `voiceAgent` declare it.
 2. **Parameters.** `VOICE_WORKER_URL`, `RECORDINGS_BUCKET` (empty: never record) and `VOICE_MIN_INSTANCES` in `services/functions/.env.<project>`.
-3. **Deploy.** `firebase deploy --only functions,firestore:indexes,storage` (calls index, Storage rules). Add TTL on `expireAt` for `calls` and `voiceCalls`.
+3. **Deploy.** `firebase deploy --only functions,firestore:indexes,storage` (calls index, Storage rules). TTL on `expireAt` for `calls` and `voiceCalls` comes from Terraform.
 4. **Recordings.** EU bucket, 90-day lifecycle. The functions account signs URLs (Token Creator on itself). Check with the INPDP before recording real clients.
 5. **Worker.** Image in Artifact Registry, VM with a static IP, Caddy for TLS, UDP open for media.
 6. **Meta.** Subscribe to the `calls` webhook field and enable calling on the number ([call settings](https://developers.facebook.com/docs/whatsapp/cloud-api/calling/call-settings)).
@@ -186,7 +229,7 @@ WhatsApp calls (ADR-0011) need the voice worker on a VM and Meta's Calling API t
 Pushes to the owner app go through the Expo Push Service (ADR-0012). Nothing is sent until devices register from the app.
 
 1. **Secret first.** Create `EXPO_ACCESS_TOKEN` before the next functions deploy (`sendPush` and `sweep` declare it): an Expo access token with push security turned on for the project ([push security](https://docs.expo.dev/push-notifications/sending-notifications/#additional-security)). `firebase functions:secrets:set EXPO_ACCESS_TOKEN --project <project>`.
-2. **Deploy.** `firebase deploy --only functions` adds `pushOnAttention`, `pushOnBooking` (Firestore triggers, which run through Eventarc: the first deploy may ask to enable its APIs, see [Firestore triggers](https://firebase.google.com/docs/functions/firestore-events)) and `sendPush` (Cloud Tasks). Add TTL on `expireAt` for `pushEvents` and `pushTickets`: `gcloud firestore fields ttls update expireAt --collection-group=pushEvents --enable-ttl --project <project>` (same for `pushTickets`).
+2. **Deploy.** `firebase deploy --only functions` adds `pushOnAttention`, `pushOnBooking` (Firestore triggers, which run through Eventarc: the first deploy may ask to enable its APIs, see [Firestore triggers](https://firebase.google.com/docs/functions/firestore-events)) and `sendPush` (Cloud Tasks). TTL on `expireAt` for `pushEvents` and `pushTickets` comes from Terraform.
 3. **Expo project.** Create the project on expo.dev; its id goes in `EAS_PROJECT_ID` (EAS environment variables and the GitHub repository variable). Set the `EXPO_PUBLIC_FIREBASE_*` values of the project's web app as EAS environment variables per environment.
 4. **Credentials.** Android: upload the FCM V1 service account key in EAS ([guide](https://docs.expo.dev/push-notifications/fcm-credentials/)). iOS: an Apple Developer account, then let `eas build` create the push key ([setup](https://docs.expo.dev/push-notifications/push-notifications-setup/)).
 5. **Builds.** `EXPO_TOKEN` secret in GitHub, then run `mobile-build.yml` (or `eas build` locally). Store listings and `eas submit` stay manual.

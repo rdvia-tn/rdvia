@@ -1,5 +1,5 @@
 import { Timestamp } from "firebase-admin/firestore";
-import { MAX_TEXT_LENGTH, type DeadLetterRecord, type HandoffReason, type WebhookEventRecord } from "@rdvia/shared";
+import { MAX_TEXT_LENGTH, type HandoffReason, type WebhookEventRecord } from "@rdvia/shared";
 import {
   FALLBACK_REPLY,
   renderBusinessContext,
@@ -25,7 +25,7 @@ import {
   type MessageDoc,
 } from "./conversations.js";
 import { deliver, recordOutbound } from "./outbound.js";
-import { RetryableError, type TaskAttempt } from "../tasks.js";
+import { deadLetterRecord, RetryableError, type TaskAttempt } from "../tasks.js";
 
 export const INBOUND_QUEUE = "processInbound";
 
@@ -95,15 +95,13 @@ async function deadLetter(
 ): Promise<void> {
   const g = globalPaths(ctx.db);
   const now = Timestamp.fromMillis(ctx.now());
-  const record: DeadLetterRecord<Timestamp> = {
-    queue: INBOUND_QUEUE,
-    payload: { eventId: task.eventId, businessId: event.businessId, ...(conversationId ? { conversationId } : {}) },
-    // Error messages from our code and SDKs carry no message bodies; keep them short anyway.
-    error: error.slice(0, 500),
-    attempts: attempt.retryCount + 1,
-    correlationId: ctx.correlationId,
-    createdAt: now,
-  };
+  const record = deadLetterRecord(
+    ctx,
+    INBOUND_QUEUE,
+    { eventId: task.eventId, businessId: event.businessId, ...(conversationId ? { conversationId } : {}) },
+    error,
+    attempt,
+  );
   const batch = ctx.db.batch();
   batch.create(g.deadLetters.doc(ctx.newId()), record);
   batch.update(g.webhookEvents.doc(task.eventId), { status: "dead", updatedAt: now });

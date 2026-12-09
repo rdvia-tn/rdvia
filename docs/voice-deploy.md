@@ -25,11 +25,7 @@ How to run WhatsApp calls (ADR-0011) on a project, staging first. Nothing below 
   ```bash
   firebase deploy --only functions,firestore:indexes,storage --project <project>
   ```
-- **TTL.** Add TTL policies on `expireAt` for the new collections ([TTL docs](https://firebase.google.com/docs/firestore/ttl)):
-  ```bash
-  gcloud firestore fields ttls update expireAt --collection-group=calls --enable-ttl --project <project>
-  gcloud firestore fields ttls update expireAt --collection-group=voiceCalls --enable-ttl --project <project>
-  ```
+- **TTL.** The TTL policies on `expireAt` for `calls` and `voiceCalls` come from Terraform (`infra/terraform`, ADR-0013). Without Terraform, set them with `gcloud firestore fields ttls update expireAt --collection-group=<name> --enable-ttl --project <project>` ([TTL docs](https://firebase.google.com/docs/firestore/ttl)).
 
 ## 3. Recordings bucket (only if a business will record calls)
 

@@ -1,4 +1,6 @@
-# On push to main: CI, then deploy Firestore rules and Hosting (live).
+# On push to main: CI, then deploy the landing page (live). Firestore rules go with it only while production has no
+# platform pipeline (FUNCTIONS_PROD_PROJECT_ID unset); after that, rules ship with the functions in deploy.yml, staging
+# first, so production rules never run ahead of production functions.
 name: Deploy to Firebase (live)
 
 on:
@@ -34,6 +36,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Deploy Firestore rules
+        if: vars.FUNCTIONS_PROD_PROJECT_ID == ''
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}

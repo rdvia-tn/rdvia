@@ -2,7 +2,8 @@ import { DOMAIN_ERROR_CODES, type Command, type CommandResults, type DomainError
 import { httpsCallable } from "firebase/functions";
 import { services } from "./firebase";
 
-export type ApiErrorKind = "domain" | "invalid" | "permission" | "unauthenticated" | "network" | "internal";
+export type ApiErrorKind =
+  "domain" | "invalid" | "permission" | "unauthenticated" | "rateLimited" | "network" | "internal";
 
 /** A failed `api` call, reduced to what the UI needs (same mapping as the dashboard). */
 export class ApiError extends Error {
@@ -46,6 +47,8 @@ export function toApiError(err: unknown): ApiError {
       return new ApiError("permission", null, ref, message);
     case "unauthenticated":
       return new ApiError("unauthenticated", null, ref, message);
+    case "resource-exhausted":
+      return new ApiError("rateLimited", null, ref, message);
     case "unavailable":
     case "deadline-exceeded":
       return new ApiError("network", null, ref, message);
@@ -66,7 +69,12 @@ export async function run<C extends Command>(command: C): Promise<CommandResults
 }
 
 export type ErrorKey =
-  `errors.domain.${DomainErrorCode}` | "errors.invalid" | "errors.permission" | "errors.network" | "errors.generic";
+  | `errors.domain.${DomainErrorCode}`
+  | "errors.invalid"
+  | "errors.permission"
+  | "errors.rateLimited"
+  | "errors.network"
+  | "errors.generic";
 
 export interface ShownError {
   key: ErrorKey;
@@ -87,6 +95,8 @@ function errorKey(e: ApiError): ErrorKey {
     case "permission":
     case "unauthenticated":
       return "errors.permission";
+    case "rateLimited":
+      return "errors.rateLimited";
     case "network":
       return "errors.network";
     case "internal":

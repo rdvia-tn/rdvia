@@ -50,6 +50,7 @@ export const en = {
     network: "No connection. Check your internet and try again.",
     permission: "You don't have access to this.",
     invalid: "Some fields are not valid. Check them and try again.",
+    rateLimited: "Too many requests. Wait a moment and try again.",
     domain: {
       slot_unavailable: "This time is no longer available. Pick another slot.",
       outside_hours: "This time is outside working hours.",

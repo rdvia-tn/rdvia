@@ -121,6 +121,10 @@ service cloud.firestore {
     match /pushTickets/{id} {
       allow read, write: if false;
     }
+    // api rate-limit counters, one per user, bucket and window (ADR-0013).
+    match /rateLimits/{id} {
+      allow read, write: if false;
+    }
 
     // Deny everything else.
     match /{document=**} {

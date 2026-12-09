@@ -30,6 +30,7 @@ const SERVER_ONLY_TOP_LEVEL = [
   "pushDevices",
   "pushEvents",
   "pushTickets",
+  "rateLimits",
 ];
 let env;
 

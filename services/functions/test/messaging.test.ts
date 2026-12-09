@@ -362,6 +362,8 @@ describe("processInbound", () => {
       payload: { businessId: s.businessId },
     });
     expect(JSON.stringify(dead.docs[0]?.data())).not.toContain(PHONE);
+    const letter = dead.docs[0]?.data() as { createdAt: Timestamp; expireAt: Timestamp };
+    expect(letter.expireAt.toMillis() - letter.createdAt.toMillis()).toBe(30 * 24 * 3600 * 1000);
     expect((await s.conversation()).conv).toMatchObject({ needsAttention: true, handoffReason: "error" });
   });
 

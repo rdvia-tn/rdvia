@@ -50,6 +50,7 @@ export const fr: Messages<typeof en> = {
     network: "Pas de connexion. Vérifiez votre accès internet et réessayez.",
     permission: "Vous n'avez pas accès à cette ressource.",
     invalid: "Certains champs ne sont pas valides. Vérifiez-les et réessayez.",
+    rateLimited: "Trop de demandes. Patientez un instant puis réessayez.",
     domain: {
       slot_unavailable: "Ce créneau n'est plus disponible. Choisissez-en un autre.",
       outside_hours: "Ce créneau est en dehors des heures de travail.",

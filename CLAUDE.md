@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3), WhatsApp voice calls (`voiceAgent` + the Pipecat worker in `services/voice`, Phase 4), the Expo owner app with push through the Expo Push Service (`apps/mobile`, `pushOnAttention`, `pushOnBooking`, `sendPush`, Phase 5). See `README.md`, `docs/architecture.md` and `docs/adr/`.
+Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3), WhatsApp voice calls (`voiceAgent` + the Pipecat worker in `services/voice`, Phase 4), the Expo owner app with push through the Expo Push Service (`apps/mobile`, `pushOnAttention`, `pushOnBooking`, `sendPush`, Phase 5), production readiness (Terraform monitoring/SLOs/backups in `infra/terraform`, staging-first `deploy.yml` with smoke tests, `api` rate limits, runbooks, privacy register, Phase 6). See `README.md`, `docs/architecture.md` and `docs/adr/`.
 
 ## Layout
 
@@ -10,7 +10,8 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - `packages/*`: pure TypeScript domain packages (`@rdvia/<name>`: shared, scheduling, i18n, channels, agent, payments). No Firebase or vendor SDK imports outside adapter folders (`packages/*/src/adapters/`).
 - `services/functions`: Cloud Functions 2nd gen, Node 24, region `europe-west1`, bundled with esbuild into `dist/` (ADR-0005). One `api` callable takes the commands defined in `@rdvia/shared`; `whatsappWebhook` + `processInbound` run the messaging pipeline (ADR-0007) and the agent tools (ADR-0008); reminders (ADR-0009) and deposits (ADR-0010) run on the `sweep` schedule and task queues. Booking rules live in `src/domain/`, shared by commands and agent tools.
 - `services/voice`: Python 3.13 voice worker (Pipecat, FastAPI, uv), runs on a GCE VM (ADR-0011). It carries audio and speech only; every turn goes to the functions' `voiceAgent` over HMAC-signed requests. Ruff + mypy strict + pytest; pin versions exactly in `pyproject.toml`, lock with `uv.lock`.
-- `infra/`: Firestore rules, rules tests, indexes, emulator and export scripts. `firebase.json` and `.firebaserc` stay at the repo root.
+- `infra/`: Firestore rules, rules tests, indexes, emulator, export and smoke-test scripts. `firebase.json` and `.firebaserc` stay at the repo root.
+- `infra/terraform`: what Firebase does not deploy (ADR-0013): Firestore PITR, backups, TTL, log-based metrics, alerts, SLOs, dashboard, budget. Terraform and provider pinned exactly; `terraform test` (mocked provider) for every change. Log-based metrics match exact log `message` strings: renaming a log line needs the metric changed too (`src/log-contract.test.ts` fails otherwise).
 - `docs/adr/`: MADR decisions. Structural changes need an ADR in the same PR.
 
 ## Conventions
@@ -21,7 +22,7 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - The LLM never writes to the database: agent tools validate input with zod and call domain functions.
 - Webhooks (Meta, payment gateway): verify the signature on the raw body first, then handle idempotently by provider event id.
 - WhatsApp: outside the customer-service window only pre-approved templates may be sent; model it in the domain, not in the adapter.
-- Privacy (Tunisian Organic Law 2004-63 / INPDP): store the minimum, no medical details (reason category only), record consent, support per-client export and deletion. Never log phone numbers or message bodies in clear.
+- Privacy (Tunisian Organic Law 2004-63 / INPDP): store the minimum, no medical details (reason category only), record consent, support per-client export and deletion. Never log phone numbers or message bodies in clear. New personal data or processors: update `docs/privacy/processing-register.md` in the same PR; data that should expire gets `expireAt` plus its collection in `ttl_collection_groups` (Terraform).
 - Logging: structured JSON with `correlationId`, `businessId`, `conversationId`. Retries with backoff, dead-letter for failed tasks.
 - Firestore schema changes: update `infra/firestore.rules` and its emulator tests in the same commit. Every collection has rules tests.
 - Never invent third-party API details (WhatsApp Cloud API, payment gateways, Firebase limits): check the official docs and link them.
@@ -39,4 +40,6 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - `pnpm --filter @rdvia/mobile dev|test|typecheck|lint|build`: mobile app (dev needs a development build on a phone or emulator; EAS builds cost money beyond the free quota: ask first)
 - `pnpm --filter @rdvia/agent eval`: agent evals against the real model (costs money: ask first)
 - `pnpm lint` / `pnpm typecheck` / `pnpm check` / `pnpm build` / `pnpm format:check`
+- `cd infra/terraform && terraform init -backend=false && terraform test`: Terraform checks (no credentials). `terraform apply` against a real project: ask first.
+- `pnpm --filter @rdvia/infra smoke -- --project <id>`: read-only smoke tests of a deployed environment
 - One package: `pnpm --filter @rdvia/<name> <task>`

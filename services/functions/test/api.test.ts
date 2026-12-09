@@ -1,6 +1,11 @@
 // Integration tests for the command API against the Firestore + Auth emulators (run via `pnpm test`).
+import { randomUUID } from "node:crypto";
+import type { Timestamp } from "firebase-admin/firestore";
 import { beforeAll, describe, expect, it } from "vitest";
+import { AUDIT_RETENTION_DAYS } from "@rdvia/shared";
+import { dispatch } from "../src/dispatch.js";
 import { checkHealth } from "../src/health.js";
+import type { Logger } from "../src/log.js";
 import {
   addStaffMember,
   auth,
@@ -11,7 +16,9 @@ import {
   deps,
   expectError,
   isoAt,
+  makeDeps,
   newUser,
+  NOW,
   setupBusiness,
   TZ,
 } from "./helpers.js";
@@ -27,6 +34,69 @@ describe("authentication and validation", () => {
       "invalid-argument",
     );
     expect(JSON.stringify(err.details)).toContain("issues");
+  });
+});
+
+describe("rate limits", () => {
+  const d = {
+    ...makeDeps(),
+    rateLimits: { default: { limit: 3, windowSec: 60 }, "business.create": { limit: 1, windowSec: 3600 } },
+  };
+  const warnings: { message: string; fields: Record<string, unknown> | undefined }[] = [];
+  const capture: Logger = {
+    debug: () => undefined,
+    info: () => undefined,
+    error: () => undefined,
+    warn: (message, fields) => {
+      warnings.push({ message, fields });
+    },
+    with: () => capture,
+  };
+  const send = (caller: Awaited<ReturnType<typeof newUser>>, data: unknown) =>
+    dispatch(d, caller, data, randomUUID(), capture);
+  const denied = { type: "exception.delete", businessId: "not-mine", exceptionId: "x" };
+
+  it("counts every authenticated command, then refuses with resource-exhausted until the next window", async () => {
+    d.setNow(NOW);
+    const user = await newUser();
+    for (let i = 0; i < 3; i++) await expectError(send(user, denied), "permission-denied");
+    const err = await expectError(send(user, denied), "resource-exhausted");
+    expect((err.details as { retryAfterSec: number }).retryAfterSec).toBeGreaterThan(0);
+    expect(warnings.filter((w) => w.message === "rate limited")).toHaveLength(1);
+
+    // Another user has their own budget.
+    await expectError(send(await newUser(), denied), "permission-denied");
+
+    d.setNow(NOW + 60_000);
+    await expectError(send(user, denied), "permission-denied");
+  });
+
+  it("gives sensitive commands their own budget", async () => {
+    d.setNow(NOW);
+    const user = await newUser();
+    const create = { type: "business.create", profile: { name: "Limited", type: "salon", defaultLanguage: "fr" } };
+    await send(user, create);
+    await expectError(send(user, create), "resource-exhausted");
+    await expectError(send(user, denied), "permission-denied");
+  });
+
+  it("does not count rejected anonymous or malformed calls", async () => {
+    d.setNow(NOW);
+    const user = await newUser();
+    for (let i = 0; i < 5; i++) await expectError(send(user, { type: "nope" }), "invalid-argument");
+    await expectError(send(user, denied), "permission-denied");
+  });
+
+  it("stores one expiring counter per user, bucket and window", async () => {
+    d.setNow(NOW);
+    const user = await newUser();
+    await expectError(send(user, denied), "permission-denied");
+    await expectError(send(user, denied), "permission-denied");
+    const counters = await db.collection("rateLimits").where("uid", "==", user.uid).get();
+    expect(counters.size).toBe(1);
+    const counter = counters.docs[0]?.data() as { bucket: string; count: number; expireAt: Timestamp };
+    expect(counter).toMatchObject({ bucket: "default", count: 2 });
+    expect(counter.expireAt.toMillis()).toBeGreaterThan(NOW + 60_000);
   });
 });
 
@@ -49,6 +119,8 @@ describe("business.create", () => {
       .get();
     expect(audits.size).toBe(1);
     expect(audits.docs[0]?.data()).toMatchObject({ actor: { type: "member", uid: b.owner.uid } });
+    const entry = audits.docs[0]?.data() as { at: Timestamp; expireAt: Timestamp };
+    expect(entry.expireAt.toMillis() - entry.at.toMillis()).toBe(AUDIT_RETENTION_DAYS * 24 * 3600 * 1000);
   });
 
   it("keeps claims for other businesses when creating another", async () => {

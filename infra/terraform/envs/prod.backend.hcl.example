@@ -1,0 +1,3 @@
+# Copy to envs/prod.backend.hcl (untracked). The bucket is created once by hand (infra/terraform/README.md).
+bucket = "<state-bucket>"
+prefix = "rdvia/prod"

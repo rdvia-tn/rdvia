@@ -1,0 +1,14 @@
+# Copy to envs/staging.tfvars (untracked: it holds email addresses and the billing account id).
+environment        = "staging"
+project_id         = "<staging-project-id>"
+firestore_location = "<location shown in Firestore console, e.g. eur3>"
+alert_emails       = ["<you@example.com>"]
+
+# Staging: cheaper retention, no weekly backups.
+enable_pitr                  = false
+daily_backup_retention_days  = 7
+weekly_backup_retention_days = 0
+
+# voice_worker_host  = "voice-staging.example.com"
+# billing_account_id = "XXXXXX-XXXXXX-XXXXXX"
+# monthly_budget     = 20
