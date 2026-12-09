@@ -74,6 +74,8 @@ GitHub settings (**Settings → Secrets and variables → Actions**):
 | Secret   | `FIREBASE_SERVICE_ACCOUNT` | the deploy service account's JSON key (whole file) |
 | Variable | `FIREBASE_PROJECT_ID`      | your Firebase project ID                           |
 
+The landing workflows still use a JSON key: `FirebaseExtended/action-hosting-deploy` requires one (`firebaseServiceAccount` is `required: true` in its [action.yml](https://github.com/FirebaseExtended/action-hosting-deploy/blob/main/action.yml)) and does not document workload identity federation. Keep that key's account to Hosting only: once `FUNCTIONS_PROD_PROJECT_ID` is set, rules ship from `deploy.yml`, and the landing account no longer needs **Firebase Rules Admin**. Moving the landing to the Firebase CLI with federation is a follow-up (ADR-0014).
+
 Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM**):
 
 | Role                   | ID                                        | Why                              |
@@ -131,12 +133,23 @@ GitHub settings per environment (**Settings → Environments → staging / produ
 
 | Kind     | Name                                                                                                                               | Value                                                                    |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Secret   | `FIREBASE_SERVICE_ACCOUNT`                                                                                                         | that project's deploy service account JSON key                           |
+| Variable | `GCP_DEPLOY_SA`                                                                                                                    | that project's deploy service account email (no key: see below)          |
 | Variable | `DASHBOARD_SITE`                                                                                                                   | Hosting site id of the dashboard (e.g. `rdvia-staging-dashboard`)        |
 | Variable | `DEPLOY_STORAGE_RULES`                                                                                                             | `true` once the default Storage bucket exists                            |
 | Variable | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_APPCHECK_SITE_KEY` | the dashboard web app config (public, see `apps/dashboard/.env.example`) |
 
+Repository variable (**Settings → Secrets and variables → Actions → Variables**): `GCP_WIF_PROVIDER`, the workload identity provider shared with `terraform.yml`.
+
 Also set **required reviewers** on `production`. The job fails early if `services/functions/.env.<projectId>` is missing, or if `VITE_FIREBASE_PROJECT_ID` is not the project being deployed.
+
+**No service-account key** (ADR-0014). The job exchanges GitHub's OIDC token for a short-lived token of `GCP_DEPLOY_SA` through workload identity federation ([google-github-actions/auth](https://github.com/google-github-actions/auth)). The Firebase CLI reads the credentials file the action writes; it supports these credentials from firebase-tools 15.22.3 (the repo pins 15.38.1, see [firebase-tools#10716](https://github.com/firebase/firebase-tools/issues/10716)). Set up once per project, by you:
+
+1. the pool and the GitHub OIDC provider (one for all environments, the same as Terraform's: `infra/terraform/README.md` step 3), restricted with `assertion.repository=='mohamedalibenchiekh/rdvia'`;
+2. a deploy service account in each project, with the roles below;
+3. `roles/iam.workloadIdentityUser` on that service account for the principal of this repository, as in the [auth README](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account). To stop a staging run from using the production account, restrict that binding to the environment: the provider must map `attribute.environment=assertion.environment`, and the member is `principalSet://iam.googleapis.com/<pool>/attribute.environment/production`. Check the attribute names in [GitHub's OIDC token reference](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect) before you create it;
+4. delete the old JSON key of that account and the `FIREBASE_SERVICE_ACCOUNT` secret of the environment.
+
+If the deploy fails with `Failed to authenticate, have you run firebase login?`, rerun with `--debug` to see the real error ([firebase-tools#10726](https://github.com/firebase/firebase-tools/issues/10726)).
 
 IAM for the deploy account:
 
