@@ -11,6 +11,9 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 - `scripts/export-waitlist.mjs`: export `waitlist` to CSV
 - `scripts/link-whatsapp-number.mjs`: connect a WhatsApp phone number id to a business (routing for the webhook)
 - `scripts/smoke.mjs`, `scripts/smoke-checks.mjs`: read-only smoke tests of a deployed environment (`tests/smoke.test.mjs`)
+- `whatsapp/templates.json`: the WhatsApp message templates Rdvia sends (fr/ar/en)
+- `scripts/whatsapp-templates.mjs`, `scripts/whatsapp-lib.mjs`: template status, and submission of missing ones (`--submit --yes`)
+- `scripts/pilot-readiness.mjs`, `scripts/readiness-checks.mjs`: read-only readiness check of one business before the pilot (`tests/pilot.test.mjs`, [runbook](../docs/runbooks/pilot-onboarding.md))
 - `terraform/`: monitoring, SLOs, alerts, Firestore PITR, backups and TTL ([README](terraform/README.md), ADR-0013)
 - `package.json`: pins `firebase-tools`, `firebase-admin`, `firebase` and `@firebase/rules-unit-testing`
 
@@ -213,7 +216,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
 
 ## Reminders and deposits setup (manual steps)
 
-1. **Reminder template.** In WhatsApp Manager create the template `appointment_reminder` (or set `REMINDER_TEMPLATE`) in French (`fr`), Arabic (`ar`) and English (`en`), category utility, with five body variables: `{{1}}` client name, `{{2}}` business name, `{{3}}` service, `{{4}}` day (e.g. "lundi 7 décembre"), `{{5}}` time ("09:00"). It must not be promotional. Meta reviews and categorises it ([message templates](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates)). Until it is approved, sends fail and reminders end as `failed` (visible in Firestore).
+1. **Reminder template.** `appointment_reminder` (or `REMINDER_TEMPLATE`) in French (`fr`), Arabic (`ar`) and English (`en`), category utility, five body variables: `{{1}}` client name, `{{2}}` business name, `{{3}}` service, `{{4}}` day (e.g. "lundi 7 décembre"), `{{5}}` time ("09:00"). The texts are in `whatsapp/templates.json`; check and submit them with `WHATSAPP_ACCESS_TOKEN=… pnpm --filter @rdvia/infra whatsapp-templates -- --waba <WABA id> [--submit --yes]` ([runbook](../docs/runbooks/pilot-onboarding.md#2-message-templates-once-per-waba), [message templates](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview)). Until it is approved, sends fail and reminders end as `failed` (visible in Firestore).
 2. **Flouci app.** Create an app in the Flouci dashboard (test keys first). Then per project:
    ```bash
    firebase functions:secrets:set FLOUCI_PUBLIC_KEY --project <project>
