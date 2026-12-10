@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useBusiness, useLoadedBusiness, type Service, type Staff } from "../business/BusinessProvider";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { Alert, Button, Card } from "../components/ui";
@@ -44,7 +44,12 @@ export function OnboardingPage() {
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-8">
       <header className="flex items-center justify-between">
         <span className="text-xl font-bold text-brand">{t("app.name")}</span>
-        <LanguageSwitcher />
+        <span className="flex items-center gap-3">
+          <Link to="/account" className="text-sm font-medium text-slate-700 underline">
+            {t("nav.account")}
+          </Link>
+          <LanguageSwitcher />
+        </span>
       </header>
       <div>
         <p className="text-sm text-slate-600">{t("onboarding.stepOf", { current: index + 1, total: STEPS.length })}</p>

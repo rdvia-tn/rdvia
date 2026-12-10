@@ -154,7 +154,9 @@ const version = process.env.K_REVISION ?? "local";
  */
 export const api = onCall({ enforceAppCheck: appCheckEnforce, secrets: [whatsappAccessToken] }, (request) => {
   const correlationId = randomUUID();
-  const caller = request.auth ? { uid: request.auth.uid, email: request.auth.token.email ?? null } : null;
+  const caller = request.auth
+    ? { uid: request.auth.uid, email: request.auth.token.email ?? null, authTime: request.auth.token.auth_time }
+    : null;
   return dispatch(deps, caller, request.data, correlationId);
 });
 

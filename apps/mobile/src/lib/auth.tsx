@@ -1,7 +1,15 @@
 import type { Role } from "@rdvia/shared";
-import { onIdTokenChanged, signInWithEmailAndPassword, signOut as firebaseSignOut, type User } from "firebase/auth";
+import {
+  EmailAuthProvider,
+  onIdTokenChanged,
+  reauthenticateWithCredential,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  type User,
+} from "firebase/auth";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { services } from "./firebase";
+import { run } from "./api";
 import { rolesFromClaims } from "./logic";
 import { forgetPushDevice } from "./push";
 
@@ -16,6 +24,11 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   /** Force a token refresh so new custom claims (an invitation just accepted) reach Firestore rules. */
   refreshRoles: () => Promise<void>;
+  /**
+   * Delete the signed-in account (ADR-0014): confirm the password (the server needs a recent sign-in), run
+   * `account.delete`, then clear the local session. The server already dropped the push devices.
+   */
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -54,7 +67,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await auth.currentUser?.getIdToken(true);
   }, [auth]);
 
-  const value = useMemo(() => ({ state, signIn, signOut, refreshRoles }), [state, signIn, signOut, refreshRoles]);
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      const user = auth.currentUser;
+      if (!user?.email) throw new Error("not signed in with a password");
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+      await user.getIdToken(true); // new auth_time
+      await run({ type: "account.delete" });
+      await firebaseSignOut(auth);
+    },
+    [auth],
+  );
+
+  const value = useMemo(
+    () => ({ state, signIn, signOut, refreshRoles, deleteAccount }),
+    [state, signIn, signOut, refreshRoles, deleteAccount],
+  );
   return <AuthContext value={value}>{children}</AuthContext>;
 }
 

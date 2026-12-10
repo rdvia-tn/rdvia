@@ -30,6 +30,7 @@ describe("log-based metric contract", () => {
         "dead letter",
         "reminder sent",
         "reminder failed",
+        "reminder missed",
         "payment amount mismatch",
         "rate limited",
       ]),
@@ -44,5 +45,10 @@ describe("log-based metric contract", () => {
   it("logs dead letters and rate limits with the label fields the metrics extract", () => {
     expect(code).toMatch(/\.error\("dead letter", \{ queue,/);
     expect(code).toMatch(/\.warn\("rate limited"/);
+  });
+
+  it("logs the reminder timeliness the delivery SLO reads", () => {
+    expect(readFileSync(METRICS_TF, "utf8")).toMatch(/jsonPayload\.timeliness=\\"on_time\\"/);
+    expect(code).toMatch(/timeliness: reminderTimeliness\(/);
   });
 });

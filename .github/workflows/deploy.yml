@@ -3,9 +3,11 @@
 # DEPLOY_STORAGE_RULES is "true") and the dashboard (when DASHBOARD_SITE is set). Does nothing until configured:
 # - staging: repository variable FUNCTIONS_STAGING_PROJECT_ID;
 # - production: repository variable FUNCTIONS_PROD_PROJECT_ID (Actions → Deploy → Run workflow → production).
-# Each job runs in a GitHub environment (`staging`, `production`) that holds the FIREBASE_SERVICE_ACCOUNT secret and
-# the variables DASHBOARD_SITE, DEPLOY_STORAGE_RULES and VITE_* (dashboard build config, public). Give `production`
-# required reviewers. Setup and IAM roles: infra/README.md → "Deploy pipeline".
+# Authentication is workload identity federation (ADR-0014): no service-account key. Repository variable
+# GCP_WIF_PROVIDER (shared with terraform.yml); each GitHub environment (`staging`, `production`) holds the variable
+# GCP_DEPLOY_SA (deploy service account email) and the variables DASHBOARD_SITE, DEPLOY_STORAGE_RULES and VITE_*
+# (dashboard build config, public). Give `production` required reviewers. Setup and IAM roles: infra/README.md →
+# "Deploy pipeline".
 name: Deploy
 
 on:
@@ -21,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # workload identity federation: no service-account key
 
 concurrency:
   group: deploy-${{ github.event.inputs.target || 'staging' }}
@@ -28,8 +31,10 @@ concurrency:
 
 jobs:
   ci:
-    if: (github.event.inputs.target || 'staging') == 'staging' && vars.FUNCTIONS_STAGING_PROJECT_ID != '' || github.event.inputs.target == 'production' && vars.FUNCTIONS_PROD_PROJECT_ID != ''
+    if: vars.GCP_WIF_PROVIDER != '' && ((github.event.inputs.target || 'staging') == 'staging' && vars.FUNCTIONS_STAGING_PROJECT_ID != '' || github.event.inputs.target == 'production' && vars.FUNCTIONS_PROD_PROJECT_ID != '')
     uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
 
   deploy:
     needs: ci
@@ -76,13 +81,24 @@ jobs:
             exit 1
           }
           pnpm turbo run build --filter=@rdvia/dashboard
-      - name: Deploy
+      - name: Check the deploy identity
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GCP_DEPLOY_SA: ${{ vars.GCP_DEPLOY_SA }}
         run: |
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          test -n "$GCP_DEPLOY_SA" || { echo "::error::Missing the GCP_DEPLOY_SA variable in this environment"; exit 1; }
+          case "$GCP_DEPLOY_SA" in
+            *"@$PROJECT_ID.iam.gserviceaccount.com") ;;
+            *) echo "::error::GCP_DEPLOY_SA must be a service account of $PROJECT_ID"; exit 1 ;;
+          esac
+      # Short-lived credentials through workload identity federation; the action writes an external_account
+      # credentials file (git-ignored: gha-creds-*.json) and exports GOOGLE_APPLICATION_CREDENTIALS, which the Firebase
+      # CLI reads. https://github.com/google-github-actions/auth
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - name: Deploy
+        run: |
           firebase() { pnpm --filter @rdvia/infra exec firebase "$@"; }
           only="functions,firestore:rules,firestore:indexes"
           if [ "$DEPLOY_STORAGE_RULES" = "true" ]; then only="$only,storage"; fi

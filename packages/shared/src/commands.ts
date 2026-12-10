@@ -118,6 +118,19 @@ export const commandSchema = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("member.remove"), ...tenant, uid: z.string().min(1).max(128) }).strict(),
 
+  /**
+   * Account and business lifecycle (ADR-0014). Each needs a recent sign-in (RECENT_SIGN_IN_MS).
+   * Transfer: the owner hands the business to one of its staff, and becomes staff.
+   */
+  z.object({ type: z.literal("business.transferOwnership"), ...tenant, uid: z.string().min(1).max(128) }).strict(),
+  /** The owner closes the business: all its data is deleted. `confirmName` must be the business name. */
+  z.object({ type: z.literal("business.delete"), ...tenant, confirmName: z.string().trim().min(1).max(200) }).strict(),
+  /**
+   * The caller deletes their own account: leaves every business, loses their devices and sign-in. Refused while they
+   * own a business (transfer or delete it first). No top-level businessId: it acts on the caller only.
+   */
+  z.object({ type: z.literal("account.delete") }).strict(),
+
   /** A payment taken after its hold expired (`paid_late`) was refunded by the team outside Rdvia. */
   z.object({ type: z.literal("payment.markRefunded"), ...tenant, paymentId: idSchema }).strict(),
   /** Short-lived link to play a call recording (owners only; recordings are personal data). */
@@ -157,6 +170,8 @@ export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType
   "invitation.create",
   "invitation.revoke",
   "member.remove",
+  "business.transferOwnership",
+  "business.delete",
   "call.recordingUrl",
   "payment.markRefunded",
 ]);
@@ -198,6 +213,9 @@ export interface CommandResults {
   "invitation.revoke": { ok: true };
   "invitation.accept": { businessId: string };
   "member.remove": { ok: true };
+  "business.transferOwnership": { ok: true };
+  "business.delete": { ok: true; members: number };
+  "account.delete": { ok: true; businessesLeft: number };
   "payment.markRefunded": { ok: true };
   "call.recordingUrl": { url: string; expiresAt: string };
   "device.register": { ok: true };
@@ -229,5 +247,9 @@ export const DOMAIN_ERROR_CODES = [
   "already_paid",
   "payment_unavailable",
   "recording_unavailable",
+  "recent_login_required",
+  "owner_of_business",
+  "confirmation_mismatch",
+  "cannot_transfer",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

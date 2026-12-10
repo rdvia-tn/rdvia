@@ -86,7 +86,7 @@ variable "webhook_latency_goal" {
 }
 
 variable "reminder_delivery_goal" {
-  description = "Share of reminders that must be sent (not failed) over the SLO period."
+  description = "Share of reminders that must be sent on time (within 5 minutes of their due time) over the SLO period."
   type        = number
   default     = 0.99
 }

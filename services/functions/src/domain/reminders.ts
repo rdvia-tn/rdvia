@@ -5,6 +5,7 @@ import {
   planReminders,
   REMINDER_DISPATCH_LOOKAHEAD_MS,
   reminderId,
+  reminderTimeliness,
   type AppointmentRecord,
   type ClientRecord,
   type ReminderOffset,
@@ -130,6 +131,8 @@ export async function dispatchReminders(deps: Deps, log: Logger): Promise<{ queu
           { lastUpdateTime: d.updateTime },
         );
         late++;
+        // One line per missed reminder: the delivery SLO counts it as bad (infra/terraform/metrics.tf).
+        log.warn("reminder missed", { businessId, reminderId: d.id, lateMs: now - dueAt });
       } else if (decision === "queue") {
         await deps.enqueueReminder(
           { businessId, reminderId: d.id, dueAt },
@@ -220,7 +223,14 @@ export async function sendReminder(
     );
     if (out.status === "sent" || out.status === "already_sent") {
       await finish({ status: "sent", messageId: out.messageId });
-      log.info("reminder sent", { reminderId: task.reminderId, conversationId: out.conversationId });
+      const sentAt = deps.now();
+      log.info("reminder sent", {
+        reminderId: task.reminderId,
+        conversationId: out.conversationId,
+        lateMs: Math.max(0, sentAt - task.dueAt),
+        // Read by the delivery SLO: a late send spends error budget (metrics.tf, reminders_on_time).
+        timeliness: reminderTimeliness(task.dueAt, sentAt),
+      });
       return out.status;
     }
     if (out.status === "not_linked") return await skip("not_linked");

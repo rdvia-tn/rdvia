@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { useTranslation } from "react-i18next";
+import { AccountPage } from "./account/AccountPage";
 import { AgendaPage } from "./agenda/AgendaPage";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { LoginPage } from "./auth/LoginPage";
@@ -66,6 +67,14 @@ function AppRoutes() {
       <Routes>
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/join" element={<JoinPage />} />
+        <Route
+          path="/account"
+          element={
+            <div className="mx-auto max-w-3xl px-4 py-8">
+              <AccountPage />
+            </div>
+          }
+        />
         <Route path="*" element={<Navigate to="/onboarding" replace />} />
       </Routes>
     );
@@ -77,6 +86,7 @@ function AppRoutes() {
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/inbox/:conversationId" element={<InboxPage />} />
         <Route path="/join" element={<JoinPage />} />
+        <Route path="/account" element={<AccountPage />} />
         {role === "owner" && (
           <>
             <Route path="/services" element={<ServicesPage />} />

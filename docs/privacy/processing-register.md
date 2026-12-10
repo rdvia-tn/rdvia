@@ -2,7 +2,7 @@
 
 > A working record of the personal data Rdvia processes, kept next to the code so it changes with the code. **It is not legal advice.** Have it reviewed against Organic Law 2004-63 and the INPDP's requirements before real client data is processed. Open questions are at the end.
 
-Last reviewed: 2026-12-07 (Phase 6). Update it in the same PR as any change to collections, retention or processors (CLAUDE.md, Privacy).
+Last reviewed: 2026-12-09 (Phase 7). Update it in the same PR as any change to collections, retention or processors (CLAUDE.md, Privacy).
 
 ## Roles
 
@@ -17,7 +17,7 @@ Last reviewed: 2026-12-07 (Phase 6). Update it in the same PR as any change to c
 | Purpose                                   | Data subjects | Data (Firestore path)                                                                                                                                                                                                  | Legal basis (to confirm)          | Retention                                                                                                                                 |
 | ----------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Waitlist                                  | prospects     | WhatsApp number, business type and name, email, consent, language, page, referrer, UTM (`waitlist/{e164}`)                                                                                                             | consent (checkbox)                | until launch outreach ends; delete on request (manual, `infra` export)                                                                    |
-| Accounts and roles                        | owners, staff | email, uid, role per business (Firebase Auth, `members/{uid}`), invitation emails (`invitations`)                                                                                                                      | contract                          | while the account exists                                                                                                                  |
+| Accounts and roles                        | owners, staff | email, uid, role per business (Firebase Auth, `members/{uid}`), invitation emails (`invitations`)                                                                                                                      | contract                          | while the account exists; deleted by the member (`account.delete`) or with the business (`business.delete`)                               |
 | Booking                                   | clients       | name (if given), phone (E.164), preferred language, WhatsApp consent with time and source, no-show and completed counts (`clients`); appointments with a **reason category only**, no medical details (`appointments`) | consent / pre-contract steps      | until the business deletes the client (`client.delete` anonymises appointments and payments)                                              |
 | Conversations (WhatsApp, AI receptionist) | clients       | message text, sender, status (`conversations/*/messages`)                                                                                                                                                              | consent                           | **90 days** (TTL `expireAt`)                                                                                                              |
 | Calls (WhatsApp voice)                    | clients       | call metadata, spoken turns stored as messages (`calls`, `voiceCalls`); recordings only if the business turns them on, announced in the greeting (Cloud Storage `recordings/…`)                                        | consent                           | **90 days** (TTL; bucket lifecycle for recordings)                                                                                        |
@@ -49,7 +49,8 @@ TTL deletion usually runs within 24 hours after `expireAt` ([TTL](https://fireba
 - **Export**: `client.export` (owner) returns everything stored for one client.
 - **Deletion**: `client.delete` (owner) deletes the client and their recordings and reminders, and anonymises their appointments and payments. It writes an audit entry, which holds ids only.
 - **Waitlist**: export with `pnpm --filter @rdvia/infra export`; deletion is done by hand in the console.
-- **Accounts**: member removal (`member.remove`). Full account deletion is a manual step today (open question 4).
+- **Accounts**: members delete their own account from the dashboard (Account) or the mobile app (`account.delete`): memberships, push devices and the Firebase Auth user; their email is cleared from accepted invitations, and audit entries keep the uid only. An owner first transfers the business (`business.transferOwnership`) or deletes it. Owners can still remove a member (`member.remove`).
+- **A business leaving**: the owner deletes the business (`business.delete`): all of its Firestore data, call recordings and number routing, and every member's access. Backups and PITR keep copies until they expire (see above).
 
 ## Security measures (summary)
 
@@ -67,5 +68,5 @@ TTL deletion usually runs within 24 hours after `expireAt` ([TTL](https://fireba
 1. **Cross-border transfers.** Data is hosted in the EU (Google, `europe-west1`) and processed by US-based providers (Anthropic, Meta, Expo). Law 2004-63 restricts transfers abroad. Which declarations or authorisations apply, and in whose name (Rdvia, or each business)? (ADR-0003.)
 2. **Declaration to the INPDP** for Rdvia's own processing (waitlist, accounts), and the processor terms to offer businesses.
 3. **Call recordings.** Is an announcement in the greeting enough, or is explicit consent required?
-4. **Account deletion** for owners and staff: today it is done by hand. Is a self-service flow required?
+4. ~~**Account deletion** for owners and staff.~~ Resolved in Phase 7: self-service deletion of accounts and businesses (ADR-0014).
 5. **Waitlist retention.** Set an end date.

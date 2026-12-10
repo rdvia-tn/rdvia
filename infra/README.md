@@ -11,6 +11,9 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 - `scripts/export-waitlist.mjs`: export `waitlist` to CSV
 - `scripts/link-whatsapp-number.mjs`: connect a WhatsApp phone number id to a business (routing for the webhook)
 - `scripts/smoke.mjs`, `scripts/smoke-checks.mjs`: read-only smoke tests of a deployed environment (`tests/smoke.test.mjs`)
+- `whatsapp/templates.json`: the WhatsApp message templates Rdvia sends (fr/ar/en)
+- `scripts/whatsapp-templates.mjs`, `scripts/whatsapp-lib.mjs`: template status, and submission of missing ones (`--submit --yes`)
+- `scripts/pilot-readiness.mjs`, `scripts/readiness-checks.mjs`: read-only readiness check of one business before the pilot (`tests/pilot.test.mjs`, [runbook](../docs/runbooks/pilot-onboarding.md))
 - `terraform/`: monitoring, SLOs, alerts, Firestore PITR, backups and TTL ([README](terraform/README.md), ADR-0013)
 - `package.json`: pins `firebase-tools`, `firebase-admin`, `firebase` and `@firebase/rules-unit-testing`
 
@@ -74,6 +77,8 @@ GitHub settings (**Settings → Secrets and variables → Actions**):
 | Secret   | `FIREBASE_SERVICE_ACCOUNT` | the deploy service account's JSON key (whole file) |
 | Variable | `FIREBASE_PROJECT_ID`      | your Firebase project ID                           |
 
+The landing workflows still use a JSON key: `FirebaseExtended/action-hosting-deploy` requires one (`firebaseServiceAccount` is `required: true` in its [action.yml](https://github.com/FirebaseExtended/action-hosting-deploy/blob/main/action.yml)) and does not document workload identity federation. Keep that key's account to Hosting only: once `FUNCTIONS_PROD_PROJECT_ID` is set, rules ship from `deploy.yml`, and the landing account no longer needs **Firebase Rules Admin**. Moving the landing to the Firebase CLI with federation is a follow-up (ADR-0014).
+
 Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM**):
 
 | Role                   | ID                                        | Why                              |
@@ -131,12 +136,23 @@ GitHub settings per environment (**Settings → Environments → staging / produ
 
 | Kind     | Name                                                                                                                               | Value                                                                    |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Secret   | `FIREBASE_SERVICE_ACCOUNT`                                                                                                         | that project's deploy service account JSON key                           |
+| Variable | `GCP_DEPLOY_SA`                                                                                                                    | that project's deploy service account email (no key: see below)          |
 | Variable | `DASHBOARD_SITE`                                                                                                                   | Hosting site id of the dashboard (e.g. `rdvia-staging-dashboard`)        |
 | Variable | `DEPLOY_STORAGE_RULES`                                                                                                             | `true` once the default Storage bucket exists                            |
 | Variable | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_APPCHECK_SITE_KEY` | the dashboard web app config (public, see `apps/dashboard/.env.example`) |
 
+Repository variable (**Settings → Secrets and variables → Actions → Variables**): `GCP_WIF_PROVIDER`, the workload identity provider shared with `terraform.yml`.
+
 Also set **required reviewers** on `production`. The job fails early if `services/functions/.env.<projectId>` is missing, or if `VITE_FIREBASE_PROJECT_ID` is not the project being deployed.
+
+**No service-account key** (ADR-0014). The job exchanges GitHub's OIDC token for a short-lived token of `GCP_DEPLOY_SA` through workload identity federation ([google-github-actions/auth](https://github.com/google-github-actions/auth)). The Firebase CLI reads the credentials file the action writes; it supports these credentials from firebase-tools 15.22.3 (the repo pins 15.38.1, see [firebase-tools#10716](https://github.com/firebase/firebase-tools/issues/10716)). Set up once per project, by you:
+
+1. the pool and the GitHub OIDC provider (one for all environments, the same as Terraform's: `infra/terraform/README.md` step 3), restricted with `assertion.repository=='mohamedalibenchiekh/rdvia'`;
+2. a deploy service account in each project, with the roles below;
+3. `roles/iam.workloadIdentityUser` on that service account for the principal of this repository, as in the [auth README](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account). To stop a staging run from using the production account, restrict that binding to the environment: the provider must map `attribute.environment=assertion.environment`, and the member is `principalSet://iam.googleapis.com/<pool>/attribute.environment/production`. Check the attribute names in [GitHub's OIDC token reference](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect) before you create it;
+4. delete the old JSON key of that account and the `FIREBASE_SERVICE_ACCOUNT` secret of the environment.
+
+If the deploy fails with `Failed to authenticate, have you run firebase login?`, rerun with `--debug` to see the real error ([firebase-tools#10726](https://github.com/firebase/firebase-tools/issues/10726)).
 
 IAM for the deploy account:
 
@@ -200,7 +216,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
 
 ## Reminders and deposits setup (manual steps)
 
-1. **Reminder template.** In WhatsApp Manager create the template `appointment_reminder` (or set `REMINDER_TEMPLATE`) in French (`fr`), Arabic (`ar`) and English (`en`), category utility, with five body variables: `{{1}}` client name, `{{2}}` business name, `{{3}}` service, `{{4}}` day (e.g. "lundi 7 décembre"), `{{5}}` time ("09:00"). It must not be promotional. Meta reviews and categorises it ([message templates](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates)). Until it is approved, sends fail and reminders end as `failed` (visible in Firestore).
+1. **Reminder template.** `appointment_reminder` (or `REMINDER_TEMPLATE`) in French (`fr`), Arabic (`ar`) and English (`en`), category utility, five body variables: `{{1}}` client name, `{{2}}` business name, `{{3}}` service, `{{4}}` day (e.g. "lundi 7 décembre"), `{{5}}` time ("09:00"). The texts are in `whatsapp/templates.json`; check and submit them with `WHATSAPP_ACCESS_TOKEN=… pnpm --filter @rdvia/infra whatsapp-templates -- --waba <WABA id> [--submit --yes]` ([runbook](../docs/runbooks/pilot-onboarding.md#2-message-templates-once-per-waba), [message templates](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview)). Until it is approved, sends fail and reminders end as `failed` (visible in Firestore).
 2. **Flouci app.** Create an app in the Flouci dashboard (test keys first). Then per project:
    ```bash
    firebase functions:secrets:set FLOUCI_PUBLIC_KEY --project <project>
