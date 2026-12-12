@@ -29,15 +29,15 @@ gh auth refresh -h github.com -s project,read:org
 ## Run
 
 ```bash
-pnpm github-project -- --validate
+pnpm github-project --validate
 ```
 
 ```bash
-pnpm github-project -- --dry-run
+pnpm github-project --dry-run
 ```
 
 ```bash
-pnpm github-project -- --report github-project-report.md
+pnpm github-project --report github-project-report.md
 ```
 
 - `--validate`: checks `tasks.yaml` offline (unique titles, known labels, milestones and sizes) and prints the counts.
@@ -45,7 +45,7 @@ pnpm github-project -- --report github-project-report.md
 - `--only labels,milestones,project,views,issues`: run some steps only. `issues` also adds the issues to the project.
 - `--report <file>`: writes the final report (links, counts, unassigned issues, manual steps) to a file.
 
-Tests (offline, with a fake `gh`): `pnpm test:github-project`.
+No `--` is needed before the flags (a stray one is ignored). Tests (offline, with a fake `gh`): `pnpm test:github-project`.
 
 ## Change the work
 
