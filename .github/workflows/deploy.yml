@@ -48,9 +48,9 @@ jobs:
       DASHBOARD_SITE: ${{ vars.DASHBOARD_SITE }}
       DEPLOY_STORAGE_RULES: ${{ vars.DEPLOY_STORAGE_RULES }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm

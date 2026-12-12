@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 30
     environment: staging
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: auth
         uses: google-github-actions/auth@v3 # https://github.com/google-github-actions/auth
         with:
