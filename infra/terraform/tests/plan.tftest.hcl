@@ -137,6 +137,27 @@ run "log_metric_contract" {
     error_message = "reminders_failed includes dead-lettered reminders."
   }
   assert {
+    condition     = strcontains(google_logging_metric.counter["reminders_failed"].filter, "jsonPayload.message=\"reminder missed\"")
+    error_message = "reminders_failed includes reminders the dispatcher found too late."
+  }
+  assert {
+    condition     = strcontains(google_logging_metric.counter["reminders_on_time"].filter, "jsonPayload.timeliness=\"on_time\"")
+    error_message = "reminders_on_time counts only sends logged as on time."
+  }
+  assert {
+    condition = alltrue([for m in ["reminder failed", "reminder missed", "dead letter", "jsonPayload.timeliness=\"late\""] :
+    strcontains(google_logging_metric.counter["reminders_not_on_time"].filter, m)])
+    error_message = "reminders_not_on_time counts failed, missed, dead-lettered and late reminders."
+  }
+  assert {
+    condition     = strcontains(google_monitoring_slo.reminder_delivery.request_based_sli[0].good_total_ratio[0].good_service_filter, "rdvia/reminders_on_time")
+    error_message = "The delivery SLO's good events are on-time sends."
+  }
+  assert {
+    condition     = strcontains(google_monitoring_slo.reminder_delivery.request_based_sli[0].good_total_ratio[0].bad_service_filter, "rdvia/reminders_not_on_time")
+    error_message = "The delivery SLO's bad events include late sends."
+  }
+  assert {
     condition     = strcontains(google_logging_metric.counter["rate_limited"].filter, "jsonPayload.message=\"rate limited\"")
     error_message = "rate_limited counts \"rate limited\"."
   }

@@ -29,15 +29,15 @@ resource "google_monitoring_slo" "webhook_latency" {
 resource "google_monitoring_slo" "reminder_delivery" {
   service             = google_monitoring_custom_service.rdvia.service_id
   slo_id              = "reminder-delivery"
-  display_name        = "Reminders delivered to WhatsApp"
+  display_name        = "Reminders delivered to WhatsApp on time (by due time + 5 min)"
   goal                = var.reminder_delivery_goal
   rolling_period_days = var.slo_period_days
   user_labels         = local.labels
 
   request_based_sli {
     good_total_ratio {
-      good_service_filter = "metric.type=\"${local.metric_type["reminders_sent"]}\" AND ${local.run_resource}"
-      bad_service_filter  = "metric.type=\"${local.metric_type["reminders_failed"]}\" AND ${local.run_resource}"
+      good_service_filter = "metric.type=\"${local.metric_type["reminders_on_time"]}\" AND ${local.run_resource}"
+      bad_service_filter  = "metric.type=\"${local.metric_type["reminders_not_on_time"]}\" AND ${local.run_resource}"
     }
   }
 }

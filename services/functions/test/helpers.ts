@@ -55,6 +55,32 @@ export const NOW = at("2026-12-06T08:00");
 
 export const noop = (): void => undefined;
 export const silent: Logger = { debug: noop, info: noop, warn: noop, error: noop, with: () => silent };
+
+export interface LogEntry {
+  level: "debug" | "info" | "warn" | "error";
+  message: string;
+  fields: Record<string, unknown>;
+}
+
+/** Logger that keeps every entry (with the context added by `with`), for asserting on log contracts. */
+export function recordingLogger(
+  entries: LogEntry[] = [],
+  context: Record<string, unknown> = {},
+): Logger & {
+  entries: LogEntry[];
+} {
+  const add = (level: LogEntry["level"]) => (message: string, fields?: Record<string, unknown>) => {
+    entries.push({ level, message, fields: { ...context, ...fields } });
+  };
+  return {
+    entries,
+    debug: add("debug"),
+    info: add("info"),
+    warn: add("warn"),
+    error: add("error"),
+    with: (extra) => recordingLogger(entries, { ...context, ...extra }),
+  };
+}
 /** Channel double: records sends and answers from a queue (default: success with a fresh provider id). */
 export class FakeChannel implements ChannelProvider {
   readonly channel = "whatsapp" as const;

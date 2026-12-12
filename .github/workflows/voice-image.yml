@@ -1,7 +1,8 @@
 # Build the voice worker image (services/voice) and push it to Artifact Registry. Does nothing until configured:
-# repository variable VOICE_IMAGE (e.g. europe-west1-docker.pkg.dev/<project>/rdvia/voice) and, in the `staging`
-# environment, the secret VOICE_IMAGE_PUSHER (service-account JSON key with Artifact Registry Writer on the
-# repository). Pushing does not deploy: the VM pulls a tag by hand (docs/voice-deploy.md).
+# repository variables VOICE_IMAGE (e.g. europe-west1-docker.pkg.dev/<project>/rdvia/voice) and GCP_WIF_PROVIDER and,
+# in the `staging` environment, the variable GCP_VOICE_PUSHER_SA (service account with Artifact Registry Writer on the
+# repository). Authentication is workload identity federation (ADR-0014): no key. Pushing does not deploy: the VM
+# pulls a tag by hand (docs/voice-deploy.md).
 name: Voice worker image
 
 on:
@@ -12,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # workload identity federation: no service-account key
 
 concurrency:
   group: voice-image
@@ -19,8 +21,10 @@ concurrency:
 
 jobs:
   ci:
-    if: vars.VOICE_IMAGE != ''
+    if: vars.VOICE_IMAGE != '' && vars.GCP_WIF_PROVIDER != ''
     uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
 
   image:
     needs: ci
@@ -29,12 +33,19 @@ jobs:
     environment: staging
     steps:
       - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v3 # https://github.com/google-github-actions/auth
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_VOICE_PUSHER_SA }}
+          token_format: access_token
+          create_credentials_file: false
       - name: Log in to Artifact Registry
-        # JSON key login: https://cloud.google.com/artifact-registry/docs/docker/authentication#json-key
+        # Access-token login: https://cloud.google.com/artifact-registry/docs/docker/authentication#token
         env:
-          VOICE_IMAGE_PUSHER: ${{ secrets.VOICE_IMAGE_PUSHER }}
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           VOICE_IMAGE: ${{ vars.VOICE_IMAGE }}
-        run: printf '%s' "$VOICE_IMAGE_PUSHER" | docker login -u _json_key --password-stdin "https://${VOICE_IMAGE%%/*}"
+        run: printf '%s' "$ACCESS_TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://${VOICE_IMAGE%%/*}"
       - name: Build and push
         env:
           VOICE_IMAGE: ${{ vars.VOICE_IMAGE }}

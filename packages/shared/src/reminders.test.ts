@@ -4,6 +4,8 @@ import {
   REMINDER_DISPATCH_LOOKAHEAD_MS,
   REMINDER_LATE_GRACE_MS,
   dispatchDecision,
+  reminderTimeliness,
+  REMINDER_ON_TIME_MS,
   planReminders,
   reminderId,
 } from "./reminders.js";
@@ -48,4 +50,13 @@ describe("dispatchDecision", () => {
 
 it("reminderId is stable per appointment and offset", () => {
   expect(reminderId("appt1", 120)).toBe("appt1_120");
+});
+
+describe("reminderTimeliness", () => {
+  const due = 1_000_000_000;
+  it("is on time up to the grace after the due time, late after", () => {
+    expect(reminderTimeliness(due, due - 1000)).toBe("on_time");
+    expect(reminderTimeliness(due, due + REMINDER_ON_TIME_MS)).toBe("on_time");
+    expect(reminderTimeliness(due, due + REMINDER_ON_TIME_MS + 1)).toBe("late");
+  });
 });

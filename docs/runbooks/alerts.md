@@ -72,8 +72,10 @@ The gateway confirmed an amount different from the deposit. The booking was **no
   - Check instance counts and cold starts on the dashboard, and the latency of Firestore writes in the logs.
   - Raising min instances costs money: decide with the owner.
 - **webhook-latency, slow burn (WARNING)**: a creeping regression. Compare p95 before and after the last deploys.
-- **reminder-delivery (fast / slow)**: reminders are failing.
+- **reminder-delivery (fast / slow)**: reminders are failing, missed or late.
   - Look at `reminder failed` logs (`providerCode`) and `sendReminder` dead letters.
+  - `reminder missed`: the `sweep` schedule did not run for more than 30 minutes (check Cloud Scheduler and the `sweep` logs). Missed reminders are not sent afterwards.
+  - `reminder sent` with `timeliness: "late"`: tasks run late. Check the `sendReminder` queue (backlog, retries) and the `lateMs` values.
   - Common causes: the template was paused or rejected by Meta, the access token expired, or the template name is wrong (`REMINDER_TEMPLATE`).
 
 ## After any alert

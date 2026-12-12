@@ -9,7 +9,18 @@ import { expireHolds, requestDepositLink } from "../src/domain/deposits.js";
 import { dispatchReminders, sendReminder } from "../src/domain/reminders.js";
 import { ensureConversation } from "../src/messaging/notify.js";
 import { handlePaymentWebhook, processPayment } from "../src/payments/pipeline.js";
-import { at, call, db, expectError, linkWhatsApp, makeDeps, NOW, setupBusiness, silent } from "./helpers.js";
+import {
+  at,
+  call,
+  db,
+  expectError,
+  linkWhatsApp,
+  makeDeps,
+  NOW,
+  recordingLogger,
+  setupBusiness,
+  silent,
+} from "./helpers.js";
 
 const d = makeDeps();
 const KEY = "test-private-key";
@@ -365,7 +376,14 @@ describe("reminders", () => {
     d.setNow(at("2026-12-06T09:00"));
     const task = mine[0]?.task;
     if (!task) throw new Error("no reminder task");
-    expect(await sendReminder(d, task, first, randomUUID(), silent)).toBe("sent");
+    const logs = recordingLogger();
+    expect(await sendReminder(d, task, first, randomUUID(), logs)).toBe("sent");
+    // The delivery SLO counts this send as on time (metrics.tf reads `timeliness`).
+    expect(logs.entries.find((e) => e.message === "reminder sent")?.fields).toMatchObject({
+      businessId: s.businessId,
+      lateMs: 0,
+      timeliness: "on_time",
+    });
     const sent = d.fake.sent.at(-1);
     expect(sent).toMatchObject({
       from: s.phoneNumberId,
@@ -384,10 +402,17 @@ describe("reminders", () => {
 
     // The dispatcher was down: the two-hours-before reminder is found 40 minutes late and skipped.
     d.setNow(at("2026-12-07T07:40"));
-    await dispatchReminders(d, silent);
+    const dispatchLogs = recordingLogger();
+    await dispatchReminders(d, dispatchLogs);
     expect((await s.p("reminders").doc(`${booked.appointmentId}_120`).get()).data()).toMatchObject({
       status: "skipped",
       skipReason: "late",
+    });
+    // A missed reminder is logged on its own line so the delivery SLO counts it as bad.
+    expect(dispatchLogs.entries).toContainEqual({
+      level: "warn",
+      message: "reminder missed",
+      fields: { businessId: s.businessId, reminderId: `${booked.appointmentId}_120`, lateMs: 40 * 60_000 },
     });
   });
 

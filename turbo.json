@@ -19,6 +19,12 @@
       "outputs": ["coverage/**"],
       "inputs": ["$TURBO_DEFAULT$"]
     },
+    "@rdvia/agent#lint": {
+      "dependsOn": ["^build", "build"]
+    },
+    "@rdvia/agent#typecheck": {
+      "dependsOn": ["^build", "build"]
+    },
     "@rdvia/infra#test": {
       "dependsOn": ["^build", "@rdvia/functions#test"],
       "outputs": []

@@ -47,7 +47,7 @@ jobs:
           exit 1
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-terraform
-      - uses: google-github-actions/auth@v2 # https://github.com/google-github-actions/auth
+      - uses: google-github-actions/auth@v3 # https://github.com/google-github-actions/auth
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_TERRAFORM_SA }}

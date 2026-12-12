@@ -52,8 +52,8 @@ Recordings are personal data. Before turning them on for real clients, confirm w
   ```
 - **Build and push.** Use either:
   - the `Voice worker image` workflow (`.github/workflows/voice-image.yml`). It needs:
-    - repository variable `VOICE_IMAGE`, e.g. `europe-west1-docker.pkg.dev/<project>/rdvia/voice`;
-    - in the `staging` environment, secret `VOICE_IMAGE_PUSHER`: a service-account JSON key with **Artifact Registry Writer** on the repository.
+    - repository variables `VOICE_IMAGE`, e.g. `europe-west1-docker.pkg.dev/<project>/rdvia/voice`, and `GCP_WIF_PROVIDER` (the workload identity provider of `infra/README.md` → Deploy pipeline);
+    - in the `staging` environment, variable `GCP_VOICE_PUSHER_SA`: a service account with **Artifact Registry Writer** on the repository and `roles/iam.workloadIdentityUser` for this repository's principal. No key (ADR-0014): the job logs in with a short-lived access token ([Artifact Registry: access token](https://cloud.google.com/artifact-registry/docs/docker/authentication#token)).
 
     Changing GitHub settings is the owner's call.
 

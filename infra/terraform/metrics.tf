@@ -5,6 +5,9 @@
 locals {
   log_base = "${local.run_resource} AND "
 
+  # Reminders that will never reach the client (services/functions/src/domain/reminders.ts).
+  reminder_not_delivered = "(jsonPayload.message=\"reminder failed\" OR jsonPayload.message=\"reminder missed\" OR (jsonPayload.message=\"dead letter\" AND jsonPayload.queue=\"sendReminder\"))"
+
   log_metrics = {
     dead_letters = {
       description = "Tasks that ran out of retries and went to the deadLetters collection, by queue."
@@ -17,8 +20,18 @@ locals {
       labels      = {}
     }
     reminders_failed = {
-      description = "Reminders that will not be delivered: refused by WhatsApp, or dead-lettered after retries."
-      filter      = "(jsonPayload.message=\"reminder failed\" OR (jsonPayload.message=\"dead letter\" AND jsonPayload.queue=\"sendReminder\"))"
+      description = "Reminders that will not be delivered: refused by WhatsApp, dead-lettered after retries, or found too late by the dispatcher and skipped."
+      filter      = local.reminder_not_delivered
+      labels      = {}
+    }
+    reminders_on_time = {
+      description = "Reminders accepted by WhatsApp within 5 minutes of their due time (REMINDER_ON_TIME_MS in @rdvia/shared)."
+      filter      = "jsonPayload.message=\"reminder sent\" AND jsonPayload.timeliness=\"on_time\""
+      labels      = {}
+    }
+    reminders_not_on_time = {
+      description = "Reminders not delivered on time: not delivered at all, or sent more than 5 minutes late. Bad events of the delivery SLO."
+      filter      = "(${local.reminder_not_delivered} OR (jsonPayload.message=\"reminder sent\" AND jsonPayload.timeliness=\"late\"))"
       labels      = {}
     }
     payment_mismatch = {

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { DeleteAccount } from "../components/DeleteAccount";
 import { Banner, Button, Centered, Loading, colors, styles } from "../components/ui";
 import { AuthProvider, useAuth } from "../lib/auth";
 import { BusinessProvider, useBusiness } from "../lib/business";
@@ -75,6 +76,7 @@ function Gate() {
         <Text style={styles.body}>{t("mobile.noBusiness")}</Text>
         <Button label={t("mobile.retry")} onPress={() => void refreshRoles()} />
         <Button label={t("mobile.settings.signOut")} variant="secondary" onPress={() => void signOut()} />
+        <DeleteAccount />
       </Centered>
     );
   }

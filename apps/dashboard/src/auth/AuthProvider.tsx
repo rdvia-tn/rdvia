@@ -1,7 +1,9 @@
 import type { Role } from "@rdvia/shared";
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   onIdTokenChanged,
+  reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   type User,
@@ -21,6 +23,11 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   /** Force a token refresh so new custom claims (a business just created) reach Firestore rules. */
   refreshRoles: () => Promise<void>;
+  /**
+   * Sign in again with the password (destructive commands need a recent sign-in, ADR-0014), then refresh the ID
+   * token so its `auth_time` is new. Rejects with Firebase's `auth/wrong-password` or `auth/invalid-credential`.
+   */
+  confirmPassword: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -71,9 +78,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await auth.currentUser?.getIdToken(true); // fires onIdTokenChanged with the new claims
   }, [auth]);
 
+  const confirmPassword = useCallback(
+    async (password: string) => {
+      const user = auth.currentUser;
+      if (!user?.email) throw new Error("not signed in with a password");
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+      await user.getIdToken(true);
+    },
+    [auth],
+  );
+
   const value = useMemo(
-    () => ({ state, signIn, signUp, signOut, refreshRoles }),
-    [state, signIn, signUp, signOut, refreshRoles],
+    () => ({ state, signIn, signUp, signOut, refreshRoles, confirmPassword }),
+    [state, signIn, signUp, signOut, refreshRoles, confirmPassword],
   );
   return <AuthContext value={value}>{children}</AuthContext>;
 }

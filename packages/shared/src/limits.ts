@@ -28,7 +28,16 @@ export const RATE_LIMITS: RateLimitPolicy = {
   "invitation.create": { limit: 30, windowSec: 3600 },
   "client.export": { limit: 20, windowSec: 3600 },
   "conversation.reply": { limit: 60, windowSec: 60 },
+  "business.transferOwnership": { limit: 5, windowSec: 3600 },
+  "business.delete": { limit: 5, windowSec: 3600 },
+  "account.delete": { limit: 5, windowSec: 3600 },
 };
+
+/**
+ * Deleting an account or a business, or transferring a business, needs a sign-in at most this old (the ID token's
+ * `auth_time`): a stolen session alone cannot destroy data. The app asks the user to sign in again.
+ */
+export const RECENT_SIGN_IN_MS = 5 * 60 * 1000;
 
 export interface RateLimitWindow {
   /** Which budget the command spends: its own name, or `default`. */

@@ -279,6 +279,18 @@ sequenceDiagram
 
 The agent tools call the same domain functions with `businessId` and the client taken from the conversation.
 
+## Account lifecycle (Built, Phase 7)
+
+Three `api` commands, each requiring a sign-in less than 5 minutes old (ID token `auth_time`; clients reauthenticate with the password first) and rate-limited to 5 per hour (ADR-0014):
+
+| Command                      | Who        | Effect                                                                                                                                                                                                |
+| ---------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `business.transferOwnership` | owner      | a staff member becomes owner and the owner becomes staff (one transaction, audit entry), claims updated                                                                                               |
+| `business.delete`            | owner      | after typing the business name: number routing, recordings, root collections that reference the business, then `businesses/{id}` recursively; every member's claims cleared, other members signed out |
+| `account.delete`             | any member | refused while the caller owns a business; removes memberships (audit `member.leave`), push devices and the Auth user                                                                                  |
+
+The dashboard's Account page and the mobile app's settings call them. Onboarding a pilot business: [docs/runbooks/pilot-onboarding.md](runbooks/pilot-onboarding.md).
+
 ## Cross-cutting rules
 
 **Privacy (Organic Law 2004-63, INPDP).** Store the minimum: phone, name if given, language, consent, appointments with a reason category only (no medical details). Record consent with time and source. Support per-client export and deletion. Cross-border hosting and the LLM API are open legal questions to confirm before real client data (ADR-0003).
@@ -294,15 +306,15 @@ The agent tools call the same domain functions with `businessId` and the client 
 | SLO                 | SLI                                                                    | Target    | Window  |
 | ------------------- | ---------------------------------------------------------------------- | --------- | ------- |
 | Webhook ack latency | Time from request received to 2xx response at the webhook function     | p95 < 2 s | 28 days |
-| Reminder delivery   | Reminders accepted by WhatsApp ÷ (accepted + refused or dead-lettered) | 99 %      | 28 days |
+| Reminder delivery   | Reminders accepted by WhatsApp by due time + 5 min ÷ all due reminders | 99 %      | 28 days |
 
 Built in Phase 6 as Terraform (`infra/terraform`, ADR-0013):
 
 - the latency SLO is a `distribution_cut` on Cloud Run's `request_latencies` for the `whatsappwebhook` service, at 2000 ms (95% of requests);
-- the delivery SLO is a ratio of the log-based counters `rdvia/reminders_sent` and `rdvia/reminders_failed`;
+- the delivery SLO is a ratio of the log-based counters `rdvia/reminders_on_time` (good) and `rdvia/reminders_not_on_time` (bad: refused, dead-lettered, missed by the dispatcher, or sent more than 5 minutes late; Phase 7);
 - each SLO has burn-rate alerts: fast at 14.4× over 1 h, slow at 6× over 6 h.
 
-Timeliness (sent by due time + 5 min) is not part of the SLI yet. Late sends are only logged (`reminders dispatched`, `late`). Alerts and what to do: [docs/runbooks/alerts.md](runbooks/alerts.md). Restore: [docs/runbooks/restore.md](runbooks/restore.md).
+Timeliness is decided in code (`reminderTimeliness`, `REMINDER_ON_TIME_MS` in `@rdvia/shared`): the `reminder sent` log carries `timeliness` and `lateMs`, and a reminder the dispatcher finds more than 30 minutes late is skipped and logged as `reminder missed`. Alerts and what to do: [docs/runbooks/alerts.md](runbooks/alerts.md). Restore: [docs/runbooks/restore.md](runbooks/restore.md).
 
 ## Environments
 

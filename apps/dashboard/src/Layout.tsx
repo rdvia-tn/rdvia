@@ -14,10 +14,11 @@ const LINKS = [
   { to: "/reminders", key: "nav.reminders" },
   { to: "/calls", key: "nav.calls" },
   { to: "/team", key: "nav.team" },
+  { to: "/account", key: "nav.account" },
 ] as const;
 
 /** Pages every member sees; the others are owner-only. */
-const MEMBER_LINKS = new Set<string>(["/agenda", "/inbox"]);
+const MEMBER_LINKS = new Set<string>(["/agenda", "/inbox", "/account"]);
 
 export function Layout() {
   const { t } = useTranslation();

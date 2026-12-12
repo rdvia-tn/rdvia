@@ -18,6 +18,7 @@ export const fr: Messages<typeof en> = {
     main: "Navigation principale",
     agenda: "Agenda",
     inbox: "Messages",
+    account: "Compte",
     team: "Utilisateurs",
     services: "Prestations",
     staff: "Équipe",
@@ -75,6 +76,11 @@ export const fr: Messages<typeof en> = {
       already_paid: "L'acompte est déjà payé.",
       payment_unavailable: "Le paiement en ligne n'est pas disponible pour le moment.",
       recording_unavailable: "Cet enregistrement n'est pas disponible.",
+      recent_login_required: "Par sécurité, confirmez votre mot de passe puis réessayez.",
+      owner_of_business:
+        "Vous êtes propriétaire d'une entreprise. Transférez-la ou supprimez-la avant de supprimer votre compte.",
+      confirmation_mismatch: "Le nom ne correspond pas. Saisissez exactement le nom de l'entreprise.",
+      cannot_transfer: "Cette personne ne peut pas reprendre l'entreprise. Choisissez un membre de l'équipe.",
     },
   },
   auth: {
@@ -371,6 +377,32 @@ export const fr: Messages<typeof en> = {
     anyEmail: "Toute personne ayant le lien",
     revoke: "Révoquer",
   },
+  account: {
+    title: "Compte",
+    signedInAs: "Connecté en tant que {{email}}",
+    password: "Votre mot de passe",
+    passwordHint: "Nécessaire pour confirmer cette action.",
+    wrongPassword: "Mot de passe incorrect.",
+    transferTitle: "Transférer l'entreprise",
+    transferIntro:
+      "Donnez la propriété à un membre de l'équipe. Il obtient tous les droits du propriétaire ; vous restez dans l'équipe.",
+    transferTo: "Nouveau propriétaire",
+    transferNone: "Invitez d'abord un membre : seuls les membres de l'équipe peuvent devenir propriétaires.",
+    transferButton: "Transférer la propriété",
+    transferConfirm: "Faire de {{email}} le propriétaire de {{business}} ? Vous devenez membre de l'équipe.",
+    deleteBusinessTitle: "Supprimer l'entreprise",
+    deleteBusinessIntro:
+      "Supprime {{business}} et tout son contenu : clients, rendez-vous, conversations, appels et enregistrements, paiements. Votre équipe perd l'accès. Action irréversible.",
+    deleteBusinessName: "Saisissez le nom de l'entreprise pour confirmer",
+    deleteBusinessButton: "Supprimer l'entreprise",
+    deleteAccountTitle: "Supprimer mon compte",
+    deleteAccountIntro:
+      "Vous retire de toutes les équipes, supprime votre connexion et vos appareils. Votre nom n'est conservé nulle part ; vos actions passées restent dans l'historique des entreprises sous un identifiant anonyme.",
+    deleteAccountOwner: "Vous êtes propriétaire d'une entreprise : transférez-la ou supprimez-la d'abord.",
+    deleteAccountButton: "Supprimer mon compte",
+    deleteAccountConfirm: "Supprimer votre compte ? Action irréversible.",
+    deleted: "Votre compte a été supprimé.",
+  },
   join: {
     title: "Rejoindre une équipe",
     intro: "Vous êtes invité à rejoindre un établissement sur Rdvia.",
@@ -489,6 +521,13 @@ export const fr: Messages<typeof en> = {
       pushUnavailable:
         "Les notifications fonctionnent dans l'application Rdvia installée sur un téléphone, pas dans cette version.",
       signedInAs: "Connecté en tant que {{email}}",
+      deleteAccount: "Supprimer mon compte",
+      deleteAccountIntro:
+        "Vous retire de toutes les équipes et supprime votre connexion. Un propriétaire transfère ou supprime d'abord son entreprise dans le tableau de bord.",
+      deleteAccountConfirm: "Saisissez votre mot de passe pour supprimer votre compte. Action irréversible.",
+      password: "Mot de passe",
+      cancel: "Annuler",
+      confirmDelete: "Supprimer",
       signOut: "Se déconnecter",
     },
   },

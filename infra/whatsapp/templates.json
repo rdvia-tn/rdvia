@@ -1,0 +1,24 @@
+{
+  "$comment": "WhatsApp message templates Rdvia sends (ADR-0009, ADR-0014). Submitted and checked with infra/scripts/whatsapp-templates.mjs. Body parameters are positional and must match the order the functions send: services/functions/src/domain/reminders.ts. Each language is a separate template for Meta, reviewed on its own.",
+  "templates": [
+    {
+      "name": "appointment_reminder",
+      "category": "UTILITY",
+      "params": ["client name", "business name", "service", "day", "time"],
+      "languages": {
+        "fr": {
+          "body": "Bonjour {{1}}, petit rappel de votre rendez-vous chez {{2}} : {{3}}, {{4}} à {{5}}. Pour l'annuler ou le déplacer, répondez à ce message.",
+          "example": ["Sami", "Cabinet El Menzah", "Détartrage", "lundi 7 décembre", "09:00"]
+        },
+        "ar": {
+          "body": "مرحبًا {{1}}، نذكّرك بموعدك في {{2}}: {{3}}، {{4}} على الساعة {{5}}. لإلغائه أو تغييره، ردّ على هذه الرسالة.",
+          "example": ["سامي", "عيادة المنزه", "تنظيف الأسنان", "الاثنين 7 ديسمبر", "09:00"]
+        },
+        "en": {
+          "body": "Hello {{1}}, this is a reminder of your appointment at {{2}}: {{3}}, {{4}} at {{5}}. To cancel or reschedule it, reply to this message.",
+          "example": ["Sami", "El Menzah Dental", "Cleaning", "Monday 7 December", "09:00"]
+        }
+      }
+    }
+  ]
+}

@@ -37,6 +37,19 @@ export const REMINDER_DISPATCH_LOOKAHEAD_MS = 10 * 60 * 1000;
 /** A reminder found more than this late (dispatcher outage) is skipped: a late reminder confuses more than it helps. */
 export const REMINDER_LATE_GRACE_MS = 30 * 60 * 1000;
 
+/**
+ * A reminder sent more than this long after its due time counts as late in the delivery SLO (docs/architecture.md:
+ * sent by due time + 5 min). Late sends still go out; they only spend error budget.
+ */
+export const REMINDER_ON_TIME_MS = 5 * 60 * 1000;
+
+export type ReminderTimeliness = "on_time" | "late";
+
+/** Whether a reminder due at `dueAt` and sent at `sentAt` (epoch ms) was on time for the SLO. */
+export function reminderTimeliness(dueAt: number, sentAt: number): ReminderTimeliness {
+  return sentAt - dueAt <= REMINDER_ON_TIME_MS ? "on_time" : "late";
+}
+
 export interface PlannedReminder {
   offsetMin: ReminderOffset;
   dueAt: number;
