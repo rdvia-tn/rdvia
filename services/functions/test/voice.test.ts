@@ -171,6 +171,26 @@ describe("call webhooks", () => {
     expect(await full.callDoc()).toMatchObject({ status: "rejected", rejectReason: "worker_unavailable" });
   });
 
+  it("rejects the call when the subscription is suspended or the plan has no voice calls (ADR-0015)", async () => {
+    const DAY = 86_400_000;
+    const unpaid = await setup();
+    await db.doc(`businesses/${unpaid.businessId}`).update({
+      "subscription.trialEndsAt": Timestamp.fromMillis(unpaid.d.now() - 30 * DAY),
+    });
+    await unpaid.connect();
+    expect(unpaid.d.worker.connects).toHaveLength(0);
+    expect(await unpaid.callDoc()).toMatchObject({ status: "rejected", rejectReason: "ai_paused" });
+
+    const starter = await setup();
+    await db.doc(`businesses/${starter.businessId}`).update({
+      "subscription.plan": "starter",
+      "subscription.trialEndsAt": Timestamp.fromMillis(starter.d.now() - DAY),
+      "subscription.paidThrough": Timestamp.fromMillis(starter.d.now() + 20 * DAY),
+    });
+    await starter.connect();
+    expect(await starter.callDoc()).toMatchObject({ status: "rejected", rejectReason: "plan_excludes_voice" });
+  });
+
   it("records Meta's terminate: completed after an answer, missed before, and tells the worker", async () => {
     const s = await setup();
     await s.connect();

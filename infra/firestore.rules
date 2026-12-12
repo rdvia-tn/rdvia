@@ -79,6 +79,12 @@ service cloud.firestore {
         allow read: if isMember(businessId);
         allow write: if false;
       }
+      // Subscription invoices (ADR-0015): owners see what they owe and what they paid. Issued by the sweep, paid by
+      // Rdvia operators through the `api` function; never written by clients.
+      match /invoices/{invoiceId} {
+        allow read: if isOwner(businessId);
+        allow write: if false;
+      }
       // Staff invitations: owners manage the team. Holds only a hash of the link token.
       match /invitations/{invitationId} {
         allow read: if isOwner(businessId);
@@ -123,6 +129,10 @@ service cloud.firestore {
     }
     // api rate-limit counters, one per user, bucket and window (ADR-0013).
     match /rateLimits/{id} {
+      allow read, write: if false;
+    }
+    // Rdvia operators allowed to run billing operator commands (ADR-0015). Checked by the `api` function only.
+    match /platformAdmins/{id} {
       allow read, write: if false;
     }
 
