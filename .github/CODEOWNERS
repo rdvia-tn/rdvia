@@ -1,7 +1,7 @@
 # Code owners: reviewers requested automatically on PRs that touch these paths.
 # Later lines win. Every owner must have write access to the repository.
 # Roles: lead (platform/SRE), backend, ai (AI & channels), frontend, product.
-# Only the lead's username is known so far: lines for other roles fall back to the lead.
+# Roles without a username yet (frontend, product) fall back to the lead.
 # Replace the fallback with the role's username once the person joins (see scripts/github-project/tasks.yaml `team:`).
 
 # Default
@@ -12,16 +12,16 @@
 /.github/                 @mohamedalibenchiekh
 /scripts/                 @mohamedalibenchiekh
 
-# backend (fallback: lead)
-/packages/shared/         @mohamedalibenchiekh
-/packages/scheduling/     @mohamedalibenchiekh
-/packages/payments/       @mohamedalibenchiekh
-/services/functions/      @mohamedalibenchiekh
+# backend
+/packages/shared/         @blelanas
+/packages/scheduling/     @blelanas
+/packages/payments/       @blelanas
+/services/functions/      @blelanas
 
-# ai (fallback: lead)
-/packages/agent/          @mohamedalibenchiekh
-/packages/channels/       @mohamedalibenchiekh
-/services/voice/          @mohamedalibenchiekh
+# ai
+/packages/agent/          @wazzenaziz
+/packages/channels/       @wazzenaziz
+/services/voice/          @wazzenaziz
 
 # frontend (fallback: lead)
 /apps/dashboard/          @mohamedalibenchiekh

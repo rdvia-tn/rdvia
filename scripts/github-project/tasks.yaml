@@ -8,8 +8,8 @@ repo: rdvia-tn/rdvia
 # Fill a username later and re-run: the script assigns the issues it created that still have no assignee.
 team:
   lead: mohamedalibenchiekh # platform / SRE
-  backend: ""
-  ai: "" # AI & channels
+  backend: blelanas
+  ai: wazzenaziz # AI & channels
   frontend: ""
   product: "" # product & ops, business computing
 
