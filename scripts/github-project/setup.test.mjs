@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { loadConfig, MARKER, renderBody, resolveIssue, statusFor, summarize, validate } from "./setup.mjs";
+import { loadConfig, MARKER, parseCli, renderBody, resolveIssue, statusFor, summarize, validate } from "./setup.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const run = promisify(execFile);
@@ -20,6 +20,13 @@ test("tasks.yaml is valid and has the planned shape", async () => {
   assert.equal(s.total, 39);
   assert.deepEqual(s.byMilestone, { M1: 5, M2: 6, M3: 21, M4: 1, M5: 2, M6: 4 });
   assert.deepEqual(s.byStatus, { "This week": 11, Blocked: 5, Backlog: 23 });
+});
+
+test("parseCli accepts flags with or without a stray `--` (pnpm 10 passes it through)", () => {
+  assert.equal(parseCli(["--dry-run"])["dry-run"], true);
+  assert.equal(parseCli(["--", "--dry-run"])["dry-run"], true);
+  assert.equal(parseCli(["--", "--report", "r.md"]).report, "r.md");
+  assert.throws(() => parseCli(["--dry-run", "extra"]));
 });
 
 test("statusFor applies override, blocked, then the P0 M1/M3 rule", () => {

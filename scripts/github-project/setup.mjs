@@ -809,8 +809,13 @@ class Run {
   }
 }
 
-async function main() {
+/**
+ * Parses CLI flags. A bare `--` is dropped: `pnpm github-project -- --dry-run` passes it through to the script
+ * (pnpm 10), and parseArgs would otherwise treat every flag after it as a positional argument.
+ */
+export function parseCli(argv) {
   const { values } = parseArgs({
+    args: argv.filter((a) => a !== "--"),
     options: {
       "dry-run": { type: "boolean", default: false },
       validate: { type: "boolean", default: false },
@@ -819,6 +824,11 @@ async function main() {
       config: { type: "string" },
     },
   });
+  return values;
+}
+
+async function main() {
+  const values = parseCli(process.argv.slice(2));
   const cfg = await loadConfig(values.config);
   const errors = validate(cfg);
   if (errors.length) {
