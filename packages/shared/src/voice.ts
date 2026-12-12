@@ -18,7 +18,15 @@ export const CALL_STATUSES = ["ringing", "answered", "completed", "missed", "rej
 export type CallStatus = (typeof CALL_STATUSES)[number];
 
 /** Why Rdvia rejected a call. Categories only. */
-export const CALL_REJECT_REASONS = ["voice_disabled", "no_worker", "worker_unavailable", "not_linked"] as const;
+/** `ai_paused`: subscription suspended; `plan_excludes_voice`: the plan has no voice calls (ADR-0015). */
+export const CALL_REJECT_REASONS = [
+  "voice_disabled",
+  "no_worker",
+  "worker_unavailable",
+  "not_linked",
+  "ai_paused",
+  "plan_excludes_voice",
+] as const;
 export type CallRejectReason = (typeof CALL_REJECT_REASONS)[number];
 
 /** How a call that was answered ended on our side (Meta's terminate webhook gives the final status). */
