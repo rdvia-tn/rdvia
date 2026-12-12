@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "./auth/AuthProvider";
+import { BillingBanner } from "./billing/BillingBanner";
 import { useLoadedBusiness } from "./business/BusinessProvider";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { Button, cx } from "./components/ui";
@@ -14,6 +15,7 @@ const LINKS = [
   { to: "/reminders", key: "nav.reminders" },
   { to: "/calls", key: "nav.calls" },
   { to: "/team", key: "nav.team" },
+  { to: "/billing", key: "nav.billing" },
   { to: "/account", key: "nav.account" },
 ] as const;
 
@@ -65,6 +67,7 @@ export function Layout() {
           </div>
         </div>
       </header>
+      <BillingBanner />
       <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">
         <Outlet />
       </main>

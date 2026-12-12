@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { AccountPage } from "./account/AccountPage";
 import { AgendaPage } from "./agenda/AgendaPage";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
+import { BillingPage } from "./billing/BillingPage";
+import { OperatorPage } from "./billing/OperatorPage";
 import { LoginPage } from "./auth/LoginPage";
 import { BusinessProvider, useBusiness } from "./business/BusinessProvider";
 import { Alert, Button, Spinner } from "./components/ui";
@@ -49,9 +51,15 @@ function AuthGate() {
 /** Onboarding until the business is set up, then the dashboard. Settings pages are owner-only. */
 function AppRoutes() {
   const { t } = useTranslation();
-  const { signOut } = useAuth();
+  const { signOut, state } = useAuth();
   const { businessId, business, services, staff, role, error } = useBusiness();
+  // Rdvia operators (ADR-0015) are usually not members of any business: their page works without one.
+  const operator = state.status === "signedIn" && state.platformAdmin;
+  const operatorRoute = operator && <Route path="/operator" element={<OperatorPage />} />;
 
+  if (operator && window.location.pathname === "/operator") {
+    return <Routes>{operatorRoute}</Routes>;
+  }
   if (error || (businessId && business === null)) {
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4 p-8">
@@ -67,6 +75,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/join" element={<JoinPage />} />
+        {operatorRoute}
         <Route
           path="/account"
           element={
@@ -95,6 +104,7 @@ function AppRoutes() {
             <Route path="/reminders" element={<RemindersPage />} />
             <Route path="/calls" element={<CallsPage />} />
             <Route path="/team" element={<TeamPage />} />
+            <Route path="/billing" element={<BillingPage />} />
           </>
         )}
         <Route path="*" element={<Navigate to="/agenda" replace />} />
