@@ -56,6 +56,8 @@ The business needs a number that can receive an SMS or a voice call for verifica
 2. Reminders are set under Settings. Offsets default to the day before and 2 hours before. A deposit is needed only if the business wants one, and then Flouci has to be set up (infra/README.md, "Reminders and deposits setup").
 3. Staff accept their invitations. The owner can turn on push in the mobile app.
 
+4. Billing (ADR-0015): the business starts on a 14-day free trial with every feature. For a pilot that should stay free longer, an operator extends the trial from the dashboard's `/operator` page (`billing.extendTrial`, up to 90 days at a time).
+
 ## 5. Link the number (Rdvia, writes to `<project>`)
 
 ```bash
@@ -97,6 +99,22 @@ Repeat steps 3–7 on prod, using the prod WABA, project and dashboard. Tell the
 - Each day, look at the dashboard (`Rdvia prod: overview`) for reminder delivery on time, dead letters and errors. Look at the inbox's flagged conversations with the owner.
 - Look at the template and number quality in WhatsApp Manager. A drop in quality can pause a template.
 - Collect the owner's feedback, plus any wrong answers by the assistant (conversation ids only), for the agent evals.
+
+## Billing (after the trial)
+
+- Once, per environment: make each Rdvia operator an operator. They sign up on the dashboard first.
+
+  ```bash
+  GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> \
+    pnpm --filter @rdvia/infra platform-admin -- grant <operator email> --yes
+  ```
+
+  They sign out and in again, then open `/operator`.
+
+- The sweep issues an invoice 7 days before the trial or paid period ends, and the owner sees it under Plan & billing.
+- When the money arrives (bank transfer, cash or cheque), open the business on `/operator` and record the payment with its method and reference. Never record card numbers.
+- If nothing is paid, the assistant stops answering 7 days after the period ends. Messages are flagged in the inbox and calls are declined. Recording the payment turns the assistant back on at once.
+- Wrong amount or plan agreed by phone: cancel the invoice on `/operator`. A new one is issued within 5 minutes at the current plan.
 
 ## 10. Offboarding
 
