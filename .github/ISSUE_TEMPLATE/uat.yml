@@ -1,0 +1,66 @@
+name: UAT script
+description: Acceptance scenarios for one feature, run through the UI in each language.
+title: "UAT: "
+labels: ["type:ui-test"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write each scenario as Given / When / Then. Use test businesses and test numbers only, never real client data.
+  - type: input
+    id: feature
+    attributes:
+      label: Feature
+      placeholder: "e.g. Agenda: create and reschedule an appointment"
+    validations:
+      required: true
+  - type: dropdown
+    id: env
+    attributes:
+      label: Environment
+      options:
+        - emulator
+        - staging
+    validations:
+      required: true
+  - type: textarea
+    id: scenarios
+    attributes:
+      label: Scenarios
+      value: |
+        ### 1. <name>
+        - **Given** …
+        - **When** …
+        - **Then** …
+
+        ### 2. <name>
+        - **Given** …
+        - **When** …
+        - **Then** …
+    validations:
+      required: true
+  - type: checkboxes
+    id: result-en
+    attributes:
+      label: "Result: English"
+      options:
+        - label: All scenarios pass in en
+  - type: checkboxes
+    id: result-fr
+    attributes:
+      label: "Result: French"
+      options:
+        - label: All scenarios pass in fr
+  - type: checkboxes
+    id: result-ar
+    attributes:
+      label: "Result: Arabic (RTL)"
+      options:
+        - label: All scenarios pass in ar, layout right-to-left
+  - type: textarea
+    id: failures
+    attributes:
+      label: Failures
+      description: One line per failing scenario and language, with a link to the bug issue you opened for it.
+    validations:
+      required: false

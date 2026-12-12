@@ -1,0 +1,73 @@
+name: Bug
+description: Something is broken in the dashboard, the mobile app, WhatsApp or voice.
+title: "bug: "
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy:** never paste a client's phone number, name or message text here (Organic Law 2004-63). Use the business id, the appointment or conversation id, and blur screenshots.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Dashboard
+        - Mobile app
+        - WhatsApp
+        - Voice
+        - Landing page
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: env
+    attributes:
+      label: Environment
+      options:
+        - emulator
+        - staging
+        - prod
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      multiple: true
+      options:
+        - en
+        - fr
+        - ar
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as owner of business <businessId>
+        2. Open Agenda → …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: Include the error text and, for functions, the `correlationId` from the logs.
+    validations:
+      required: true
+  - type: upload
+    id: screenshot
+    attributes:
+      label: Screenshot or recording
+      description: Blur any client data first.
+    validations:
+      required: false
