@@ -56,11 +56,17 @@ pnpm 10 (version pinned in `package.json` → `packageManager`):
 corepack enable
 ```
 
-Java 21+ for the Firestore emulator. If `java -version` shows an older default, point `JAVA_HOME` at a 21 install, e.g.:
+Java 21+ for the Firestore emulator. The emulator runs the `java` on your `PATH`, so setting `JAVA_HOME` alone is not enough. On Ubuntu/Debian:
 
 ```bash
-export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+sudo apt install -y openjdk-21-jdk
 ```
+
+```bash
+sudo update-alternatives --set java /usr/lib/jvm/java-21-openjdk-amd64/bin/java
+```
+
+If `java -version` still shows an older version, something ahead of `/usr/bin/java` in your `PATH` wins: `which -a java` shows what it is. Usually a line like `export PATH=$JAVA_HOME/bin:$PATH` in `~/.bashrc` with `JAVA_HOME` on an older JDK. Point that `JAVA_HOME` at `/usr/lib/jvm/java-21-openjdk-amd64`, then open a new terminal.
 
 [uv](https://docs.astral.sh/uv/) 0.11+ for the voice worker (older installs: `uv self update`). Terraform 1.17.3 only if you work on `infra/terraform`.
 
