@@ -1,6 +1,6 @@
 # Contributing
 
-How the Rdvia team works. Code rules (stack, conventions, privacy, commands) are in [`CLAUDE.md`](CLAUDE.md) and [`README.md`](README.md).
+How the Rdvia team works. Code rules (stack, conventions, privacy, commands) are in [`CLAUDE.md`](CLAUDE.md) and [`README.md`](README.md). New on the team: start with [README → Team setup](README.md#team-setup).
 
 ## The board
 
