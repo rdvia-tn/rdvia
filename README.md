@@ -32,6 +32,72 @@ firebase.json         Firebase CLI config (hosting targets, firestore, functions
 - [uv](https://docs.astral.sh/uv/) 0.11+ for the voice worker (it installs Python 3.13 from `services/voice/pyproject.toml`)
 - Terraform 1.17.3 for `infra/terraform` (only to change or check it; CI installs it)
 
+## Team setup
+
+New on the team? Do these in order. You are done when `pnpm dev` and `pnpm test` both pass on your machine.
+
+### 1. Access
+
+- Accept the `rdvia-tn` org invite (write access to `rdvia-tn/rdvia`).
+- Ask the lead to add you to the project board **Rdvia — Pilot readiness**.
+- Read [`CONTRIBUTING.md`](CONTRIBUTING.md): board flow, issue templates, branches, definition of done.
+
+### 2. Toolchain
+
+Node 24.12+ (reads `.nvmrc`):
+
+```bash
+nvm install && nvm use
+```
+
+pnpm 10 (version pinned in `package.json` → `packageManager`):
+
+```bash
+corepack enable
+```
+
+Java 21+ for the Firestore emulator. If `java -version` shows an older default, point `JAVA_HOME` at a 21 install, e.g.:
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+```
+
+[uv](https://docs.astral.sh/uv/) 0.11+ for the voice worker (older installs: `uv self update`). Terraform 1.17.3 only if you work on `infra/terraform`.
+
+Check everything at once:
+
+```bash
+node -v && pnpm -v && java -version && uv --version && terraform version
+```
+
+### 3. First run
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm dev
+```
+
+Dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000. Stop it, then:
+
+```bash
+pnpm test
+```
+
+- `pnpm install` warns "Ignored build scripts: esbuild": expected, the build still works.
+- Mobile app: needs a development build on a phone or emulator ([apps/mobile/README.md](apps/mobile/README.md)).
+- Voice worker: [services/voice/README.md](services/voice/README.md).
+
+When both pass, comment on the team setup issue with your OS and the version check output.
+
+### 4. Lead: when someone joins
+
+1. Add their GitHub login to their role under `team:` in [`scripts/github-project/tasks.yaml`](scripts/github-project/tasks.yaml).
+2. Replace the lead fallback for their role in [`.github/CODEOWNERS`](.github/CODEOWNERS).
+3. Re-run the board script to assign their issues ([scripts/github-project/README.md](scripts/github-project/README.md)): `pnpm github-project --dry-run`, then `pnpm github-project`.
+
 ## Commands
 
 ```bash
