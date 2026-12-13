@@ -11,30 +11,30 @@
 ## Issues per milestone
 
 | Milestone | Issues |
-| --- | --- |
-| M1 | 5 |
-| M2 | 6 |
-| M3 | 21 |
-| M4 | 1 |
-| M5 | 2 |
-| M6 | 4 |
+| --------- | ------ |
+| M1        | 5      |
+| M2        | 6      |
+| M3        | 21     |
+| M4        | 1      |
+| M5        | 2      |
+| M6        | 4      |
 
 ## Issues per assignee
 
-| Assignee | Issues |
-| --- | --- |
-| (unassigned) | 17 |
-| blelanas | 8 |
-| mohamedalibenchiekh | 7 |
-| wazzenaziz | 7 |
+| Assignee            | Issues |
+| ------------------- | ------ |
+| (unassigned)        | 17     |
+| blelanas            | 8      |
+| mohamedalibenchiekh | 7      |
+| wazzenaziz          | 7      |
 
 ## Status on the board
 
-| Status | Issues |
-| --- | --- |
-| Backlog | 23 |
-| Blocked | 5 |
-| This week | 11 |
+| Status    | Issues |
+| --------- | ------ |
+| Backlog   | 23     |
+| Blocked   | 5      |
+| This week | 11     |
 
 ## Unassigned (role has no username yet)
 
