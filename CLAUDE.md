@@ -35,6 +35,7 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - `pnpm install`
 - `pnpm dev`: emulators + functions watcher + dashboard (dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, UI http://127.0.0.1:4000)
 - `pnpm test`: Vitest, functions integration tests and Firestore rules tests (emulators; needs Java 21+)
+- `pnpm --filter @rdvia/e2e e2e`: Playwright smoke flows of the dashboard on the emulators (starts `pnpm dev` unless it runs; `apps/e2e/README.md`)
 - `pnpm --filter @rdvia/functions simulate -- --number <phoneNumberId> "text"`: signed webhook to the emulator
 - `pnpm --filter @rdvia/voice dev|lint|typecheck|test`: voice worker through uv (needs uv 0.11+)
 - `pnpm --filter @rdvia/mobile dev|test|typecheck|lint|build`: mobile app (dev needs a development build on a phone or emulator; EAS builds cost money beyond the free quota: ask first)
