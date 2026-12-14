@@ -25,7 +25,7 @@
     "eval": "pnpm run build && node evals/run.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.17.0",
+    "@anthropic-ai/sdk": "1.20.0",
     "@rdvia/shared": "workspace:*",
     "zod": "4.6.7"
   },
