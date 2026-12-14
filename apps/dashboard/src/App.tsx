@@ -5,6 +5,7 @@ import { AgendaPage } from "./agenda/AgendaPage";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { LoginPage } from "./auth/LoginPage";
 import { BusinessProvider, useBusiness } from "./business/BusinessProvider";
+import { ClientsPage } from "./clients/ClientsPage";
 import { Alert, Button, Spinner } from "./components/ui";
 import { Layout } from "./Layout";
 import { firebase } from "./lib/firebase";
@@ -95,6 +96,7 @@ function AppRoutes() {
             <Route path="/reminders" element={<RemindersPage />} />
             <Route path="/calls" element={<CallsPage />} />
             <Route path="/team" element={<TeamPage />} />
+            <Route path="/clients" element={<ClientsPage />} />
           </>
         )}
         <Route path="*" element={<Navigate to="/agenda" replace />} />

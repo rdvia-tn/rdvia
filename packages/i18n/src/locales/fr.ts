@@ -20,6 +20,7 @@ export const fr: Messages<typeof en> = {
     inbox: "Messages",
     account: "Compte",
     team: "Utilisateurs",
+    clients: "Clients",
     services: "Prestations",
     staff: "Équipe",
     hours: "Horaires",
@@ -376,6 +377,30 @@ export const fr: Messages<typeof en> = {
     expires: "Expire le {{date}}",
     anyEmail: "Toute personne ayant le lien",
     revoke: "Révoquer",
+  },
+  clients: {
+    title: "Clients",
+    intro:
+      "Répondez à la demande d'un client sur ses données. Exportez tout ce qui est enregistré sur un client, ou supprimez-le. Réservé au propriétaire.",
+    searchLabel: "Rechercher par nom ou téléphone",
+    empty: "Aucun client pour l'instant. Un client est ajouté dès sa première réservation.",
+    noResults: "Aucun client ne correspond à cette recherche.",
+    phone: "Téléphone",
+    language: "Langue",
+    noName: "Sans nom",
+    export: "Exporter les données",
+    exporting: "Export en cours…",
+    exportDone: "L'export a été téléchargé.",
+    delete: "Supprimer",
+    deleteTitle: "Supprimer ce client ?",
+    deleteIntro:
+      "Supprime {{name}}, ses conversations et messages, ses enregistrements et ses rappels. Ses rendez-vous et paiements restent comme historique anonyme. Cette action est irréversible.",
+    deleteBackupNote:
+      "Les sauvegardes et la restauration à un instant donné conservent les données supprimées jusqu'à leur expiration.",
+    deleteConfirm: "Supprimer le client",
+    deleting: "Suppression…",
+    deleted:
+      "Client supprimé : {{appointments}} rendez-vous rendus anonymes, {{conversations}} conversations supprimées.",
   },
   account: {
     title: "Compte",
