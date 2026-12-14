@@ -1,7 +1,7 @@
 # Code owners: reviewers requested automatically on PRs that touch these paths.
 # Later lines win. Every owner must have write access to the repository.
 # Roles: lead (platform/SRE), backend, ai (AI & channels), frontend, product.
-# Roles without a username yet (frontend, product) fall back to the lead.
+# Roles without a username yet (product) fall back to the lead.
 # Replace the fallback with the role's username once the person joins (see scripts/github-project/tasks.yaml `team:`).
 
 # Default
@@ -23,10 +23,10 @@
 /packages/channels/       @wazzenaziz
 /services/voice/          @wazzenaziz
 
-# frontend (fallback: lead)
-/apps/dashboard/          @mohamedalibenchiekh
-/apps/mobile/             @mohamedalibenchiekh
-/packages/i18n/           @mohamedalibenchiekh
+# frontend
+/apps/dashboard/          @Soulaymaaloui
+/apps/mobile/             @Soulaymaaloui
+/packages/i18n/           @Soulaymaaloui
 
 # product + lead
 /docs/product/            @mohamedalibenchiekh
