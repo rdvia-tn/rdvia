@@ -19,7 +19,7 @@
     "@rdvia/i18n": "workspace:*",
     "@rdvia/scheduling": "workspace:*",
     "@rdvia/shared": "workspace:*",
-    "firebase": "13.4.0",
+    "firebase": "13.5.0",
     "i18next": "27.2.11",
     "luxon": "3.7.2",
     "react": "19.3.0",
