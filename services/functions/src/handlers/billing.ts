@@ -2,7 +2,14 @@ import type { Timestamp } from "firebase-admin/firestore";
 import type { Command, CommandResults, InvoiceView } from "@rdvia/shared";
 import type { Ctx } from "../deps.js";
 import { DomainError } from "../errors.js";
-import { extendTrial, recordPayment, selectPlan, voidInvoice, type InvoiceDoc } from "../domain/billing.js";
+import {
+  extendTrial,
+  recordPayment,
+  selectPlan,
+  startInvoiceCheckout,
+  voidInvoice,
+  type InvoiceDoc,
+} from "../domain/billing.js";
 import type { BusinessDoc } from "../domain/schedule.js";
 import { paths } from "../paths.js";
 
@@ -19,6 +26,15 @@ export async function selectPlanCommand(
 ): Promise<CommandResults["billing.selectPlan"]> {
   await selectPlan(ctx, cmd.businessId, cmd.plan);
   return { ok: true };
+}
+
+/** The owner pays an open invoice online: the dashboard sends them to the returned checkout page. */
+export async function payOnlineCommand(
+  ctx: Ctx,
+  cmd: Cmd<"billing.payOnline">,
+): Promise<CommandResults["billing.payOnline"]> {
+  const { link, expiresAt } = await startInvoiceCheckout(ctx, cmd.businessId, cmd.invoiceId);
+  return { link, expiresAt: new Date(expiresAt).toISOString() };
 }
 
 /** Operator view of one business's billing: operators are not members, so they read through the API, not rules. */

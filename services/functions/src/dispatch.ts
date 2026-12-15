@@ -22,6 +22,7 @@ import { deleteAccount, deleteBusiness, transferOwnership } from "./handlers/acc
 import {
   extendTrialCommand,
   getBilling,
+  payOnlineCommand,
   recordPaymentCommand,
   selectPlanCommand,
   voidInvoiceCommand,
@@ -68,6 +69,7 @@ const handlers: Handlers = {
   "device.unregister": unregisterDevice,
   "member.setNotifications": setNotifications,
   "billing.selectPlan": selectPlanCommand,
+  "billing.payOnline": payOnlineCommand,
   "billing.get": getBilling,
   "billing.recordPayment": recordPaymentCommand,
   "billing.voidInvoice": voidInvoiceCommand,
