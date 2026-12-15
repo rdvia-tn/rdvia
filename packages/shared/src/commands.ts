@@ -12,7 +12,13 @@ import {
   weeklyHoursSchema,
 } from "./schemas.js";
 import { CONVERSATION_MODES, MAX_TEXT_LENGTH } from "./messaging.js";
-import { BILLING_PAYMENT_METHODS, MAX_TRIAL_EXTENSION_DAYS, PLAN_IDS, type PlanId } from "./billing.js";
+import {
+  BILLING_PAYMENT_METHODS,
+  MAX_TRIAL_EXTENSION_DAYS,
+  PLAN_IDS,
+  type InvoicePaymentMethod,
+  type PlanId,
+} from "./billing.js";
 import { notificationPrefsSchema, PUSH_PLATFORMS, pushLanguageSchema, pushTokenSchema } from "./push.js";
 
 const emailSchema = z
@@ -155,6 +161,8 @@ export const commandSchema = z.discriminatedUnion("type", [
 
   /** Billing (ADR-0015). The owner chooses the plan: it applies now and to the open invoice, if any. */
   z.object({ type: z.literal("billing.selectPlan"), ...tenant, plan: z.enum(PLAN_IDS) }).strict(),
+  /** The owner pays an open invoice online: returns the gateway's checkout page (ADR-0015, online payment). */
+  z.object({ type: z.literal("billing.payOnline"), ...tenant, invoiceId: idSchema }).strict(),
   /**
    * Operator commands (PLATFORM_ADMIN_COMMANDS): run by a Rdvia operator listed in `platformAdmins`, who is not a
    * member of the business. Payments are received outside Rdvia (bank transfer, cash, cheque) and recorded here.
@@ -202,6 +210,7 @@ export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType
   "call.recordingUrl",
   "payment.markRefunded",
   "billing.selectPlan",
+  "billing.payOnline",
 ]);
 
 /**
@@ -236,7 +245,7 @@ export interface InvoiceView {
   dueAt: string;
   issuedAt: string;
   paidAt: string | null;
-  payment: { method: (typeof BILLING_PAYMENT_METHODS)[number]; reference: string | null } | null;
+  payment: { method: InvoicePaymentMethod; reference: string | null } | null;
 }
 
 export interface Slot {
@@ -285,6 +294,8 @@ export interface CommandResults {
   "device.unregister": { ok: true };
   "member.setNotifications": { ok: true };
   "billing.selectPlan": { ok: true };
+  /** Checkout page of the gateway, open until `expiresAt` (ISO). */
+  "billing.payOnline": { link: string; expiresAt: string };
   "billing.get": {
     business: { name: string; ownerUid: string };
     subscription: SubscriptionView;

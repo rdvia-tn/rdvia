@@ -72,9 +72,16 @@ const DAY_MS = 86_400_000;
 export const SUBSCRIPTION_STATUSES = ["trialing", "active", "past_due", "suspended"] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
-/** How an operator received the money. Card or wallet payments through a gateway are a later step. */
+/** How an operator received money paid outside Rdvia (the choices of `billing.recordPayment`). */
 export const BILLING_PAYMENT_METHODS = ["bank_transfer", "cash", "cheque", "other"] as const;
 export type BillingPaymentMethod = (typeof BILLING_PAYMENT_METHODS)[number];
+
+/** How an invoice was paid: recorded by an operator, or `online` (card or wallet through the gateway, verified). */
+export const INVOICE_PAYMENT_METHODS = [...BILLING_PAYMENT_METHODS, "online"] as const;
+export type InvoicePaymentMethod = (typeof INVOICE_PAYMENT_METHODS)[number];
+
+/** How long an online checkout page for an invoice stays open. */
+export const INVOICE_CHECKOUT_SECONDS = 30 * 60;
 
 /** `open`: waiting for payment. `paid`: payment recorded. `void`: cancelled by an operator (a new one is issued). */
 export const INVOICE_STATUSES = ["open", "paid", "void"] as const;

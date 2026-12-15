@@ -1,4 +1,4 @@
-import type { BillingPaymentMethod, InvoiceStatus, PlanId } from "./billing.js";
+import type { InvoicePaymentMethod, InvoiceStatus, PlanId } from "./billing.js";
 import type { AppointmentStatus, BusinessType, Channel, Language, ReasonCategory, Role } from "./constants.js";
 import type { ConversationMode, HandoffReason, MessageDirection, OutboundStatus } from "./messaging.js";
 import type { PaymentProviderName, PaymentStatus } from "./payments.js";
@@ -135,11 +135,28 @@ export interface InvoiceRecord<T> {
   dueAt: T;
   issuedAt: T;
   paidAt: T | null;
-  /** How the money was received; the reference is the bank transfer or cheque number, never card data. */
-  payment: { method: BillingPaymentMethod; reference: string | null; recordedBy: string } | null;
+  /**
+   * How the money was received. Reference: the bank transfer or cheque number, or the gateway payment id for `online`;
+   * never card data. `recordedBy`: the operator's uid, or null when the gateway's verified status recorded it.
+   */
+  payment: { method: InvoicePaymentMethod; reference: string | null; recordedBy: string | null } | null;
+  /**
+   * The latest online checkout started by the owner (`billing.payOnline`), reused while open. Cleared when the amount
+   * changes or the invoice is voided. Absent on invoices issued before online payment.
+   */
+  checkout?: InvoiceCheckout<T> | null;
   voidedAt: T | null;
   createdAt: T;
   updatedAt: T;
+}
+
+/** A gateway checkout page for an invoice. */
+export interface InvoiceCheckout<T> {
+  provider: PaymentProviderName;
+  providerPaymentId: string;
+  link: string;
+  amountMillimes: number;
+  expiresAt: T;
 }
 
 /** A Rdvia operator allowed to run the billing operator commands. Granted with infra/scripts/platform-admin.mjs. */
@@ -252,6 +269,8 @@ export interface PaymentRecord<T> {
 /** Server-only index from a gateway payment id to the business payment. */
 export interface PaymentRefRecord<T> {
   businessId: string;
+  /** `deposit` (absent on older refs): `paymentId` is a `payments` document. `invoice`: it is an invoice id. */
+  kind?: "deposit" | "invoice";
   paymentId: string;
   createdAt: T;
 }
