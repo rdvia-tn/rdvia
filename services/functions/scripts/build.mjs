@@ -17,6 +17,16 @@ import { context, build } from "esbuild";
 const root = new URL("..", import.meta.url);
 const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
 const external = Object.keys(pkg.dependencies); // firebase-admin, firebase-functions
+// Cloud Build installs dist/package.json with npm, which can't resolve the `workspace:` protocol, and a dependency
+// listed here is left out of the bundle. Workspace packages belong in devDependencies, where esbuild inlines them.
+const fromWorkspace = Object.entries(pkg.dependencies).filter(([, version]) => version.startsWith("workspace:"));
+if (fromWorkspace.length > 0) {
+  console.error(
+    `services/functions/package.json: move ${fromWorkspace.map(([name]) => name).join(", ")} from dependencies ` +
+      `to devDependencies. Workspace packages are bundled; Cloud Build can't install "workspace:" versions.`,
+  );
+  process.exit(1);
+}
 const watch = process.argv.includes("--watch");
 
 // Clean only for one-off builds: in watch mode the Functions emulator is reading dist/.
