@@ -1,0 +1,913 @@
+# Rdvia GitHub project: labels, milestones, project fields/views and every issue, as data.
+# `setup.mjs` reads this file. Re-running is safe: things are matched by name/title and only created when missing.
+# Source of truth for the work: docs/status.md (§5 problems, §6 next steps, §7 manual steps).
+
+repo: rdvia-tn/rdvia
+
+# Role → GitHub username. Empty = issues for that role are created unassigned.
+# Fill a username later and re-run: the script assigns the issues it created that still have no assignee.
+team:
+  lead: mohamedalibenchiekh # platform / SRE
+  backend: blelanas
+  ai: wazzenaziz # AI & channels
+  frontend: Soulaymaaloui
+  product: "" # product & ops, business computing
+
+# area key → label, project "Area" option and owning role.
+areas:
+  infra: { label: "area:infra", option: Infra, role: lead }
+  backend: { label: "area:backend", option: Backend, role: backend }
+  ai-channels: { label: "area:ai-channels", option: "AI & Channels", role: ai }
+  frontend: { label: "area:frontend", option: Frontend, role: frontend }
+  product: { label: "area:product", option: "Product & Ops", role: product }
+
+labels:
+  - { name: "area:infra", color: "1d76db", description: "Infra, CI/CD, Terraform, platform (lead)" }
+  - { name: "area:backend", color: "0e8a16", description: "Functions, domain, scheduling, payments" }
+  - { name: "area:ai-channels", color: "5319e7", description: "Agent, WhatsApp, voice" }
+  - { name: "area:frontend", color: "fbca04", description: "Dashboard, mobile app, i18n" }
+  - { name: "area:product", color: "c5def5", description: "Product, ops, legal, pilots" }
+  - { name: "type:ui-test", color: "bfdadc", description: "Test a feature end to end through the UI" }
+  - { name: "type:feature", color: "a2eeef", description: "New behaviour" }
+  - { name: "type:bug", color: "d73a4a", description: "Something is broken" }
+  - { name: "type:chore", color: "ededed", description: "Setup, tooling, maintenance" }
+  - { name: "type:external", color: "f9d0c4", description: "Waiting on Meta, Flouci, legal or money" }
+  - { name: "priority:P0", color: "b60205", description: "Pilot blocker" }
+  - { name: "priority:P1", color: "d93f0b", description: "Needed soon after the pilot starts" }
+  - { name: "priority:P2", color: "fef2c0", description: "Nice to have / later" }
+
+milestones:
+  - {
+      key: M1,
+      title: "M1 — Staging live",
+      description: "Staging Firebase project deployed through CI on WIF; team can run everything locally.",
+    }
+  - {
+      key: M2,
+      title: "M2 — Real accounts connected",
+      description: "WhatsApp (Meta), Flouci and the reminder templates connected on staging.",
+    }
+  - {
+      key: M3,
+      title: "M3 — Pilot ready",
+      description: "Every feature tested through the UI in en/fr/ar; first pilot business onboarded.",
+    }
+  - {
+      key: M4,
+      title: "M4 — Billing & subscriptions",
+      description: "Businesses are charged for Rdvia (plans, trial, invoices).",
+    }
+  - {
+      key: M5,
+      title: "M5 — Admin console & self-service",
+      description: "Rdvia team console and self-service sign-up with WhatsApp number connection.",
+    }
+  - {
+      key: M6,
+      title: "M6 — Analytics & outbound calls",
+      description: "Business stats for owners, voice worker deployed, outbound reminder calls.",
+    }
+
+project:
+  title: "Rdvia — Pilot readiness"
+  shortDescription: "Rdvia pilot readiness board (milestones M1–M6). Source: scripts/github-project/tasks.yaml"
+  # Built-in Status field: its options are replaced by these (only while they differ).
+  status:
+    - { name: Backlog, color: GRAY, description: "Not planned for this week" }
+    - { name: This week, color: BLUE, description: "Planned for the current iteration" }
+    - { name: In progress, color: YELLOW, description: "Someone is working on it" }
+    - { name: In review, color: PURPLE, description: "PR open, waiting for review" }
+    - { name: QA / UAT, color: ORANGE, description: "Merged; someone else checks it in the UI" }
+    - { name: Blocked, color: RED, description: "Waiting on an external account, person or decision" }
+    - { name: Done, color: GREEN, description: "Checked in the UI by someone other than the owner" }
+  singleSelectFields:
+    - name: Priority
+      options:
+        - { name: P0, color: RED, description: "Pilot blocker" }
+        - { name: P1, color: ORANGE, description: "Soon after pilot start" }
+        - { name: P2, color: YELLOW, description: "Later" }
+    - name: Area
+      options:
+        - { name: Infra, color: BLUE, description: "lead" }
+        - { name: Backend, color: GREEN, description: "backend" }
+        - { name: "AI & Channels", color: PURPLE, description: "ai" }
+        - { name: Frontend, color: YELLOW, description: "frontend" }
+        - { name: "Product & Ops", color: PINK, description: "product" }
+    - name: Size
+      options:
+        - { name: S, color: GRAY, description: "Up to a day" }
+        - { name: M, color: BLUE, description: "Two to four days" }
+        - { name: L, color: PURPLE, description: "A week or more: split it if you can" }
+  iteration:
+    name: Iteration
+    startDate: "2026-12-14" # a Monday
+    duration: 7 # days
+    count: 12
+  # REST: POST /orgs/{org}/projectsV2/{number}/views. Field names are resolved to field ids by the script.
+  views:
+    - { name: "Board by Status", layout: board, verticalGroupBy: Status }
+    - { name: "My work", layout: table, filter: "assignee:@me" }
+    - { name: "By Area", layout: table, groupBy: Area }
+    - { name: "Roadmap", layout: roadmap, groupBy: Milestone }
+
+# Status rule (setup.mjs `statusFor`):
+#   `status:` set → that value; `blocked: true` → Blocked;
+#   P0 + milestone M1/M3 + not type external → This week; anything else → Backlog.
+issues:
+  # ───────────────────────────── Lead (infra) ─────────────────────────────
+  - id: team-setup
+    title: "Team setup: local env + repo access"
+    area: infra
+    priority: P0
+    type: chore
+    milestone: M1
+    size: S
+    goal: Every team member can clone the repo, run the whole stack locally and knows how work flows on the board.
+    doneWhen:
+      - Each team member has run `pnpm dev` and `pnpm test` successfully on their machine.
+      - Everyone has write access to `rdvia-tn/rdvia` and is a member of the project board.
+      - CODEOWNERS lists real usernames for every role.
+    checklist:
+      - 'README "Team setup" section: Node 24.12+ (`nvm use`), pnpm 10 via corepack, Java 21+, uv 0.11+, Terraform 1.17.3'
+      - Invite backend, ai, frontend and product members to the org with write access
+      - Fill `team:` in `scripts/github-project/tasks.yaml`, re-run the setup script to assign issues
+      - Replace the lead fallbacks in `.github/CODEOWNERS`
+      - Walk the team through `CONTRIBUTING.md`, the issue templates and the board flow
+      - Each person runs `pnpm install`, `pnpm dev` (dashboard http://127.0.0.1:5173) and `pnpm test`
+    refs:
+      - '`docs/status.md` §5 #16 (local env versions), §7 "This machine"'
+      - "`README.md` Prerequisites"
+
+  - id: staging-project
+    title: "Create staging Firebase project + terraform apply"
+    area: infra
+    priority: P0
+    type: chore
+    milestone: M1
+    size: M
+    goal: Have a staging environment that mirrors prod, so every feature can be tested end to end before real businesses use it.
+    doneWhen:
+      - The staging project exists on Blaze with a budget alert.
+      - "`terraform apply` for staging succeeded and the monitoring dashboard shows data."
+      - "`.firebaserc` has a `staging` alias and a dashboard Hosting site."
+    checklist:
+      - Ask before creating the project and enabling billing (costs money)
+      - Create the staging project on the Blaze plan, add a budget alert
+      - Enable Cloud Tasks, Cloud Scheduler, Secret Manager and App Check (reCAPTCHA Enterprise site key)
+      - Create the dashboard Hosting site
+      - Create the Terraform state bucket
+      - "Fill `infra/terraform/envs/staging` from the `.example` and run `terraform apply`"
+      - Add the `staging` alias and hosting targets to `.firebaserc`
+    refs:
+      - "`docs/status.md` §6 step 1, §7 Firebase/GCP"
+      - "`infra/terraform`, ADR-0013"
+
+  - id: wif-first-deploy
+    title: "WIF + GitHub variables → first deploy to staging"
+    area: infra
+    priority: P0
+    type: chore
+    milestone: M1
+    size: M
+    goal: Deploy staging from CI with workload identity federation, no long-lived keys.
+    doneWhen:
+      - "`deploy.yml` runs on `main` and deploys functions, rules and the dashboard to staging."
+      - "Smoke tests pass: `pnpm --filter @rdvia/infra smoke -- --project <staging>`."
+      - A `production` environment with required reviewers gates the prod job.
+    checklist:
+      - Create the WIF pool, provider and deploy service accounts
+      - "Repository variables: `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `DASHBOARD_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`"
+      - "Repository secrets: `TFVARS`, `EXPO_TOKEN` (values never in issues)"
+      - "`production` environment with required reviewers"
+      - Trigger the first staging deploy and run the smoke tests
+    refs:
+      - "`docs/status.md` §1 (biggest blocker), §7 GitHub settings"
+      - "`.github/workflows/deploy.yml`, ADR-0014"
+
+  - id: runtime-secrets
+    title: "Load runtime secrets into Secret Manager (staging)"
+    area: infra
+    priority: P0
+    type: external
+    milestone: M2
+    size: S
+    blocked: true # waits on the Meta, Flouci and Anthropic accounts
+    goal: Give the staging functions the credentials they need to talk to WhatsApp, the model, Flouci, the voice worker and Expo.
+    doneWhen:
+      - Every secret below exists in Secret Manager for staging and the functions start without missing-secret errors.
+    checklist:
+      - "`WHATSAPP_APP_SECRET`"
+      - "`WHATSAPP_VERIFY_TOKEN`"
+      - "`WHATSAPP_ACCESS_TOKEN`"
+      - "`ANTHROPIC_API_KEY`"
+      - "`FLOUCI_PUBLIC_KEY`"
+      - "`FLOUCI_PRIVATE_KEY`"
+      - "`VOICE_SHARED_SECRET`"
+      - "`EXPO_ACCESS_TOKEN`"
+      - "Set `PAYMENT_WEBHOOK_URL` and the Flouci success/fail URLs"
+    refs:
+      - "`docs/status.md` §7 Secrets (names only: never paste a value in an issue)"
+      - "`services/functions/.secret.local.example`"
+
+  - id: ci-cleanup
+    title: "CI cleanup: Hosting preview for Dependabot, landing deploy on WIF, github-pages environment"
+    area: infra
+    priority: P1
+    type: chore
+    milestone: M1
+    size: S
+    goal: Make CI green on every PR and remove the last long-lived deploy key.
+    doneWhen:
+      - Dependabot PRs no longer fail the `preview` job.
+      - The landing deploy authenticates with WIF and the `FIREBASE_SERVICE_ACCOUNT` key is deleted in GCP and GitHub.
+      - The leftover `github-pages` environment is gone.
+    checklist:
+      - "Skip the preview job when `github.actor == 'dependabot[bot]'` (`.github/workflows/firebase-hosting-pr.yml:21`)"
+      - Move `firebase-hosting-merge.yml` to WIF (ADR-0014 follow-up)
+      - Delete the service-account JSON key in GCP, then the `FIREBASE_SERVICE_ACCOUNT` secret
+      - Remove the `github-pages` environment (repo settings)
+    refs:
+      - "`docs/status.md` §5 #4, #5, #15; §6 step 6"
+      - "`.github/workflows/firebase-hosting-merge.yml:41-53`, ADR-0014"
+
+  - id: observability
+    title: "Observability: correlationId across task payloads + push trigger retries"
+    area: infra
+    priority: P1
+    type: chore
+    milestone: M3
+    size: M
+    goal: Trace one WhatsApp message across every hop with a single id, and never drop a push silently.
+    doneWhen:
+      - One `correlationId` links the logs of `whatsappWebhook` → `processInbound` → `sendPush`/`processPayment` for the same message.
+      - "`pushOnAttention`/`pushOnBooking` retry or dead-letter on failure; a test covers it."
+    checklist:
+      - "Add `correlationId` to `InboundTask`, `PaymentTask`, `PushTask`, `ReminderTask` (`services/functions/src/deps.ts:11-30`)"
+      - Log it in every task handler
+      - "Rethrow or dead-letter in `pushOnAttention`/`pushOnBooking` (`services/functions/src/index.ts:366`, `:385`)"
+      - Keep `src/log-contract.test.ts` and the Terraform log-based metrics in sync if log messages change
+    refs:
+      - "`docs/status.md` §5 #6, #7; §6 step 7"
+
+  - id: go-live-hardening
+    title: "Go-live hardening: App Check enforcement, /health, esbuild build scripts, bundle size"
+    area: infra
+    priority: P2
+    type: chore
+    milestone: M3
+    size: M
+    goal: Close the small production gaps found in the audit before real client data arrives.
+    doneWhen:
+      - "`APPCHECK_ENFORCE` is on for staging and prod once App Check metrics show verified requests."
+      - "`/health` checks more than Firestore."
+      - "`pnpm install` prints no ignored-build-scripts warning."
+    checklist:
+      - "Turn on `APPCHECK_ENFORCE` per project (`services/functions/src/index.ts:55`)"
+      - "Extend `/health`: secrets present, task queues reachable, voice worker (`services/functions/src/health.ts:11-25`)"
+      - "Decide esbuild: `onlyBuiltDependencies` or `ignoredBuiltDependencies` in `pnpm-workspace.yaml`, after reading its script"
+      - "Look at the 2.6 MB functions bundle (`dist/index.js`): externals, lazy imports"
+    refs:
+      - "`docs/status.md` §5 #3, #11, #12, #13; §6 step 10"
+
+  # ───────────────────────────── Backend ─────────────────────────────
+  - id: uitest-onboarding-settings
+    title: "UI test: business onboarding + settings on emulator"
+    area: backend
+    priority: P0
+    type: ui-test
+    milestone: M3
+    size: M
+    goal: Prove a new business can be set up completely through the dashboard, with the booking rules behaving as configured.
+    doneWhen:
+      - Every scenario of the product UAT script for onboarding/settings passes on the emulator in en, fr and ar.
+      - Each failure has a bug issue linked below.
+    checklist:
+      - Sign up and create a business
+      - Services (duration, price, deposit)
+      - Staff and their services
+      - Opening hours
+      - Exceptions and Ramadan hours
+      - Staff permissions (owner vs staff)
+      - Arabic UI is right-to-left
+      - Open a `type:bug` issue per failure
+    refs:
+      - 'UAT script issue: "Write UAT test scripts for every feature"'
+      - "`apps/dashboard/src/onboarding/`, `apps/dashboard/src/settings/`"
+
+  - id: uitest-agenda-booking
+    title: "UI test: agenda + booking lifecycle on emulator"
+    area: backend
+    priority: P0
+    type: ui-test
+    milestone: M3
+    size: M
+    goal: Prove the scheduling rules hold when staff use the agenda.
+    doneWhen:
+      - Every scenario of the agenda UAT script passes on the emulator in en, fr and ar.
+      - Each failure has a bug issue linked below.
+    checklist:
+      - Create an appointment
+      - Double booking is refused
+      - Booking outside opening hours is refused
+      - Reschedule
+      - Cancel
+      - Mark completed
+      - Mark no_show (client stats update)
+      - pending_deposit state shows correctly
+    refs:
+      - "`packages/scheduling/src/engine.ts`, `services/functions/src/domain/booking.ts`"
+      - "`apps/dashboard/src/agenda/`"
+
+  - id: deposits-flouci-sandbox
+    title: "Deposits end to end against Flouci sandbox on staging"
+    area: backend
+    priority: P1
+    type: ui-test
+    milestone: M2
+    size: M
+    blocked: true # needs the Flouci merchant account and sandbox keys
+    goal: Check that the Flouci adapter matches Flouci's real sandbox (webhook signature format, Verify Payment responses).
+    doneWhen:
+      - A deposit is paid in the sandbox and the appointment becomes confirmed on staging.
+      - Replayed, failed, expired and badly signed webhooks are handled as designed.
+    checklist:
+      - Payment link is created and sent
+      - Pay → appointment confirmed
+      - Webhook replay is ignored (idempotent on event id)
+      - Failed payment
+      - Expired payment
+      - Bad signature → rejected
+    refs:
+      - "`docs/status.md` §6 step 5"
+      - "`packages/payments/src/adapters/flouci/webhook.ts`, `services/functions/src/payments/pipeline.ts`, ADR-0010"
+
+  - id: business-deletion-background
+    title: "Move business deletion to background processing"
+    area: backend
+    priority: P1
+    type: feature
+    milestone: M3
+    size: M
+    goal: Deleting a large business must not time out inside the `api` callable.
+    doneWhen:
+      - "`business.delete` returns quickly and the deletion finishes in a task, with retries and a dead letter."
+      - An integration test deletes a business with more documents than one callable timeout can handle.
+    checklist:
+      - "Enqueue the deletion from `business.delete` (`services/functions/src/handlers/account.ts:118`)"
+      - Task handler deletes in batches, resumable after a failure
+      - Business marked as being deleted; UI shows it
+      - Audit log entry kept
+    refs:
+      - "`services/functions/src/handlers/account.ts`"
+
+  - id: stats-backend
+    title: "Business stats: backend queries"
+    area: backend
+    priority: P1
+    type: feature
+    milestone: M6
+    size: M
+    goal: Give owners numbers that show the value of Rdvia.
+    doneWhen:
+      - A command returns, for a period, the no-show rate, bookings by channel, AI vs staff bookings and deposits collected, with tests.
+    checklist:
+      - Define the metrics and period with product
+      - Query or aggregate from existing appointments and payments (no new personal data)
+      - New command in `@rdvia/shared` + handler + tests
+      - Index changes in `infra/` if needed
+    refs:
+      - "`docs/status.md` §5 #8, §6 step 8"
+      - 'Pairs with the frontend issue "Owner analytics / business stats page"'
+
+  - id: reminder-confirmation
+    title: 'Reminder confirmation: "ok / نعم / oui" → confirmed state + agenda badge'
+    area: backend
+    priority: P2
+    type: feature
+    milestone: M3
+    size: M
+    goal: Record when a client confirms attendance in reply to a reminder.
+    doneWhen:
+      - A reply confirming the appointment sets a confirmed state on it and the agenda shows a badge.
+    checklist:
+      - Confirmed state in `@rdvia/shared` schemas + rules + rules tests
+      - Agent recognises confirmation (or a quick-reply button)
+      - Agenda badge, strings in en/fr/ar
+      - Template change → Meta re-review (`infra/whatsapp/templates.json`)
+    refs:
+      - "`docs/status.md` §5 #9, §6 step 9"
+
+  - id: coverage
+    title: "Coverage for shared + functions, drop --passWithNoTests"
+    area: backend
+    priority: P2
+    type: chore
+    milestone: M3
+    size: S
+    goal: See test coverage for the largest packages.
+    doneWhen:
+      - "`shared` and `functions` report coverage in CI and `shared` no longer uses `--passWithNoTests`."
+    checklist:
+      - "Remove `--passWithNoTests` (`packages/shared/package.json:20`)"
+      - Add coverage to `shared` and `functions`
+      - Set a floor that matches today's numbers
+    refs:
+      - "`docs/status.md` §5 #14"
+
+  # ───────────────────────────── AI & Channels ─────────────────────────────
+  - id: whatsapp-staging-test-number
+    title: "WhatsApp on staging with Meta's developer test number"
+    area: ai-channels
+    priority: P0
+    type: chore
+    milestone: M2
+    size: S
+    goal: Talk to the receptionist on staging from the team's own phones before the real WABA exists.
+    doneWhen:
+      - A message from a team phone to the test number gets an agent reply on staging, and shows in the inbox.
+    checklist:
+      - Meta developer app with the test number
+      - Webhook URL + verify token pointing at staging `whatsappWebhook`
+      - Team phones added as test recipients
+      - "`whatsappNumbers` routing for the test business"
+    refs:
+      - "`docs/status.md` §6 step 4"
+      - "`infra/README.md` WhatsApp setup, ADR-0007"
+
+  - id: eval-baseline
+    title: "Run agent eval baseline and commit results"
+    area: ai-channels
+    priority: P0
+    type: chore
+    milestone: M3
+    size: S
+    goal: Have a recorded baseline to compare any model or prompt change against.
+    doneWhen:
+      - Eval results and the cost per run are committed in the repo.
+    checklist:
+      - Get the budget OK from the lead (paid model calls)
+      - "`pnpm --filter @rdvia/agent eval`"
+      - Commit results and record the cost per run
+    refs:
+      - "`docs/status.md` §3 (`packages/agent`), §7 Anthropic"
+      - "`packages/agent/evals/`"
+
+  - id: uitest-whatsapp-conversations
+    title: "UI test: real WhatsApp conversations (Derja, Arabizi, FR, EN, mixed)"
+    area: ai-channels
+    priority: P0
+    type: ui-test
+    milestone: M3
+    size: L
+    goal: Check the receptionist with how Tunisian clients actually write.
+    doneWhen:
+      - Every scenario of the WhatsApp UAT script passes on staging.
+      - Each failure has a bug issue and a new eval case.
+    checklist:
+      - Derja in Arabic script
+      - Arabizi
+      - French
+      - English
+      - Mixed languages in one conversation
+      - Book, reschedule and cancel
+      - Price and opening-hours questions
+      - No medical details stored (reason category only)
+      - Handoff to a human shows in the inbox
+      - Outside the 24h window only a template is sent
+      - Each failure → `type:bug` issue + new case in `packages/agent/evals/cases.ts`
+    refs:
+      - "`packages/agent/src/prompt.ts`, `packages/agent/src/tools.ts`"
+
+  - id: uitest-reminders-staging
+    title: "UI test: reminders on staging"
+    area: ai-channels
+    priority: P1
+    type: ui-test
+    milestone: M3
+    size: M
+    blocked: true # needs the approved reminder template (real WABA)
+    goal: Check reminders reach clients on time and only when they should.
+    doneWhen:
+      - Every reminder scenario passes on staging.
+    checklist:
+      - 24h reminder
+      - 2h reminder
+      - No consent → no reminder
+      - Moved appointment → reminder follows the new time
+      - Reply "cancel" → appointment cancelled
+    refs:
+      - "`services/functions/src/domain/reminders.ts`, ADR-0009"
+
+  - id: voice-forwarding-async
+    title: "Move voice call forwarding out of the webhook request"
+    area: ai-channels
+    priority: P2
+    type: feature
+    milestone: M3
+    size: S
+    goal: Keep the webhook within its p95 < 2 s SLO even when the voice worker is slow.
+    doneWhen:
+      - Call events are forwarded to the voice worker from a task, after the webhook has returned 200.
+    checklist:
+      - "Enqueue instead of calling the worker inline (`services/functions/src/messaging/webhook.ts:101`)"
+      - Retry and dead-letter on worker failure
+      - Integration test
+    refs:
+      - "`docs/status.md` §5 #10"
+
+  - id: voice-deploy
+    title: "Voice: deploy worker + test calls"
+    area: ai-channels
+    priority: P2
+    type: chore
+    milestone: M6
+    size: L
+    blocked: true # needs WhatsApp Calling API enabled on a WABA number
+    goal: Answer WhatsApp voice calls on staging.
+    doneWhen:
+      - A test call on staging is answered by the worker and the turn goes through `voiceAgent`.
+    checklist:
+      - GCE VM and image registry per `docs/voice-deploy.md`
+      - "`VOICE_IMAGE`, `VOICE_WORKER_URL`, `RECORDINGS_BUCKET`"
+      - Calling API enabled on the number
+      - Test calls in Derja and French
+    refs:
+      - "`docs/voice-deploy.md`, ADR-0011"
+      - "`docs/status.md` §7 Voice"
+
+  - id: outbound-reminder-calls
+    title: "Epic: outbound reminder calls"
+    area: ai-channels
+    priority: P2
+    type: feature
+    milestone: M6
+    size: L
+    goal: Call clients who do not answer WhatsApp reminders. Design first, no implementation in this issue.
+    doneWhen:
+      - An ADR in `docs/adr/` is accepted, covering cost per call, WhatsApp Calling limits and consent.
+    checklist:
+      - Check WhatsApp's rules for business-initiated calls (official docs only)
+      - Cost per call estimate
+      - Consent and recording requirements (with the call-recording legal issue)
+      - ADR draft and review
+    openQuestions:
+      - Which clients get a call (no reply after the 24h reminder? only for deposits?)
+      - Is it a paid plan feature (see the billing epic)?
+    refs:
+      - ADR-0011 (voice)
+
+  # ───────────────────────────── Frontend ─────────────────────────────
+  - id: uitest-dashboard-full
+    title: "UI test: full dashboard pass on emulator in en/fr/ar"
+    area: frontend
+    priority: P0
+    type: ui-test
+    milestone: M3
+    size: L
+    goal: Every screen of the dashboard works in all three languages, on desktop and on a phone-width screen.
+    doneWhen:
+      - Every dashboard UAT scenario passes on the emulator in en, fr and ar.
+      - Each failure has a bug issue linked below.
+    checklist:
+      - Auth (sign up, sign in, sign out)
+      - Onboarding
+      - Agenda
+      - Inbox
+      - Settings, team, invitations
+      - Account deletion and business deletion
+      - Arabic RTL layout
+      - Empty and error states
+      - 375 px width
+    refs:
+      - "`apps/dashboard/src/`"
+
+  - id: client-data-page
+    title: "Client data page: export + delete (owner-only)"
+    area: frontend
+    priority: P0
+    type: feature
+    milestone: M3
+    size: M
+    goal: Let a business answer a client's data request without a developer (pilot blocker).
+    doneWhen:
+      - An owner can download a client's data (JSON) and delete the client from the dashboard; staff can't.
+      - The pilot runbook matches the UI.
+    checklist:
+      - "Call `client.export` (download JSON) and `client.delete` (confirm dialog)"
+      - Owner-only (hidden for staff, refused by the API)
+      - Strings in `@rdvia/i18n` en/fr/ar
+      - Tests
+      - Update `docs/runbooks/pilot-onboarding.md` if the steps change
+    refs:
+      - "`docs/status.md` §1, §5 #1, §6 step 2"
+      - "`services/functions/src/handlers/clients.ts`, `docs/runbooks/pilot-onboarding.md:105`"
+
+  - id: playwright-e2e
+    title: "Playwright E2E smoke suite in CI against emulators"
+    area: frontend
+    priority: P1
+    type: feature
+    milestone: M3
+    size: L
+    goal: Catch UI regressions on every PR instead of in manual passes.
+    doneWhen:
+      - A Playwright suite runs in CI on the emulators and covers the flows below.
+    checklist:
+      - Sign-up → onboarding
+      - Create a booking
+      - Inbox handoff
+      - Client export and delete
+      - Arabic RTL
+      - CI job (with `--trace off` by default)
+    refs:
+      - "`.github/workflows/ci.yml`"
+
+  - id: uitest-mobile-android
+    title: "UI test: mobile app on a real Android phone against staging"
+    area: frontend
+    priority: P1
+    type: ui-test
+    milestone: M3
+    size: M
+    goal: Check the owner app on a real phone before owners install it.
+    doneWhen:
+      - Every mobile UAT scenario passes on an Android phone against staging.
+    checklist:
+      - Development build (ask before EAS builds beyond the free quota)
+      - Login
+      - Agenda
+      - Inbox
+      - Push notifications
+      - Delete account
+      - Arabic RTL
+    refs:
+      - "`apps/mobile/README.md`, ADR-0012"
+
+  - id: dashboard-staging-hosting
+    title: "Dashboard on staging Hosting + App Check site key"
+    area: frontend
+    priority: P1
+    type: chore
+    milestone: M1
+    size: S
+    goal: Serve the dashboard from staging so the team tests the real build.
+    doneWhen:
+      - The dashboard loads from the staging Hosting site, signs in and calls `api` with App Check.
+    checklist:
+      - "`DASHBOARD_SITE` and `VITE_*` variables (with the lead)"
+      - "`VITE_APPCHECK_SITE_KEY` (reCAPTCHA Enterprise)"
+      - Hosting target for staging
+    refs:
+      - "`docs/status.md` §2 Phase 1 (Hosting targets), §3 `apps/dashboard`"
+      - "`apps/dashboard/.env.example`"
+
+  - id: stats-page
+    title: "Owner analytics / business stats page"
+    area: frontend
+    priority: P1
+    type: feature
+    milestone: M6
+    size: M
+    goal: Show owners the business stats in the dashboard.
+    doneWhen:
+      - A stats page shows the metrics from the backend stats command, per period, in en/fr/ar.
+    checklist:
+      - Page and navigation entry
+      - Period picker
+      - Strings in `@rdvia/i18n`
+      - Empty state and tests
+    refs:
+      - 'Pairs with the backend issue "Business stats: backend queries"'
+      - "`docs/status.md` §5 #8"
+
+  # ───────────────────────────── Product & Ops ─────────────────────────────
+  - id: uat-scripts
+    title: "Write UAT test scripts for every feature"
+    area: product
+    priority: P0
+    type: ui-test
+    milestone: M3
+    size: M
+    goal: Give the developers' UI-test issues a script to follow. Due first.
+    doneWhen:
+      - One UAT issue (template "UAT script") per feature below, with Given/When/Then scenarios.
+    checklist:
+      - Onboarding and settings
+      - Agenda
+      - Inbox
+      - WhatsApp conversations
+      - Reminders
+      - Deposits
+      - Client export and delete
+      - Mobile app
+    refs:
+      - "`.github/ISSUE_TEMPLATE/uat.yml`"
+
+  - id: bug-triage
+    title: "Bug triage (ongoing)"
+    area: product
+    priority: P0
+    type: chore
+    milestone: M3
+    size: S
+    goal: Keep the bug list short and owned.
+    doneWhen:
+      - Every open `type:bug` issue has a priority, an assignee and is on the board, until the pilot starts.
+    checklist:
+      - Daily pass on new bugs
+      - Set priority and assignee
+      - Close duplicates
+    refs:
+      - "`CONTRIBUTING.md`"
+
+  - id: meta-business-verification
+    title: "Meta Business verification + WhatsApp Business Account + dedicated number"
+    area: product
+    priority: P0
+    type: external
+    milestone: M2
+    size: M
+    goal: Get the real WhatsApp account Rdvia sends from.
+    doneWhen:
+      - The business is verified, the WABA exists and a dedicated number is on the Cloud API.
+    checklist:
+      - Meta Business verification
+      - WhatsApp Business Account
+      - Dedicated phone number on the Cloud API
+      - "Warning: moving a number off the WhatsApp Business app can't be undone: use a new number"
+      - Share the WABA id with the lead (ids only, never tokens in issues)
+    refs:
+      - "`docs/status.md` §7 Meta / WhatsApp"
+      - "`docs/runbooks/pilot-onboarding.md`"
+
+  - id: flouci-merchant
+    title: "Flouci merchant account + sandbox keys"
+    area: product
+    priority: P0
+    type: external
+    milestone: M2
+    size: S
+    goal: Unblock deposits testing.
+    doneWhen:
+      - The merchant account exists and the lead has the sandbox keys.
+    checklist:
+      - Merchant account
+      - Sandbox keys → hand them to the lead directly (never in issues, PRs or chat)
+      - Production keys later
+    refs:
+      - "`docs/status.md` §7 Flouci"
+
+  - id: privacy-inpdp
+    title: "Privacy: processing register + INPDP declaration + cross-border transfers + consent text"
+    area: product
+    priority: P0
+    type: external
+    milestone: M3
+    size: L
+    goal: Be allowed to process real client data before the first pilot.
+    doneWhen:
+      - Counsel has reviewed `docs/privacy/processing-register.md`, the INPDP declaration is filed and the consent text is in the app in fr and ar.
+    checklist:
+      - Counsel review of the processing register
+      - INPDP declaration or authorisations
+      - Cross-border transfers (EU hosting; Anthropic, Meta, Expo in the US)
+      - Client consent text in fr and ar
+    refs:
+      - "`docs/status.md` §5 #2, §6 step 3, §7 Legal"
+      - "`docs/privacy/processing-register.md:66-69`, ADR-0003"
+
+  - id: call-recording-consent
+    title: "Consent requirements for call recording"
+    area: product
+    priority: P1
+    type: external
+    milestone: M3
+    size: S
+    goal: Know what consent is needed before recording any call.
+    doneWhen:
+      - Counsel's answer is written in `docs/privacy/processing-register.md` and turned into requirements for the voice worker.
+    checklist:
+      - Question to counsel
+      - Write the answer down
+      - Open follow-up issues for the voice worker if needed
+    refs:
+      - "`docs/privacy/processing-register.md`, ADR-0011"
+
+  - id: reminder-template-meta
+    title: "Reminder template copy fr/ar/en → Meta approval"
+    area: product
+    priority: P1
+    type: external
+    milestone: M2
+    size: S
+    blocked: true # needs the WABA
+    goal: Get `appointment_reminder` approved so reminders can be sent outside the 24h window.
+    doneWhen:
+      - "`appointment_reminder` is approved in fr, ar and en."
+    checklist:
+      - Review the copy in `infra/whatsapp/templates.json`
+      - "Status: `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`"
+      - Submit with `--submit --yes` (ask the lead first on prod)
+    refs:
+      - "`infra/whatsapp/templates.json`, `docs/runbooks/pilot-onboarding.md` §2"
+
+  - id: recruit-pilots
+    title: "Recruit 2–3 pilot businesses"
+    area: product
+    priority: P1
+    type: external
+    milestone: M3
+    size: M
+    goal: Have real businesses ready to try Rdvia.
+    doneWhen:
+      - 2–3 businesses (1 dentist, 1–2 salons) agreed, with their real services, prices, deposit rules and hours collected.
+    checklist:
+      - One dentist
+      - One or two salons
+      - Services and prices
+      - Deposit rules
+      - Opening hours and exceptions
+    refs:
+      - "`docs/runbooks/pilot-onboarding.md`"
+
+  - id: onboard-first-pilot
+    title: "Onboard first pilot business end to end"
+    area: product
+    priority: P1
+    type: chore
+    milestone: M3
+    size: M
+    goal: "First business live: its WhatsApp answered by the assistant and reminders sent."
+    doneWhen:
+      - "`pilot-readiness` passes for the business and it receives real bookings."
+    checklist:
+      - Follow `docs/runbooks/pilot-onboarding.md` on staging first
+      - "`pnpm --filter @rdvia/infra pilot-readiness -- --project <id> --business <businessId>`"
+      - Go live on prod (ask the lead first)
+    refs:
+      - "`docs/runbooks/pilot-onboarding.md`"
+
+  # ───────────────────────────── New modules (epics) ─────────────────────────────
+  - id: epic-billing
+    title: "Epic: Billing & subscriptions"
+    area: backend
+    priority: P1
+    type: feature
+    milestone: M4
+    size: L
+    status: Backlog
+    goal: Charge businesses for Rdvia. The first slice is in PR #16 (plans, 14-day trial, invoices recorded by operators, AI paused when unpaid, ADR-0015); this epic tracks what is left.
+    doneWhen:
+      - Pricing is decided by product and set in `packages/shared/src/billing.ts`.
+      - The open questions below are answered and split into issues.
+    checklist:
+      - Review and merge PR #16
+      - "Product: real prices (PR #16 prices are placeholders)"
+      - Decide how businesses pay (manual transfer recorded by operators, or online)
+      - Enforce the monthly AI conversation limit (shown, not enforced yet)
+    openQuestions:
+      - Online payment (Flouci?) or invoices paid outside Rdvia only?
+      - Invoice format and tax requirements in Tunisia
+      - What happens to reminders and voice when a business is suspended?
+    refs:
+      - "PR #16, `docs/adr/0015-billing-and-subscriptions.md` (in that PR)"
+
+  - id: epic-admin-console
+    title: "Epic: Admin console for the Rdvia team"
+    area: frontend
+    priority: P2
+    type: feature
+    milestone: M5
+    size: L
+    goal: Let the Rdvia team see all businesses, their status and usage without database access. Scope only, no implementation yet.
+    doneWhen:
+      - Scope and open questions are agreed and split into issues (ADR if it adds a new app).
+    checklist:
+      - "List of businesses: status, plan, trial end, WhatsApp number state"
+      - Usage per business (conversations, bookings, reminders)
+      - Operator actions from billing (`platformAdmins`)
+    openQuestions:
+      - Part of the dashboard or a separate app?
+      - Which personal data may operators see (privacy register)?
+    refs:
+      - "PR #16 (`platformAdmins/{uid}` operators)"
+
+  - id: epic-self-service
+    title: "Epic: Self-service sign-up + WhatsApp number connection"
+    area: frontend
+    priority: P2
+    type: feature
+    milestone: M5
+    size: L
+    goal: A business can sign up and connect its WhatsApp number without the Rdvia team. Scope only, no implementation yet.
+    doneWhen:
+      - Scope and open questions are agreed and split into issues.
+    checklist:
+      - Sign-up flow without an invitation
+      - Connect a WhatsApp number (check Meta's official docs for the onboarding flow)
+      - Templates and webhook set up per number
+    openQuestions:
+      - Which Meta onboarding flow applies to Rdvia's setup (official docs only)?
+      - How do we prevent abuse of free trials?
+    refs:
+      - "`docs/runbooks/pilot-onboarding.md` (today's manual steps)"

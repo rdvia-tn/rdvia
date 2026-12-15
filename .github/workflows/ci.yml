@@ -14,17 +14,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - uses: actions/setup-java@v4 # Firestore emulator
+      - uses: actions/setup-java@v6 # Firestore emulator
         with:
           distribution: temurin
           java-version: 21
-      - uses: actions/setup-python@v5 # voice worker (services/voice)
+      - uses: actions/setup-python@v7 # voice worker (services/voice)
         with:
           python-version: "3.13"
       - name: Install uv and the voice worker
@@ -32,7 +32,7 @@ jobs:
           python -m pip install uv==0.11.32
           cd services/voice && uv sync --locked
       - name: Cache Firebase emulator binaries
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ hashFiles('pnpm-lock.yaml') }}
@@ -50,7 +50,7 @@ jobs:
       run:
         working-directory: infra/terraform
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-terraform
       - run: terraform fmt -check -recursive
       # No backend and no credentials: the tests use a mocked Google provider.
@@ -63,8 +63,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
       # Reads pnpm-lock.yaml against the npm advisory database. Fails on critical advisories in production
       # dependencies; lower severities are listed in the log and handled through Dependabot.
       - name: Audit production dependencies
