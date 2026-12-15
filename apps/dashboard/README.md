@@ -1,6 +1,6 @@
 # @rdvia/dashboard
 
-Owner dashboard: email/password sign-in, onboarding (business profile → services → staff → opening hours), the agenda (day view per staff member, week view per day), the WhatsApp inbox with handoff (`/inbox`), team invitations (`/team`, owner; accepted at `/join`) and closures / special hours on the hours page. React 19 + Vite + Tailwind 4, translations from `@rdvia/i18n` (en, fr, ar with right-to-left layout).
+Owner dashboard: sign-in with email and password or with Google, onboarding (business profile → services → staff → opening hours), the agenda (day view per staff member, week view per day), the WhatsApp inbox with handoff (`/inbox`), team invitations (`/team`, owner; accepted at `/join`) and closures / special hours on the hours page. React 19 + Vite + Tailwind 4, translations from `@rdvia/i18n` (en, fr, ar with right-to-left layout).
 
 ## Run
 
@@ -15,6 +15,25 @@ pnpm dev
 - Built dashboard on the Hosting emulator, with the production CSP: `pnpm --filter @rdvia/dashboard build:emulator`, then http://127.0.0.1:5005
 
 `pnpm dev` uses `.env.emulator` (demo project, no real keys). For a real Firebase project see `.env.example`.
+
+## Sign-in
+
+Email and password, or "Continue with Google" in a pop-up window (ADR-0017). On the emulators the Google window is the Auth emulator's stand-in: add a made-up account and continue.
+
+On a real project, Google needs two settings in the Firebase console → Authentication:
+
+1. Sign-in method → **Google** → Enable.
+2. Settings → Authorized domains: the dashboard's domain (`<site>.web.app`) is listed. A PR preview URL is a different domain: to try Google there, add that preview domain too, or test Google on the live site.
+
+When Google sign-in fails for a reason the page does not know, it shows a reference:
+
+| Reference                    | Meaning                                            | Fix                                                                                      |
+| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `auth/operation-not-allowed` | Google is not enabled in the project               | step 1                                                                                   |
+| `auth/unauthorized-domain`   | this site is not under Authorized domains          | step 2                                                                                   |
+| `auth/internal-error`        | Google's script (`apis.google.com`) could not load | check `script-src` in the site's CSP (`firebase.json`), then ad blockers and the network |
+
+An account created with Google has no password. On the Account page it confirms deleting or transferring by signing in with Google again. The mobile app signs in with email and password only.
 
 ## How it talks to Firebase
 
