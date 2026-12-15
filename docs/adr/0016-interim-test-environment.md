@@ -45,8 +45,8 @@ Chosen option: "Dashboard and backend on `rdvia-b824f` until staging exists".
 
 ### Confirmation
 
-- The dashboard preview URL is posted on each pull request, and `https://rdvia.web.app` serves the build from `main`.
-- `pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rdvia.web.app/` passes after a backend deploy.
+- The dashboard preview URL is posted on each pull request, and `https://rdvia-dashboard.web.app` serves the build from `main`.
+- `pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rdvia-dashboard.web.app/` passes after a backend deploy.
 - Both workflows fail if `apps/dashboard/.env.production` is not the config of the project they deploy to.
 
 ## Pros and cons of the options

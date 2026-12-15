@@ -45,9 +45,9 @@ The emulators use the `demo-rdvia` project ID, which never touches real Firebase
 | Target      | Public dir            | `rdvia-b824f` (prod)         | `demo-rdvia` (emulators) |
 | ----------- | --------------------- | ---------------------------- | ------------------------ |
 | `landing`   | `apps/landing`        | `rdvia-b824f` (default site) | `demo-rdvia`             |
-| `dashboard` | `apps/dashboard/dist` | `rdvia`                      | `demo-rdvia-dashboard`   |
+| `dashboard` | `apps/dashboard/dist` | `rdvia-dashboard`            | `demo-rdvia-dashboard`   |
 
-Until the staging project exists, `rdvia-b824f` is also the team's test environment (ADR-0016): the landing workflows deploy the dashboard to the `rdvia` site (a preview per pull request, live on `main`), built with `apps/dashboard/.env.production`. Creating the site, turning on sign-in and deploying the functions are manual steps: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy one site by hand, name it: `--only hosting:landing` or `--only hosting:dashboard`.
+Until the staging project exists, `rdvia-b824f` is also the team's test environment (ADR-0016): the landing workflows deploy the dashboard to the `rdvia-dashboard` site (a preview per pull request, live on `main`), built with `apps/dashboard/.env.production`. Creating the site, turning on sign-in and deploying the functions are manual steps: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy one site by hand, name it: `--only hosting:landing` or `--only hosting:dashboard`.
 
 ## Environment variables
 
