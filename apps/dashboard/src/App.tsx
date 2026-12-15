@@ -12,6 +12,7 @@ import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { paymentOutcome, PaymentResultPage } from "./payments/PaymentResultPage";
 import { CallsPage, HoursPage, RemindersPage, ServicesPage, StaffPage } from "./settings/pages";
 import { InboxPage } from "./inbox/InboxPage";
+import { StatsPage } from "./stats/StatsPage";
 import { JoinPage } from "./team/JoinPage";
 import { TeamPage } from "./team/TeamPage";
 
@@ -95,6 +96,7 @@ function AppRoutes() {
             <Route path="/reminders" element={<RemindersPage />} />
             <Route path="/calls" element={<CallsPage />} />
             <Route path="/team" element={<TeamPage />} />
+            <Route path="/stats" element={<StatsPage />} />
           </>
         )}
         <Route path="*" element={<Navigate to="/agenda" replace />} />
