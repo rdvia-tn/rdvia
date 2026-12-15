@@ -30,7 +30,7 @@
     "@rdvia/scheduling": "workspace:*",
     "@rdvia/shared": "workspace:*",
     "@types/luxon": "3.7.6",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.12",
     "esbuild": "0.28.2",
     "firebase-tools": "15.39.0",
     "luxon": "3.7.2",
