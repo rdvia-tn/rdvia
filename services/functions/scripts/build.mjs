@@ -11,6 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { context, build } from "esbuild";
 
 const root = new URL("..", import.meta.url);
@@ -23,8 +24,12 @@ if (!watch) rmSync(new URL("dist", root), { recursive: true, force: true });
 mkdirSync(new URL("dist", root), { recursive: true });
 // The Functions emulator looks for node_modules/.bin/firebase-functions next to the source dir (dist/); with pnpm
 // it is in services/functions/node_modules. Local link only: firebase.json excludes node_modules from deploys.
-if (!existsSync(new URL("dist/node_modules", root)))
-  symlinkSync("../node_modules", new URL("dist/node_modules", root), "dir");
+// On Windows a symlink needs admin rights or Developer Mode (EPERM otherwise): a directory junction needs neither.
+if (!existsSync(new URL("dist/node_modules", root))) {
+  if (process.platform === "win32")
+    symlinkSync(fileURLToPath(new URL("node_modules", root)), new URL("dist/node_modules", root), "junction");
+  else symlinkSync("../node_modules", new URL("dist/node_modules", root), "dir");
+}
 writeFileSync(
   new URL("dist/package.json", root),
   JSON.stringify(
@@ -57,8 +62,8 @@ for (const [target, example] of fallbacks) {
 }
 
 const options = {
-  entryPoints: [new URL("src/index.ts", root).pathname],
-  outfile: new URL("dist/index.js", root).pathname,
+  entryPoints: [fileURLToPath(new URL("src/index.ts", root))],
+  outfile: fileURLToPath(new URL("dist/index.js", root)),
   bundle: true,
   platform: "node",
   target: "node24",
