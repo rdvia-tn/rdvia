@@ -397,6 +397,8 @@ export const fr: Messages<typeof en> = {
     password: "Votre mot de passe",
     passwordHint: "Nécessaire pour confirmer cette action.",
     wrongPassword: "Mot de passe incorrect.",
+    googleConfirm: "Pour confirmer, vous vous reconnecterez avec Google.",
+    wrongGoogleAccount: "Ce n'est pas le bon compte Google. Choisissez {{email}} dans la fenêtre Google.",
     transferTitle: "Transférer l'entreprise",
     transferIntro:
       "Donnez la propriété à un membre de l'équipe. Il obtient tous les droits du propriétaire ; vous restez dans l'équipe.",

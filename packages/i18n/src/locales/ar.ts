@@ -388,6 +388,8 @@ export const ar: Messages<typeof en> = {
     password: "كلمة المرور",
     passwordHint: "مطلوبة لتأكيد هذا الإجراء.",
     wrongPassword: "كلمة المرور غير صحيحة.",
+    googleConfirm: "للتأكيد، ستسجّل الدخول عبر Google مرة أخرى.",
+    wrongGoogleAccount: "هذا حساب Google مختلف. اختر {{email}} في نافذة Google.",
     transferTitle: "نقل ملكية النشاط التجاري",
     transferIntro: "امنح الملكية لعضو من الفريق. يحصل على كل صلاحيات المالك، وتبقى أنت في الفريق كعضو.",
     transferTo: "المالك الجديد",

@@ -387,6 +387,8 @@ export const en = {
     password: "Your password",
     passwordHint: "Needed to confirm this action.",
     wrongPassword: "Wrong password.",
+    googleConfirm: "To confirm, you'll sign in with Google again.",
+    wrongGoogleAccount: "That's a different Google account. Choose {{email}} in the Google window.",
     transferTitle: "Transfer the business",
     transferIntro: "Give ownership to a staff member. They get every owner right; you stay on the team as staff.",
     transferTo: "New owner",
