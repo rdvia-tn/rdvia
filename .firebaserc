@@ -9,6 +9,9 @@
       "hosting": {
         "landing": [
           "rdvia-b824f"
+        ],
+        "dashboard": [
+          "rdvia-dashboard"
         ]
       }
     },

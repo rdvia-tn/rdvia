@@ -13,8 +13,9 @@ pnpm dev
 - Dashboard (Vite, hot reload): http://127.0.0.1:5173
 - Emulator UI: http://127.0.0.1:4000 (accounts, Firestore data, function logs)
 - Built dashboard on the Hosting emulator, with the production CSP: `pnpm --filter @rdvia/dashboard build:emulator`, then http://127.0.0.1:5005
+- Deployed test site (ADR-0016): https://rdvia-dashboard.web.app from `main`, and a preview URL on each pull request. Setup and backend deploys: [`docs/runbooks/test-environment.md`](../../docs/runbooks/test-environment.md)
 
-`pnpm dev` uses `.env.emulator` (demo project, no real keys). For a real Firebase project see `.env.example`.
+`pnpm dev` uses `.env.emulator` (demo project, no real keys). A production build (`pnpm --filter @rdvia/dashboard build`) uses `.env.production`: the public config of `rdvia-b824f`. For another Firebase project see `.env.example`.
 
 ## Sign-in
 

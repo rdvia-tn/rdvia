@@ -9,6 +9,9 @@ import { parseArgs } from "node:util";
 import { runSmokeChecks } from "./smoke-checks.mjs";
 
 const { values } = parseArgs({
+  // `pnpm --filter … <script> -- --flag` hands the "--" over as written (pnpm 10), and parseArgs would then read
+  // every flag after it as a positional argument.
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
   options: {
     project: { type: "string" },
     region: { type: "string", default: "europe-west1" },
