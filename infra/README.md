@@ -7,7 +7,7 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 - `firestore.rules`: Firestore security rules, deny by default: `waitlist` create-only from the landing page; members of a business read its documents under `businesses/{businessId}` (owners only for `auditLog`, nobody for `slotLocks`); no client writes there (writes go through the `api` function, ADR-0006)
 - `firestore.indexes.json`: composite indexes
 - `tests/waitlist.rules.test.mjs`, `tests/tenant.rules.test.mjs`, `tests/storage.rules.test.mjs`: rules tests for every collection on the Firestore emulator (Vitest)
-- `scripts/dev-config.mjs`: writes `firebase.dev.json` (git-ignored) for `pnpm dev`: `firebase.json` + the local emulators (Firestore, Auth, Functions) in each Hosting site's CSP
+- `scripts/dev-config.mjs`: writes `firebase.dev.json` (git-ignored) for `pnpm dev`: `firebase.json` + the local emulators (Firestore, Auth, Functions) in each Hosting site's CSP (`connect-src`, and the Auth emulator's helper iframe in `frame-src`)
 - `scripts/export-waitlist.mjs`: export `waitlist` to CSV
 - `scripts/link-whatsapp-number.mjs`: connect a WhatsApp phone number id to a business (routing for the webhook)
 - `scripts/smoke.mjs`, `scripts/smoke-checks.mjs`: read-only smoke tests of a deployed environment (`tests/smoke.test.mjs`)
@@ -118,7 +118,8 @@ After the deploy, `infra/scripts/smoke.mjs` checks the live endpoints. It tries 
 - the WhatsApp webhook refuses a wrong verify token and an unsigned POST;
 - the payment and voice endpoints refuse unsigned POSTs;
 - `api` refuses an anonymous command;
-- the dashboard is served with its CSP.
+- the dashboard is served with its CSP;
+- that CSP allows Google sign-in for this project: Google's script and the auth iframe of `<projectId>.firebaseapp.com` (ADR-0017). A project missing from the dashboard's `frame-src` in `firebase.json` fails here.
 
 The checks write nothing. Run them by hand with `pnpm --filter @rdvia/infra smoke -- --project <projectId>`, or against the emulator with `--base http://127.0.0.1:5001/demo-rdvia/europe-west1`.
 
