@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GRACE_DAYS, newSubscription, TRIAL_DAYS, type SubscriptionRecord } from "@rdvia/shared";
-import { bannerFor, businessEntitlements, formatDate, TRIAL_BANNER_DAYS } from "./logic";
+import { bannerFor, businessEntitlements, formatDate, periodProgress, TRIAL_BANNER_DAYS } from "./logic";
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 0, 10, 9, 0);
@@ -51,5 +51,29 @@ describe("formatDate", () => {
   it("formats in the business time zone", () => {
     // 23:30 UTC on 31 Jan is already 1 Feb in Tunis (UTC+1).
     expect(formatDate(Date.UTC(2026, 0, 31, 23, 30), "Africa/Tunis", "en-GB")).toBe("1 Feb 2026");
+  });
+});
+
+describe("periodProgress", () => {
+  const trialEnd = newSubscription(T0).trialEndsAt;
+  const at = (now: number, startedAt: number, paidThrough: number | null = null) => {
+    const e = businessEntitlements(record(trialEnd, paidThrough), now);
+    if (!e) throw new Error("no entitlements");
+    return periodProgress(e, startedAt, now);
+  };
+
+  it("counts down the trial from the business's creation", () => {
+    expect(at(T0, T0)).toEqual({ daysLeft: TRIAL_DAYS, used: 0 });
+    expect(at(T0 + 7 * DAY, T0)).toEqual({ daysLeft: TRIAL_DAYS - 7, used: 7 / TRIAL_DAYS });
+    // Part of a day left still counts as a day.
+    expect(at(trialEnd - DAY / 2, T0)?.daysLeft).toBe(1);
+  });
+  it("counts down the paid period, then the grace period", () => {
+    const paid = trialEnd + 30 * DAY;
+    expect(at(trialEnd + 15 * DAY, trialEnd, paid)).toEqual({ daysLeft: 15, used: 0.5 });
+    expect(at(trialEnd + 2 * DAY, T0)).toEqual({ daysLeft: GRACE_DAYS - 2, used: 2 / GRACE_DAYS });
+  });
+  it("is null once suspended", () => {
+    expect(at(trialEnd + GRACE_DAYS * DAY, T0)).toBeNull();
   });
 });

@@ -43,3 +43,26 @@ export function businessEntitlements(
 export function formatDate(ms: number, zone: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: zone }).format(ms);
 }
+
+export interface PeriodProgress {
+  /** Whole days left before the next step (trial end, paid period end, assistant paused). */
+  daysLeft: number;
+  /** Share of the current window already used, 0..1. */
+  used: number;
+}
+
+/**
+ * Days left and progress for the status card. The window is the trial (from `startedAt`, the business's creation),
+ * the paid period (from `startedAt`, the period start of the last paid invoice) or the grace period. Null when
+ * suspended: nothing is running out any more.
+ */
+export function periodProgress(e: Entitlements, startedAt: number, now: number): PeriodProgress | null {
+  if (e.status === "suspended") return null;
+  const start = e.status === "past_due" ? e.coveredUntil : startedAt;
+  const end = e.status === "past_due" ? e.graceEndsAt : e.coveredUntil;
+  const total = Math.max(end - start, 1);
+  return {
+    daysLeft: Math.max(0, Math.ceil((end - now) / DAY_MS)),
+    used: Math.min(1, Math.max(0, (now - start) / total)),
+  };
+}

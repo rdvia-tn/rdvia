@@ -28,7 +28,7 @@ export function BillingBanner() {
     <div
       role="status"
       className={cx(
-        "border-b px-4 py-2 text-sm",
+        "border-b px-4 py-2 text-sm motion-safe:animate-slide-down",
         banner.kind === "suspended"
           ? "border-red-200 bg-red-50 text-red-900"
           : "border-amber-200 bg-amber-50 text-amber-900",
@@ -36,8 +36,14 @@ export function BillingBanner() {
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1">
         <span>{text}</span>
-        <Link to="/billing" className="font-semibold underline">
-          {t("billing.banner.action")}
+        <Link
+          to="/billing"
+          className="rounded-md font-semibold underline underline-offset-2 transition-colors hover:no-underline"
+        >
+          {/* Something to pay: say so; otherwise point to the page. */}
+          {banner.kind !== "trialEnding" && business.subscription?.openInvoiceId
+            ? t("billing.banner.payNow")
+            : t("billing.banner.action")}
         </Link>
       </div>
     </div>
