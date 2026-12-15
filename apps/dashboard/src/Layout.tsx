@@ -22,11 +22,19 @@ const LINKS = [
 /** Pages every member sees; the others are owner-only. */
 const MEMBER_LINKS = new Set<string>(["/agenda", "/inbox", "/account"]);
 
+/** Rdvia operators only (ADR-0015), whatever their role in this business. */
+const OPERATOR_LINK = { to: "/operator", key: "nav.operator" } as const;
+
 export function Layout() {
   const { t } = useTranslation();
-  const { signOut } = useAuth();
+  const { signOut, state } = useAuth();
   const { business, role } = useLoadedBusiness();
   const location = useLocation();
+  const operator = state.status === "signedIn" && state.platformAdmin;
+  const links = [
+    ...LINKS.filter((l) => role === "owner" || MEMBER_LINKS.has(l.to)),
+    ...(operator ? [OPERATOR_LINK] : []),
+  ];
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -43,7 +51,7 @@ export function Layout() {
           </div>
           <nav aria-label={t("nav.main")} className="order-last w-full sm:order-none sm:w-auto">
             <ul className="flex gap-1 overflow-x-auto">
-              {LINKS.filter((l) => role === "owner" || MEMBER_LINKS.has(l.to)).map((link) => (
+              {links.map((link) => (
                 <li key={link.to}>
                   <NavLink
                     to={link.to}

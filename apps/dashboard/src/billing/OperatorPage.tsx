@@ -62,7 +62,7 @@ export function OperatorPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4 px-4 py-8">
+    <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <div>
         <h1 className="text-2xl font-semibold">{t("billing.operator.title")}</h1>
         <p className="text-sm text-slate-600">{t("billing.operator.intro")}</p>

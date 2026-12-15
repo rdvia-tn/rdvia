@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AccountPage } from "./account/AccountPage";
 import { AgendaPage } from "./agenda/AgendaPage";
@@ -7,6 +7,7 @@ import { BillingPage } from "./billing/BillingPage";
 import { OperatorPage } from "./billing/OperatorPage";
 import { LoginPage } from "./auth/LoginPage";
 import { BusinessProvider, useBusiness } from "./business/BusinessProvider";
+import { OutsideHeader } from "./components/OutsideHeader";
 import { Alert, Button, Spinner } from "./components/ui";
 import { Layout } from "./Layout";
 import { firebase } from "./lib/firebase";
@@ -53,14 +54,13 @@ function AppRoutes() {
   const { t } = useTranslation();
   const { signOut, state } = useAuth();
   const { businessId, business, services, staff, role, error } = useBusiness();
+  const { pathname } = useLocation();
   // Rdvia operators (ADR-0015) are usually not members of any business: their page works without one.
   const operator = state.status === "signedIn" && state.platformAdmin;
-  const operatorRoute = operator && <Route path="/operator" element={<OperatorPage />} />;
 
-  if (operator && window.location.pathname === "/operator") {
-    return <Routes>{operatorRoute}</Routes>;
-  }
   if (error || (businessId && business === null)) {
+    // The operator page does not need the operator's own business: it stays reachable when that one cannot load.
+    if (operator && pathname === "/operator") return <OperatorOutside settingUp={false} />;
     return (
       <div className="mx-auto flex max-w-lg flex-col gap-4 p-8">
         <Alert>{t(error ? "errors.permission" : "errors.domain.not_found")}</Alert>
@@ -75,7 +75,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/join" element={<JoinPage />} />
-        {operatorRoute}
+        {operator && <Route path="/operator" element={<OperatorOutside settingUp={Boolean(business)} />} />}
         <Route
           path="/account"
           element={
@@ -84,7 +84,8 @@ function AppRoutes() {
             </div>
           }
         />
-        <Route path="*" element={<Navigate to="/onboarding" replace />} />
+        {/* An operator with no business comes for the operator page; everyone else starts by setting one up. */}
+        <Route path="*" element={<Navigate to={operator && !businessId ? "/operator" : "/onboarding"} replace />} />
       </Routes>
     );
   }
@@ -96,6 +97,7 @@ function AppRoutes() {
         <Route path="/inbox/:conversationId" element={<InboxPage />} />
         <Route path="/join" element={<JoinPage />} />
         <Route path="/account" element={<AccountPage />} />
+        {operator && <Route path="/operator" element={<OperatorPage />} />}
         {role === "owner" && (
           <>
             <Route path="/services" element={<ServicesPage />} />
@@ -110,5 +112,23 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/agenda" replace />} />
       </Route>
     </Routes>
+  );
+}
+
+/** The operator page for an operator whose dashboard is not there (no business, or one still being set up). */
+function OperatorOutside({ settingUp }: { settingUp: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-4xl flex-col gap-6 px-4 py-8">
+      <OutsideHeader
+        links={[
+          ...(settingUp ? [{ to: "/onboarding", label: t("onboarding.title") }] : []),
+          { to: "/account", label: t("nav.account") },
+        ]}
+      />
+      <main>
+        <OperatorPage />
+      </main>
+    </div>
   );
 }

@@ -26,6 +26,7 @@ export const en = {
     reminders: "Reminders & deposits",
     calls: "Calls",
     billing: "Plan & billing",
+    operator: "Operator",
     language: "Language",
     signOut: "Sign out",
   },

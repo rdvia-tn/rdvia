@@ -26,6 +26,7 @@ export const fr: Messages<typeof en> = {
     reminders: "Rappels et acomptes",
     calls: "Appels",
     billing: "Abonnement",
+    operator: "Opérateur",
     language: "Langue",
     signOut: "Se déconnecter",
   },
