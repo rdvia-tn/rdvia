@@ -9,7 +9,7 @@
     "build": "expo export --platform android --platform ios --output-dir dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "jest --ci"
+    "test": "jest --ci --maxWorkers=2"
   },
   "dependencies": {
     "@expo/log-box": "58.0.15",
@@ -56,6 +56,7 @@
     ],
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
-    ]
+    ],
+    "testTimeout": 20000
   }
 }

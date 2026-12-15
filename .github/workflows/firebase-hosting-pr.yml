@@ -17,8 +17,8 @@ jobs:
 
   preview:
     needs: ci
-    # Secrets are not available to PRs from forks; also skipped until the project variable is set.
-    if: github.event.pull_request.head.repo.full_name == github.repository && vars.FIREBASE_PROJECT_ID != ''
+    # Secrets are not available to PRs from forks or Dependabot; also skipped until the project variable is set.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' && vars.FIREBASE_PROJECT_ID != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
