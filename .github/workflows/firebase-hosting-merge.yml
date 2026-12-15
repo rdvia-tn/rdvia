@@ -1,6 +1,7 @@
-# On push to main: CI, then deploy the landing page (live). Firestore rules go with it only while production has no
-# platform pipeline (FUNCTIONS_PROD_PROJECT_ID unset); after that, rules ship with the functions in deploy.yml, staging
-# first, so production rules never run ahead of production functions.
+# On push to main: CI, then deploy the landing page (live). Firestore rules and the dashboard go with it only while
+# production has no platform pipeline (FUNCTIONS_PROD_PROJECT_ID unset, docs/adr/0016-interim-test-environment.md);
+# after that, both ship with the functions in deploy.yml, staging first, so production rules and the dashboard never
+# run ahead of production functions.
 name: Deploy to Firebase (live)
 
 on:
@@ -53,5 +54,24 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           channelId: live
-          target: landing # dashboard site is not created yet (.firebaserc maps landing only)
+          target: landing
+          firebaseToolsVersion: 15.38.1
+      - name: Build the dashboard
+        if: vars.FUNCTIONS_PROD_PROJECT_ID == ''
+        env:
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          grep -qx "VITE_FIREBASE_PROJECT_ID=$PROJECT_ID" apps/dashboard/.env.production || {
+            echo "::error::apps/dashboard/.env.production is not the config of $PROJECT_ID"
+            exit 1
+          }
+          pnpm turbo run build --filter=@rdvia/dashboard
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: vars.FUNCTIONS_PROD_PROJECT_ID == ''
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
+          target: dashboard
           firebaseToolsVersion: 15.38.1
