@@ -240,7 +240,8 @@ Nothing below is automated: each step creates resources, costs money or touches 
 3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). The TTL policy on `expireAt` for `paymentEvents` comes from Terraform (`infra/terraform`).
 4. **Cloud Scheduler.** Deploying `sweep` creates one Cloud Scheduler job (billed per job beyond the free allowance: [pricing](https://cloud.google.com/scheduler/pricing)).
 5. **App Check (dashboard).** Register the dashboard web app with the reCAPTCHA Enterprise provider ([guide](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)), set `VITE_APPCHECK_SITE_KEY` for its build, watch the App Check metrics, then set `APPCHECK_ENFORCE=true` in `services/functions/.env.<project>` and redeploy.
-6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed` and on `deadLetters` from `sendReminder` / `processPayment`.
+6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed`, `invoice payment not applied` and on `deadLetters` from `sendReminder` / `processPayment`.
+7. **Billing online.** The same Flouci app takes owners' invoice payments (ADR-0015); they return to `/billing` on the `PAYMENT_SUCCESS_URL` host. Step by step, with tests: [billing payments runbook](../docs/runbooks/billing-payments.md).
 
 ## Voice calls setup (manual steps)
 

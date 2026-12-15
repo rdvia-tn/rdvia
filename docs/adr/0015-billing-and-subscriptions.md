@@ -77,6 +77,14 @@ A business created before billing has no subscription. It is treated as on a tri
 - `billing.voidInvoice` cancels an open invoice, and the sweep issues a new one at the current plan. `billing.extendTrial` (1–90 days) is for pilots and goodwill.
 - `billing.get` lets operators read a business's billing, because operators aren't members and the rules don't open tenant data to them.
 
+**Online payment** (`billing.payOnline`, owner; Flouci, the gateway of ADR-0010):
+
+- The owner clicks "Pay … online" on an open invoice. The server calls Flouci Generate Payment for the invoice's amount (`session_timeout_secs` = 30 minutes, `INVOICE_CHECKOUT_SECONDS`), stores the checkout on the invoice (`checkout`: gateway id, link, amount, expiry) and indexes the gateway id in `paymentRefs` with `kind: "invoice"`. A checkout still open for 5+ minutes at the same amount is reused; a plan change or a void clears it. The dashboard sends the owner to the link.
+- Flouci sends the owner back to the dashboard's `/billing?payment=success|failed`, on the host of `PAYMENT_SUCCESS_URL` (no new parameter). That page only shows a notice: it never marks anything paid.
+- The existing `flouciWebhook` → `processPayment` flow handles the event (signature on the raw body, stored once by event id, Verify Payment as the source of truth). For an `invoice` ref it applies the same `markPaid` as `billing.recordPayment`, with method `online`, the gateway id as reference and `recordedBy: null`.
+- Idempotent: a payment already applied (same gateway id) is `already_applied`. Never applied: a different amount (`payment amount mismatch`, logged) or an invoice that is no longer open, paid another way or voided (`invoice payment not applied`, logged). Both mean money was taken: an operator refunds it in the Flouci dashboard or records it on another invoice. Failed or expired: the invoice stays open and the next click opens a new checkout.
+- Rate limit: 20 `billing.payOnline` per user per hour.
+
 **Enforcement:**
 
 - **Suspended:** inbound messages get no automatic reply. The conversation is flagged `ai_paused` for the team, and the mode is left as it was, so the AI resumes once paid. Calls are rejected (`ai_paused`).
@@ -90,7 +98,7 @@ A business created before billing has no subscription. It is treated as on a tri
 - Both are granted or revoked with `pnpm --filter @rdvia/infra platform-admin -- grant|revoke <email>`.
 - Audit entries carry `actor: {type: "operator", uid}`.
 
-**Apps:** the dashboard has a Plan & billing page for owners (status, plans, how to pay, invoices) and a banner on every page:
+**Apps:** the dashboard has a Plan & billing page for owners (status with days left, amount due with online payment, plans with a confirmation dialog, ways to pay, invoices) and a banner on every page:
 
 - in the last 3 days of the trial;
 - while past due, with the date the assistant stops;
@@ -100,10 +108,12 @@ The mobile app shows the new handoff and call reasons through the shared texts. 
 
 ### Consequences
 
-- Good: Rdvia can charge pilots with no new processor, and every payment is audited in the business's log.
+- Good: Rdvia can charge pilots with no new processor (Flouci already handles deposits), and every payment is audited in the business's log.
+- Good: online payments mark the invoice paid with no operator, only from Flouci's verified status.
 - Good: one pure module holds the rules. The functions enforce it and the dashboard explains it.
 - Good: an unpaid business loses only the automation. Its data, dashboard and reminders stay.
-- Bad: an operator must record each payment by hand, and nobody is notified when a payment is due except through the dashboard banner.
+- Bad: an operator must record each bank transfer, cash or cheque payment by hand, and nobody is notified when a payment is due except through the dashboard banner.
+- Bad: Flouci's fees for merchants are not in its API documentation; confirm them in the merchant contract before going live.
 - Bad: deleting a business (ADR-0014) deletes its invoices too. If Rdvia's own accounting must keep them, they need to be copied elsewhere first. That needs an accountant's answer (privacy register, open question 6).
 - Neutral: these invoices are payment requests. Whether they must also be tax invoices (VAT, fiscal stamp, tax registration number) is for an accountant. Until then, issue tax documents outside Rdvia.
 
@@ -111,7 +121,6 @@ The mobile app shows the new handoff and call reasons through the shared texts. 
 
 - Count assistant conversations per month and enforce `aiConversationsPerMonth`.
 - Email or push the owner when an invoice is issued, when the business goes past due and when it is suspended.
-- Pay an invoice online through Flouci (an invoice payment link, settled by the existing verified webhook flow).
 - A billing screen in the mobile app.
 - Set the real prices, and have an accountant review the invoice contents and retention.
 - An operator view of every business's billing status (part of an admin console).

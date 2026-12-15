@@ -300,21 +300,22 @@ Plans, trial and status rules live in `@rdvia/shared` `billing.ts` (pure); the f
 ```mermaid
 stateDiagram-v2
   [*] --> trialing: business.create (14 days)
-  trialing --> active: payment recorded
+  trialing --> active: paid (online or recorded)
   trialing --> past_due: trial ends unpaid
   active --> past_due: paid period ends
-  past_due --> active: payment recorded
+  past_due --> active: paid (online or recorded)
   past_due --> suspended: 7-day grace period ends
-  suspended --> active: payment recorded (period starts that day)
+  suspended --> active: paid (period starts that day)
 ```
 
 - The status is derived from `trialEndsAt` and `paidThrough`, never stored.
 - The `sweep` issues the next invoice 7 days before the trial or paid period ends.
-- Businesses pay by bank transfer, cash or cheque. A Rdvia operator (`platformAdmins/{uid}`, `pa` claim) records the payment from the dashboard's `/operator` page.
+- Businesses pay online through Flouci (`billing.payOnline`, confirmed by the same verified webhook flow as deposits, ADR-0010), or by bank transfer, cash or cheque, which a Rdvia operator (`platformAdmins/{uid}`, `pa` claim) records from the dashboard's `/operator` page.
 
 | Command                 | Who      | Effect                                                                 |
 | ----------------------- | -------- | ---------------------------------------------------------------------- |
 | `billing.selectPlan`    | owner    | change plan now; reprices the open invoice                             |
+| `billing.payOnline`     | owner    | Flouci checkout for the open invoice; paid once Flouci verifies it     |
 | `billing.get`           | operator | a business's subscription and last 24 invoices                         |
 | `billing.recordPayment` | operator | invoice paid; `paidThrough` moves to the end of the period it pays for |
 | `billing.voidInvoice`   | operator | cancel an open invoice; the sweep issues a new one                     |

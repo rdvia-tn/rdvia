@@ -1,0 +1,104 @@
+# Runbook: billing payments (manual and online)
+
+How to configure Flouci for Rdvia and how to test both ways a business pays its subscription invoice (ADR-0015):
+
+- **Online**: the owner clicks "Pay … online" on the Plan & billing page and pays on Flouci's checkout page. The invoice turns paid once Flouci's verified status comes back. Nobody at Rdvia has to do anything.
+- **Manual**: the business pays Rdvia by bank transfer, cash or cheque, and a Rdvia operator records it on the `/operator` page.
+
+The same Flouci app also takes client deposits (ADR-0010). Setting it up once covers both.
+
+Use `<project>` for the Firebase project id (staging first, then prod). **Ask the tech lead first** where marked.
+
+## 1. Test locally (no Flouci account, no money)
+
+`pnpm dev` starts the emulators, the functions, the dashboard and a **mock Flouci** on http://127.0.0.1:9989 (`services/functions/scripts/mock-flouci.mjs`). The emulated functions create payments at the mock instead of Flouci (`FLOUCI_BASE_URL` in `services/functions/.env.local.example`). The mock's checkout page has **Pay** and **Fail** buttons. Each one sends a signed v2 webhook to `flouciWebhook`, as Flouci does.
+
+1. Start everything (needs Node 24 and Java 21+):
+   ```bash
+   pnpm install
+   ```
+   ```bash
+   pnpm dev
+   ```
+2. In a second terminal, create the demo data (emulators only; run it again to reset):
+   ```bash
+   pnpm --filter @rdvia/infra billing-demo
+   ```
+   It creates `owner@example.test` (owner of "Demo clinic", past due, invoice #2 open) and `ops@example.test` (a Rdvia operator), both with the password `secret123`.
+3. To try with your own business instead: sign up at http://127.0.0.1:5173 and create one. It starts on a 14-day trial with no invoice; the sweep issues one 7 days before the trial ends. The integration tests cover the sweep with a controlled clock (`services/functions/test/billing.test.ts`).
+
+### 1a. Online payment (mock Flouci)
+
+4. Sign in as `owner@example.test` and open **Plan & billing** (or click **Pay now** in the banner). The "Amount due" card shows the open invoice.
+5. Click **Pay … online**. The browser goes to the mock checkout (127.0.0.1:9989) showing the amount.
+6. Click **Pay**. You come back to `/billing?payment=success` with "Payment sent". Within a few seconds the invoice shows **Paid · Online (Flouci)**, and the status card turns **Active** with the new paid-until date.
+7. Try the failure path: run `billing-demo` again to reset, then click **Fail** at the mock. You come back with "Payment not completed", and the invoice stays **To pay**. Clicking Pay again opens a new checkout.
+
+What happened on the server: `billing.payOnline` → Flouci Generate Payment → the webhook stored in `paymentEvents` → `processPayment` → Verify Payment → `invoice paid`. In the Emulator UI, look at `paymentRefs` (`kind: "invoice"`), the invoice's `payment` (`method: "online"`) and the `auditLog` entries `invoice.checkout` and `invoice.paid`.
+
+### 1b. Manual payment (operator)
+
+8. Sign in as `ops@example.test` (the demo operator). For another account, grant the role on the emulators:
+   ```bash
+   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-rdvia pnpm --filter @rdvia/infra platform-admin -- grant you@example.test
+   ```
+   Then sign out and in again so the `pa` claim reaches the dashboard.
+9. Open http://127.0.0.1:5173/operator, enter the business id (`billingDemo`) and click **Open**.
+10. On the open invoice, choose the method (bank transfer, cash, cheque or other), enter the reference (transfer or cheque number, never a card number), then click **Record payment** and confirm. The owner's page shows the invoice paid with that method.
+11. Also try **Extend** the trial, and **Cancel invoice**: the next `sweep` run issues a new one at the current plan.
+
+### 1c. Automated tests
+
+```bash
+pnpm --filter @rdvia/functions test
+```
+
+`test/billing.test.ts` covers both paths: owner-only access, checkout reuse, repricing after a plan change, the pending → paid flow through a signed webhook, duplicate events, failed payments, wrong amounts and money for an invoice already paid another way.
+
+## 2. Configure Flouci (staging, then prod)
+
+The API facts below are those the code relies on, from Flouci's developer documentation at [docs.flouci.com](https://docs.flouci.com) ([Generate Payment](https://docs.flouci.com/api-reference/generate-transaction), [Verify Payment](https://docs.flouci.com/api-reference/verify-transaction)). Flouci changes its dashboard and docs: read them again before each environment and don't rely on this page alone.
+
+**Fees.** Flouci's API documentation does not state merchant fees. Before going live, get the fees and payout terms in writing from Flouci (merchant contract). Don't assume online payment is free.
+
+1. **Merchant account.** Create a Flouci business (merchant) account for Rdvia. Flouci decides which company documents it needs to activate live payments; ask them early, because it can take time.
+2. **Developer app, test keys first.** In Flouci's developer dashboard, create an app for the environment. Note its **public key** (app token) and **private key** (app secret). Use the **test** app's keys on staging. Test and live use the same API host (`https://developers.flouci.com`); only the keys differ. Flouci's docs explain how test payments are made.
+3. **Store the keys in Secret Manager** (never in the repo; ask first on prod):
+   ```bash
+   firebase functions:secrets:set FLOUCI_PUBLIC_KEY --project <project>
+   ```
+   ```bash
+   firebase functions:secrets:set FLOUCI_PRIVATE_KEY --project <project>
+   ```
+   The private key also verifies the `X-Flouci-Signature` header of webhooks.
+4. **Parameters** in `services/functions/.env.<project>` (committed, non-secret; see `services/functions/.env.example`):
+   - `FLOUCI_BASE_URL=https://developers.flouci.com`
+   - `PAYMENT_WEBHOOK_URL=https://europe-west1-<project>.cloudfunctions.net/flouciWebhook`: sent with each payment, so there is nothing to configure in Flouci's dashboard for it.
+   - `PAYMENT_SUCCESS_URL=https://<dashboard-host>/paid` and `PAYMENT_FAIL_URL=https://<dashboard-host>/payment-failed`: client deposits return there. Owners paying invoices return to `https://<dashboard-host>/billing?payment=success|failed`, on the same host.
+
+   With `PAYMENT_WEBHOOK_URL` or `PAYMENT_SUCCESS_URL` empty, online payment is off: "Pay online" answers "Online payment is not available right now", and the manual path still works.
+
+5. **Deploy** (staging through the `deploy.yml` workflow; prod: ask first). Check the readiness of the deployment:
+   ```bash
+   pnpm --filter @rdvia/infra smoke -- --project <project>
+   ```
+6. **Monitoring.** Alert on the log entries `payment amount mismatch`, `invoice payment not applied` and `payment task failed`, and on `deadLetters` from `processPayment` (infra/README.md, "Reminders and deposits setup"). The first two mean Flouci took money that Rdvia did not apply: an operator refunds it in Flouci's dashboard, or records it on the right invoice.
+
+## 3. Test on staging with Flouci test keys
+
+1. Sign up in the staging dashboard, then make yourself an operator (credentials for the staging project in `GOOGLE_APPLICATION_CREDENTIALS`, `FIREBASE_PROJECT_ID=<project>`; ask first if it is shared):
+   ```bash
+   pnpm --filter @rdvia/infra platform-admin -- grant <your email> --yes
+   ```
+2. Create a test business. On the operator page, note its id. To get an invoice now, either wait for the sweep (7 days before the trial ends), or shorten the trial in the Firestore console (`subscription.trialEndsAt` and `subscription.coveredUntil` a few days ahead). The sweep issues the invoice within 5 minutes.
+3. **Online:** as the owner, click **Pay … online** and pay with Flouci's test method. Check that you come back to `/billing?payment=success`, and that the invoice turns paid within a minute. Then check the functions logs for `invoice checkout created`, `payment event queued` and `invoice paid`.
+4. **Failure:** cancel on Flouci's page. You come back with "Payment not completed", and the invoice stays open.
+5. **Manual:** on a new invoice, record a bank transfer from `/operator`, then check the owner's page.
+6. Revoke the operator role when done:
+   ```bash
+   pnpm --filter @rdvia/infra platform-admin -- revoke <your email> --yes
+   ```
+
+## 4. Go live (prod, ask first)
+
+Switch to the **live** app's keys in prod's Secret Manager (step 2.3), deploy, then make one real small payment end to end. Refund it from Flouci's dashboard and record what you did.
