@@ -11,7 +11,7 @@ How to put the dashboard and its backend online on `rdvia-b824f`, keep them up t
 | Firestore rules              | `firebase-hosting-merge.yml`                                     | every merge to `main`                      |
 | Functions, Firestore indexes | by hand, from your computer ([section 2](#2-deploy-the-backend)) | after a backend change is merged to `main` |
 
-- **Dashboard:** `https://rdvia-dashboard.web.app` (the `dashboard` target of `rdvia-b824f` in `.firebaserc`).
+- **Dashboard:** `https://rdvia.web.app` (the `dashboard` target of `rdvia-b824f` in `.firebaserc`).
 - **Costs:** the project is on the Blaze plan. Functions, Secret Manager and Cloud Tasks are billed by use; at test volume this stays within or close to the free quotas ([pricing](https://firebase.google.com/pricing)).
 - **Data:** this is the production database. Use test emails and test phone numbers only, never real client data, and clean up ([section 4](#4-clean-up-test-data)).
 
@@ -21,10 +21,10 @@ You need the Owner or Editor role on the Firebase project, and Node 24 with pnpm
 
 ### 1.1 Create the dashboard Hosting site
 
-Firebase console → **Hosting** → **Advanced** → **Add another site** → site id `rdvia-dashboard` ([multiple sites](https://firebase.google.com/docs/hosting/multisites)). Or from the repo:
+Firebase console → **Hosting** → **Advanced** → **Add another site** → site id `rdvia` ([multiple sites](https://firebase.google.com/docs/hosting/multisites)). Or from the repo:
 
 ```bash
-pnpm --filter @rdvia/infra exec firebase hosting:sites:create rdvia-dashboard --project rdvia-b824f
+pnpm --filter @rdvia/infra exec firebase hosting:sites:create rdvia --project rdvia-b824f
 ```
 
 If the id is taken, pick another one and change it in `.firebaserc` (`targets.rdvia-b824f.hosting.dashboard`) and in this file.
@@ -36,7 +36,7 @@ Firebase console → **Authentication** → **Get started** → **Sign-in method
 1. enable **Email/Password** ([docs](https://firebase.google.com/docs/auth/web/password-auth));
 2. enable **Google** and pick a support email ([docs](https://firebase.google.com/docs/auth/web/google-signin)).
 
-Then **Settings** → **Authorized domains**: add `rdvia-dashboard.web.app` if it isn't listed. Google sign-in only works from the domains in this list.
+Then **Settings** → **Authorized domains**: add `rdvia.web.app` if it isn't listed. Google sign-in only works from the domains in this list.
 
 ### 1.3 Sign in to the Firebase CLI
 
@@ -108,14 +108,14 @@ The parameters come from `services/functions/.env.rdvia-b824f`. The first deploy
 Check it:
 
 ```bash
-pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rdvia-dashboard.web.app/
+pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rdvia.web.app/
 ```
 
 The dashboard line of the smoke test passes only once the dashboard is live (merge of the first PR that deploys it).
 
 ## 3. Test
 
-- **Live:** open `https://rdvia-dashboard.web.app`, create an account with a test email and set up a test business.
+- **Live:** open `https://rdvia.web.app`, create an account with a test email and set up a test business.
 - **A PR:** open the dashboard preview URL posted on the PR. The preview is that PR's dashboard against the backend deployed from `main`: a PR that also changes the functions shows the new screens against the old backend until it is merged and section 2 is run again.
 - **Google sign-in on a preview URL** needs the preview domain in Authentication → Settings → Authorized domains. The preview deploy tries to add it; the deploy account is Hosting-only, so it can't, and the run logs a warning. Add the domain by hand for the PRs where you test Google sign-in, or test it on the live site.
 
