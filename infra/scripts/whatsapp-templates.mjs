@@ -23,6 +23,9 @@ process.on("uncaughtException", (e) => {
 });
 
 const { values } = parseArgs({
+  // `pnpm --filter … <script> -- --flag` hands the "--" over as written (pnpm 10), and parseArgs would then read
+  // every flag after it as a positional argument.
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
   options: {
     waba: { type: "string" },
     "graph-version": { type: "string", default: process.env.WHATSAPP_GRAPH_VERSION ?? "v26.0" },

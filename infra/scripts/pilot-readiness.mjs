@@ -30,6 +30,9 @@ process.on("uncaughtException", (e) => {
 });
 
 const { values } = parseArgs({
+  // `pnpm --filter … <script> -- --flag` hands the "--" over as written (pnpm 10), and parseArgs would then read
+  // every flag after it as a positional argument.
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
   options: {
     project: { type: "string" },
     business: { type: "string" },
