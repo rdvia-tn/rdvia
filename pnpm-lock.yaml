@@ -76,8 +76,8 @@ importers:
         specifier: 13.4.0
         version: 13.4.0(@react-native-async-storage/async-storage@2.2.0(react-native@0.88.1(@babel/core@7.29.17)(@react-native/metro-config@0.88.1(@babel/core@7.29.17))(@types/react@19.3.3)(react@19.3.0)))(@types/react@19.3.3)(react@19.3.0)
       i18next:
-        specifier: 27.2.11
-        version: 27.2.11(typescript@6.0.3)
+        specifier: 27.2.12
+        version: 27.2.12(typescript@6.0.3)
       luxon:
         specifier: 3.7.2
         version: 3.7.2
@@ -89,7 +89,7 @@ importers:
         version: 19.3.0(react@19.3.0)
       react-i18next:
         specifier: 18.0.3
-        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.11(typescript@6.0.3))(react@19.3.0)(typescript@6.0.3)
+        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.12(typescript@6.0.3))(react@19.3.0)(typescript@6.0.3)
       react-router:
         specifier: 8.5.3
         version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -188,8 +188,8 @@ importers:
         specifier: 13.4.0
         version: 13.4.0(@react-native-async-storage/async-storage@2.2.0(react-native@0.88.1(@babel/core@7.29.17)(@react-native/metro-config@0.88.1(@babel/core@7.29.17))(@types/react@19.3.3)(react@19.3.0)))(@types/react@19.3.3)(react@19.3.0)
       i18next:
-        specifier: 27.2.11
-        version: 27.2.11(typescript@6.0.3)
+        specifier: 27.2.12
+        version: 27.2.12(typescript@6.0.3)
       luxon:
         specifier: 3.7.2
         version: 3.7.2
@@ -198,7 +198,7 @@ importers:
         version: 19.3.0
       react-i18next:
         specifier: 18.0.3
-        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.11(typescript@6.0.3))(react@19.3.0)(typescript@6.0.3)
+        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.12(typescript@6.0.3))(react@19.3.0)(typescript@6.0.3)
       react-native:
         specifier: 0.88.1
         version: 0.88.1(@babel/core@7.29.17)(@react-native/metro-config@0.88.1(@babel/core@7.29.17))(@types/react@19.3.3)(react@19.3.0)
@@ -5094,8 +5094,8 @@ packages:
     resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
     engines: {node: '>=10.17.0'}
 
-  i18next@27.2.11:
-    resolution: {integrity: sha512-eVp93JFGHkDvTGnshSzDC+R3Vj1xx4F1Zj8q18CDbt9jeh/chIpKMTQ9Ho8oQTs0gJfJRkQtySk/eUVD2PsooQ==}
+  i18next@27.2.12:
+    resolution: {integrity: sha512-4jpNA4vesbGXIvhT4Y6DjdjhrqLFGIzFdFbg5KiOtkFk33dHRcllrfb5bJHLSK2ZSOFIhfqAYZtBZJ2MaEQrnw==}
     engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
@@ -13443,7 +13443,7 @@ snapshots:
 
   human-signals@2.1.0: {}
 
-  i18next@27.2.11(typescript@6.0.3):
+  i18next@27.2.12(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
 
@@ -15433,10 +15433,10 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  react-i18next@18.0.3(@types/react@19.3.3)(i18next@27.2.11(typescript@6.0.3))(react@19.3.0)(typescript@6.0.3):
+  react-i18next@18.0.3(@types/react@19.3.3)(i18next@27.2.12(typescript@6.0.3))(react@19.3.0)(typescript@6.0.3):
     dependencies:
       html-parse-stringify: 4.0.1
-      i18next: 27.2.11(typescript@6.0.3)
+      i18next: 27.2.12(typescript@6.0.3)
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.3
