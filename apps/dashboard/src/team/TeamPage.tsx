@@ -5,6 +5,7 @@ import { useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { useLoadedBusiness } from "../business/BusinessProvider";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Alert, Button, Card, Spinner, TextField } from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
@@ -35,6 +36,7 @@ export function TeamPage() {
   const invitations = useLiveQuery<InvitationRecord<Timestamp>>(refs.invitations);
   const [error, setError] = useState<ShownError | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [toRemove, setToRemove] = useState<{ id: string; email: string } | null>(null);
 
   async function act(key: string, fn: () => Promise<unknown>) {
     setBusy(key);
@@ -76,8 +78,7 @@ export function TeamPage() {
                     variant="danger"
                     disabled={busy !== null}
                     onClick={() => {
-                      if (!window.confirm(t("team.removeConfirm", { email: m.email ?? t("team.noEmail") }))) return;
-                      void act(`remove:${m.id}`, () => run({ type: "member.remove", businessId, uid: m.id }));
+                      setToRemove({ id: m.id, email: m.email ?? t("team.noEmail") });
                     }}
                   >
                     {t("team.remove")}
@@ -125,6 +126,22 @@ export function TeamPage() {
           </ul>
         )}
       </Card>
+      {toRemove && (
+        <ConfirmDialog
+          title={t("team.remove")}
+          message={t("team.removeConfirm", { email: toRemove.email })}
+          confirmLabel={t("team.remove")}
+          danger
+          onConfirm={() => {
+            const member = toRemove;
+            setToRemove(null);
+            void act(`remove:${member.id}`, () => run({ type: "member.remove", businessId, uid: member.id }));
+          }}
+          onCancel={() => {
+            setToRemove(null);
+          }}
+        />
+      )}
     </div>
   );
 }
