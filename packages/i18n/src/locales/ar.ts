@@ -89,14 +89,27 @@ export const ar: Messages<typeof en> = {
     passwordHint: "8 أحرف على الأقل.",
     signIn: "تسجيل الدخول",
     signUp: "إنشاء الحساب",
+    signingIn: "جارٍ تسجيل الدخول…",
+    creatingAccount: "جارٍ إنشاء الحساب…",
     toSignUp: "ليس لديك حساب؟ أنشئ حسابًا",
     toSignIn: "لديك حساب؟ سجّل الدخول",
+    google: "المتابعة باستخدام Google",
+    googleWaiting: "أكمل تسجيل الدخول في نافذة Google.",
+    or: "أو",
     errors: {
       invalidCredentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      invalidCredentialsOrGoogle:
+        "البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا أنشأت حسابك عبر Google، استخدم «المتابعة باستخدام Google».",
       emailInUse: "يوجد حساب بهذا البريد الإلكتروني. سجّل الدخول بدلًا من ذلك.",
       weakPassword: "استخدم 8 أحرف على الأقل.",
       invalidEmail: "أدخل بريدًا إلكترونيًا صالحًا.",
       tooManyRequests: "محاولات كثيرة. انتظر بضع دقائق ثم حاول مرة أخرى.",
+      emailRequired: "أدخل بريدك الإلكتروني.",
+      passwordRequired: "أدخل كلمة المرور.",
+      popupBlocked: "حظر متصفحك نافذة Google. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مرة أخرى.",
+      googleUnavailable:
+        "تسجيل الدخول عبر Google غير متاح حاليًا. سجّل الدخول بالبريد الإلكتروني وكلمة المرور، أو حاول لاحقًا.",
+      accountDisabled: "هذا الحساب معطَّل. تواصل مع دعم Rdvia.",
     },
   },
   onboarding: {
