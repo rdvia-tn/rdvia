@@ -40,10 +40,10 @@ What happened on the server: `billing.payOnline` → Flouci Generate Payment →
 
 8. Sign in as `ops@example.test` (the demo operator). For another account, grant the role on the emulators:
    ```bash
-   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-rdvia pnpm --filter @rdvia/infra platform-admin -- grant you@example.test
+   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 pnpm --filter @rdvia/infra platform-admin -- grant you@example.test --project demo-rdvia
    ```
    Then sign out and in again so the `pa` claim reaches the dashboard.
-9. Open http://127.0.0.1:5173/operator, enter the business id (`billingDemo`) and click **Open**.
+9. An operator with no business lands on the Operator page; with a business, **Operator** is in the menu (or open http://127.0.0.1:5173/operator). Enter the business id (`billingDemo`) and click **Open**.
 10. On the open invoice, choose the method (bank transfer, cash, cheque or other), enter the reference (transfer or cheque number, never a card number), then click **Record payment** and confirm. The owner's page shows the invoice paid with that method.
 11. Also try **Extend** the trial, and **Cancel invoice**: the next `sweep` run issues a new one at the current plan.
 
@@ -86,9 +86,9 @@ The API facts below are those the code relies on, from Flouci's developer docume
 
 ## 3. Test on staging with Flouci test keys
 
-1. Sign up in the staging dashboard, then make yourself an operator (credentials for the staging project in `GOOGLE_APPLICATION_CREDENTIALS`, `FIREBASE_PROJECT_ID=<project>`; ask first if it is shared):
+1. Sign up in the staging dashboard, then make yourself an operator (section 5; ask first if the project is shared):
    ```bash
-   pnpm --filter @rdvia/infra platform-admin -- grant <your email> --yes
+   pnpm --filter @rdvia/infra platform-admin -- grant <your email> --project <project> --yes
    ```
 2. Create a test business. On the operator page, note its id. To get an invoice now, either wait for the sweep (7 days before the trial ends), or shorten the trial in the Firestore console (`subscription.trialEndsAt` and `subscription.coveredUntil` a few days ahead). The sweep issues the invoice within 5 minutes.
 3. **Online:** as the owner, click **Pay … online** and pay with Flouci's test method. Check that you come back to `/billing?payment=success`, and that the invoice turns paid within a minute. Then check the functions logs for `invoice checkout created`, `payment event queued` and `invoice paid`.
@@ -96,9 +96,55 @@ The API facts below are those the code relies on, from Flouci's developer docume
 5. **Manual:** on a new invoice, record a bank transfer from `/operator`, then check the owner's page.
 6. Revoke the operator role when done:
    ```bash
-   pnpm --filter @rdvia/infra platform-admin -- revoke <your email> --yes
+   pnpm --filter @rdvia/infra platform-admin -- revoke <your email> --project <project> --yes
    ```
 
 ## 4. Go live (prod, ask first)
 
 Switch to the **live** app's keys in prod's Secret Manager (step 2.3), deploy, then make one real small payment end to end. Refund it from Flouci's dashboard and record what you did.
+
+## 5. Operators on a real project
+
+How to make someone a Rdvia operator on a deployed project, starting with the first one. **Ask the tech lead first.** An operator can record payments, cancel invoices and extend trials for every business. An operator cannot read a business's clients, appointments or messages.
+
+The command needs a **service-account key**: Firebase Authentication does not accept the login of `gcloud auth application-default login` ([Admin SDK setup, "Test with gcloud end user credentials"](https://firebase.google.com/docs/admin/setup#test-gcloud-end-user-credentials)). The key opens the whole project. Never commit it, paste it in a chat or send it to anyone, and remove it when you are done (step 7).
+
+1. **The future operator signs up** in the deployed dashboard. They don't need to create a business. Where the login page offers it, they use **Continue with Google**: Google confirms that the address is theirs.
+2. **Get a key.** Firebase console → gear icon → **Project settings** → **Service accounts** → **Generate new private key** → **Generate key** ([Admin SDK setup, "Initialize the SDK in non-Google environments"](https://firebase.google.com/docs/admin/setup#initialize-sdk-non-google)). Save the file outside the repository, for example as `rdvia-key.json` in your home folder.
+3. **Point this terminal at the key.**
+
+   Linux or macOS:
+
+   ```bash
+   export GOOGLE_APPLICATION_CREDENTIALS="$HOME/rdvia-key.json"
+   ```
+
+   Windows PowerShell:
+
+   ```powershell
+   $env:GOOGLE_APPLICATION_CREDENTIALS = "$HOME\rdvia-key.json"
+   ```
+
+4. **Look first.** Without `--yes` the command changes nothing. It shows the account it would change: uid, creation date, how it signs in, and whether the email is verified.
+   ```bash
+   pnpm --filter @rdvia/infra platform-admin -- grant <email> --project <project>
+   ```
+   The dashboard does not verify email addresses, so anyone can create a password account with someone else's address. If the command warns that the email is not verified, compare the uid and the creation date with Firebase console → **Authentication** → **Users** before you go on.
+5. **Grant.**
+   ```bash
+   pnpm --filter @rdvia/infra platform-admin -- grant <email> --project <project> --yes
+   ```
+6. **The operator signs out and in again** (**Sign out** is at the top of every page). With no business they land on the Operator page. With a business, **Operator** is in the menu.
+7. **Remove the key.** Delete the file, then delete the key itself: Google Cloud console → **IAM & Admin** → **Service accounts** → the `firebase-adminsdk` account → **Keys** ([Create and delete service account keys](https://cloud.google.com/iam/docs/keys-create-delete)). Deleting only the file leaves the key valid.
+
+To see who is an operator, and to take the role away (same key):
+
+```bash
+pnpm --filter @rdvia/infra platform-admin -- list --project <project>
+```
+
+```bash
+pnpm --filter @rdvia/infra platform-admin -- revoke <email> --project <project> --yes
+```
+
+`list` also points out an operator whose account was deleted since, or who lost the `pa` claim. `revoke` ends the operator's sessions, so the page disappears at once.
