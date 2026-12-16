@@ -84,6 +84,7 @@ export const en = {
       cannot_transfer: "This person cannot take over the business. Choose a staff member of this business.",
       plan_limit: "Your plan does not include more. Choose a larger plan on the Plan & billing page.",
       no_subscription: "This business has no subscription yet. Contact Rdvia.",
+      account_not_approved: "Your account is waiting for approval by the Rdvia team.",
     },
   },
   auth: {
@@ -402,6 +403,31 @@ export const en = {
     deleteAccountConfirm: "Delete your account? This cannot be undone.",
     deleted: "Your account was deleted.",
   },
+  approval: {
+    waitingTitle: "Your account is waiting for approval",
+    waitingText:
+      "Thanks for signing up. The Rdvia team checks each new account before it can set up a business. This page opens on its own as soon as yours is approved.",
+    declinedTitle: "Your account was not approved",
+    declinedText:
+      "If you think this is a mistake, contact the Rdvia team. You can also delete your account from the Account page.",
+  },
+  accountRequests: {
+    title: "Account requests",
+    intro: "New accounts can set up a business only after you approve them.",
+    empty: "No account is waiting.",
+    refresh: "Refresh",
+    requestedAt: "Asked on {{date}}",
+    noEmail: "No email",
+    providers: {
+      password: "Email and password",
+      google: "Google",
+    },
+    approve: "Approve",
+    reject: "Reject",
+    rejectConfirm: "Reject {{email}}? The account will not be able to set up a business.",
+    approved: "{{email}} can now set up a business.",
+    rejected: "{{email}} was rejected.",
+  },
   billing: {
     title: "Plan & billing",
     intro: "Your plan, what you owe and your invoices, in one place.",
@@ -493,8 +519,9 @@ export const en = {
       payNow: "Pay now",
     },
     operator: {
-      title: "Operator: billing",
-      intro: "Rdvia operators only. Record payments received outside Rdvia, cancel invoices, extend trials.",
+      title: "Operator",
+      intro:
+        "Rdvia operators only. Approve new accounts, record payments received outside Rdvia, cancel invoices, extend trials.",
       businessId: "Business id",
       load: "Open",
       owner: "Owner account: {{uid}}",
