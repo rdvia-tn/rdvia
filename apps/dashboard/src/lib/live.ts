@@ -31,14 +31,22 @@ export function useLiveQuery<T>(q: Query | null): Live<Doc<T>[]> {
   return state?.q === q ? { data: state.data, error: state.error } : { data: undefined, error: null };
 }
 
-/** Live document: `null` when it does not exist. */
+/**
+ * Live document: `null` when the server says it does not exist. A "missing" answer from the local cache only means
+ * the server has not answered yet (slow or no connection), so it keeps the document loading instead of showing
+ * "not found". Metadata changes are listened to so that the server's own "missing" answer still arrives when it
+ * changes nothing but `fromCache`: "By default, no event is raised if only the SnapshotMetadata changed"
+ * (https://firebase.google.com/docs/firestore/manage-data/enable-offline).
+ */
 export function useLiveDoc<T>(ref: DocumentReference | null): Live<Doc<T> | null> {
   const [state, setState] = useState<{ ref: DocumentReference; data: Doc<T> | null; error: Error | null } | null>(null);
   useEffect(() => {
     if (!ref) return;
     return onSnapshot(
       ref,
+      { includeMetadataChanges: true },
       (snap) => {
+        if (!snap.exists() && snap.metadata.fromCache) return;
         setState({ ref, data: snap.exists() ? { ...(snap.data() as T), id: snap.id } : null, error: null });
       },
       (error) => {
