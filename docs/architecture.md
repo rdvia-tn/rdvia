@@ -30,7 +30,7 @@ flowchart LR
 
   subgraph GCP["Firebase / Google Cloud (europe-west1)"]
     landing["Hosting: landing<br/>(Live)"]
-    dash["Hosting: dashboard<br/>(Built, not deployed)"]
+    dash["Hosting: dashboard at /app/<br/>(test deploy, ADR-0016, ADR-0018)"]
     app["Mobile app (Expo)<br/>(Built, not published)"]
     auth["Firebase Auth<br/>(Built)"]
     fn["Cloud Functions 2nd gen<br/>commands, WhatsApp webhook,<br/>agent, payments, sweep (Built)"]

@@ -6,11 +6,12 @@
   "scripts": {
     "dev": "node scripts/dev-config.mjs && cd .. && firebase emulators:start --project demo-rdvia --config firebase.dev.json",
     "lint": "eslint .",
-    "check": "node --check scripts/dev-config.mjs && node --check scripts/export-waitlist.mjs && node --check scripts/link-whatsapp-number.mjs && node --check scripts/smoke.mjs && node --check scripts/smoke-checks.mjs && node --check scripts/whatsapp-lib.mjs && node --check scripts/whatsapp-templates.mjs && node --check scripts/readiness-checks.mjs && node --check scripts/pilot-readiness.mjs",
+    "check": "node --check scripts/assemble-site.mjs && node --check scripts/dev-config.mjs && node --check scripts/export-waitlist.mjs && node --check scripts/link-whatsapp-number.mjs && node --check scripts/smoke.mjs && node --check scripts/smoke-checks.mjs && node --check scripts/whatsapp-lib.mjs && node --check scripts/whatsapp-templates.mjs && node --check scripts/readiness-checks.mjs && node --check scripts/pilot-readiness.mjs",
     "test": "cd .. && firebase emulators:exec --only firestore,storage --project demo-rdvia \"pnpm --filter @rdvia/infra exec vitest run\"",
     "export": "node scripts/export-waitlist.mjs",
     "link-whatsapp": "node scripts/link-whatsapp-number.mjs",
     "smoke": "node scripts/smoke.mjs",
+    "assemble-site": "node scripts/assemble-site.mjs",
     "whatsapp-templates": "node scripts/whatsapp-templates.mjs",
     "pilot-readiness": "node scripts/pilot-readiness.mjs"
   },
