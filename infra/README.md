@@ -45,9 +45,9 @@ The emulators use the `demo-rdvia` project ID, which never touches real Firebase
 | Target      | Public dir            | `rdvia-b824f` (prod)         | `demo-rdvia` (emulators) |
 | ----------- | --------------------- | ---------------------------- | ------------------------ |
 | `landing`   | `apps/landing`        | `rdvia-b824f` (default site) | `demo-rdvia`             |
-| `dashboard` | `apps/dashboard/dist` | not mapped yet               | `demo-rdvia-dashboard`   |
+| `dashboard` | `apps/dashboard/dist` | `rdvia-dashboard`            | `demo-rdvia-dashboard`   |
 
-The dashboard has no production site yet: creating one (`firebase hosting:sites:create`) and mapping it (`firebase target:apply hosting dashboard <site>`) is a manual, approved step. Until then `firebase deploy --only hosting` fails for prod on purpose; deploy with `--only hosting:landing`.
+Until the staging project exists, `rdvia-b824f` is also the team's test environment (ADR-0016): the landing workflows deploy the dashboard to the `rdvia-dashboard` site (a preview per pull request, live on `main`), built with `apps/dashboard/.env.production`. Creating the site, turning on sign-in and deploying the functions are manual steps: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy one site by hand, name it: `--only hosting:landing` or `--only hosting:dashboard`.
 
 ## Environment variables
 
@@ -63,8 +63,8 @@ The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) a
 
 ## Deploy (CI/CD)
 
-- `.github/workflows/firebase-hosting-pr.yml`: on every PR, CI (`ci.yml`: format, lint, typecheck, checks, tests incl. Firestore rules, build), then a Hosting **preview channel** of the `landing` target (expires after 7 days, URL posted as a PR comment). Skipped for PRs from forks.
-- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then Hosting **live** for the `landing` target. It also deploys `firestore:rules` to `FIREBASE_PROJECT_ID`, but only while `FUNCTIONS_PROD_PROJECT_ID` is unset. Once the production pipeline is set up, rules ship with the functions (below), so production rules never run ahead of production code.
+- `.github/workflows/firebase-hosting-pr.yml`: on every PR, CI (`ci.yml`: format, lint, typecheck, checks, tests incl. Firestore rules, build), then Hosting **preview channels** of the `landing` and `dashboard` targets (they expire after 7 days; each URL is posted as a PR comment). Skipped for PRs from forks.
+- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then Hosting **live** for the `landing` target. It also deploys `firestore:rules` and the `dashboard` target to `FIREBASE_PROJECT_ID`, but only while `FUNCTIONS_PROD_PROJECT_ID` is unset (ADR-0016). Once the production pipeline is set up, both ship with the functions (below), so production rules and the dashboard never run ahead of production code.
 - Both stamp `?v=__VERSION__` in `apps/landing/index.html`, `script.js` and `firebase-client.js` with the commit SHA, so CSS/JS/SVG can be cached for a year (`immutable`) while `index.html` is `no-cache`.
 - Deploy jobs are skipped until `FIREBASE_PROJECT_ID` is set, so the tests still run before then.
 - `.github/workflows/deploy.yml`: the platform (functions, rules, indexes, Storage rules, dashboard) to staging, then to production on request, with smoke tests. See [Deploy pipeline](#deploy-pipeline).
