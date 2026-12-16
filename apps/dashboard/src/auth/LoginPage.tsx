@@ -143,7 +143,10 @@ export function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-10">
       <div className="flex w-full max-w-sm items-center justify-between">
-        <span className="text-xl font-bold text-brand">{t("app.name")}</span>
+        {/* Back to the landing page, which shares this site (ADR-0018). */}
+        <a href="/" className="text-xl font-bold text-brand">
+          {t("app.name")}
+        </a>
         <LanguageSwitcher />
       </div>
       <Card className="w-full max-w-sm">

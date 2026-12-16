@@ -5,8 +5,8 @@ const ref = { businessId: "biz_1", invitationId: "inv-2", token: "a".repeat(43) 
 
 describe("invitation links", () => {
   it("round-trips through the URL fragment", () => {
-    const link = inviteLink("https://app.rdvia.tn", ref);
-    expect(link.startsWith("https://app.rdvia.tn/join#")).toBe(true);
+    const link = inviteLink("https://rdvia.tn/app/", ref);
+    expect(link.startsWith("https://rdvia.tn/app/join#")).toBe(true);
     expect(new URL(link).search).toBe("");
     expect(parseInviteFragment(new URL(link).hash)).toEqual(ref);
   });
