@@ -61,6 +61,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .btn--sm { min-block-size: 44px; padding: 10px 14px; font-size: 14px; white-space: nowrap; }
 .btn--lg { min-block-size: 54px; padding: 14px 26px; font-size: 17px; }
 .btn--block { inline-size: 100%; }
+.btn--outline { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn--outline:hover { background: var(--grey); }
 .only-wide { display: none; }
 .only-narrow { display: inline; }
 
@@ -85,6 +87,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
   font: 600 13px/1 "Inter", system-ui, sans-serif; cursor: pointer;
 }
 .lang button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.header__login { display: none; } /* phones: the hero's "Log in" link instead (no room here) */
 
 /* Shared section bits */
 section { padding-block: 48px; }
@@ -94,6 +97,8 @@ section { padding-block: 48px; }
 }
 .footnote { margin-block-start: 16px; font-size: 13px; color: var(--ink-3); }
 .trust { margin-block-start: 14px; font-size: 14px; color: var(--ink-3); }
+.hero__login { margin-block: 4px 0; font-size: 14px; color: var(--ink-3); }
+.hero__login a { display: inline-block; padding-block: 8px; color: var(--accent); font-weight: 600; }
 
 /* 1. Hero */
 .hero { padding-block: 36px 40px; min-block-size: 40vh; display: flex; align-items: center; background: linear-gradient(180deg, var(--accent-soft) 0%, #fff 100%); }
@@ -210,6 +215,8 @@ section { padding-block: 48px; }
 /* ≥ 720px */
 @media (min-width: 720px) {
   .wrap { padding-inline: 32px; }
+  .header__login { display: inline-flex; }
+  .hero__login { display: none; }
   section { padding-block: 72px; }
   .stats__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
   .stat { padding: 22px 20px; }
