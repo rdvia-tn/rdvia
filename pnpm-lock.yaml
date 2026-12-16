@@ -317,9 +317,6 @@ importers:
 
   services/functions:
     dependencies:
-      '@rdvia/payments':
-        specifier: workspace:*
-        version: link:../../packages/payments
       firebase-admin:
         specifier: 14.5.1
         version: 14.5.1(@firebase/app-compat@0.5.23)(@firebase/app@0.16.7)
@@ -333,6 +330,9 @@ importers:
       '@rdvia/channels':
         specifier: workspace:*
         version: link:../../packages/channels
+      '@rdvia/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       '@rdvia/scheduling':
         specifier: workspace:*
         version: link:../../packages/scheduling
