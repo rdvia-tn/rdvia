@@ -8,10 +8,13 @@ import {
   type VoiceCallRecord,
 } from "@rdvia/shared";
 import type { CallEvent } from "@rdvia/channels";
-import type { DomainCtx } from "../deps.js";
+import type { CallTask, Deps, DomainCtx } from "../deps.js";
+import type { Logger } from "../log.js";
+import { errorMessage, isLastAttempt, RetryableError, writeDeadLetter, type TaskAttempt } from "../tasks.js";
 import { loadBusiness } from "../domain/schedule.js";
 import { conversationForCall, flagMissedCall, loadClient } from "../messaging/conversations.js";
 import { globalPaths, paths, sha256 } from "../paths.js";
+import type { WorkerCall } from "./worker.js";
 
 export type CallDoc = CallRecord<Timestamp>;
 export type VoiceCallDoc = VoiceCallRecord<Timestamp>;
@@ -19,13 +22,19 @@ export type VoiceCallDoc = VoiceCallRecord<Timestamp>;
 /** Our document id for a WhatsApp call: the provider id contains characters not allowed in ids and is not logged. */
 export const callDocId = (providerCallId: string): string => sha256(`whatsapp:${providerCallId}`);
 
-export type CallOutcome = "forwarded" | "rejected" | "ended" | "duplicate" | "ignored";
+export type CallOutcome = "queued" | "ended" | "duplicate" | "ignored";
+
+/** Cloud Tasks queue (function name) that forwards call events to the voice worker. */
+export const CALL_QUEUE = "forwardCall";
+/** Meta gives the business 30 to 60 seconds to answer a connect: few, quick retries (backoff in index.ts). */
+export const CALL_MAX_ATTEMPTS = 3;
 
 /**
  * Apply one call webhook event (ADR-0011) for a business already resolved from the phone number id. Each event is
- * applied once per call (`voiceCalls/{id}.events`), so Meta retries are no-ops. `connect`: create the call and its
- * conversation, then forward the SDP offer to the voice worker, or reject the call when voice is off or no worker
- * takes it. `terminate`: record Meta's final status and duration, and tell the worker.
+ * applied once per call (`voiceCalls/{id}.events`), so Meta retries are no-ops. Only Firestore writes happen here,
+ * so the webhook answers fast; the voice worker and the Calls API are reached from the `forwardCall` task.
+ * `connect`: create the call and its conversation, then queue the forward. `terminate`: record Meta's final status
+ * and duration, and queue the worker's hang-up.
  */
 export async function handleCallEvent(
   ctx: DomainCtx,
@@ -48,6 +57,11 @@ export async function handleCallEvent(
     if (!index) return "ignored"; // connect never reached us; nothing to close
     const callRef = p.calls.doc(id);
     const call = (await callRef.get()).data() as CallDoc | undefined;
+    // Queued before the event is recorded: if recording fails, Meta's retry queues it again (a second hang-up is
+    // harmless); the other way round, a failed enqueue would be lost.
+    if (call && (call.status === "ringing" || call.status === "answered")) {
+      await ctx.enqueueCall({ callId: id, event: "terminate" });
+    }
     const now = Timestamp.fromMillis(ctx.now());
     const batch = ctx.db.batch();
     batch.update(indexRef, { events: FieldValue.arrayUnion("terminate") });
@@ -62,9 +76,6 @@ export async function handleCallEvent(
     await batch.commit();
     // The caller hung up (or Meta timed out) before the worker answered.
     if (call?.status === "ringing") await flagMissedCall(ctx, businessId, index.conversationId);
-    if (call && (call.status === "ringing" || call.status === "answered")) {
-      await ctx.voiceWorker()?.terminate({ callId: id, providerCallId: event.providerCallId, phoneNumberId });
-    }
     ctx.log.info("call ended", { callId: id, status: event.status, durationSec: event.durationSec });
     return "ended";
   }
@@ -78,7 +89,6 @@ export async function handleCallEvent(
   });
   const client = await loadClient(ctx, businessId, conversation.clientId);
   const voice = effectiveSettings(business.settings).voice;
-  const worker = ctx.voiceWorker();
   const recorded = voice.recordCalls && ctx.recordings() !== null;
   const now = Timestamp.fromMillis(ctx.now());
   const expireAt = Timestamp.fromMillis(retentionExpiry(ctx.now()));
@@ -122,30 +132,95 @@ export async function handleCallEvent(
     if (typeof err === "object" && err !== null && "code" in err && err.code === 6) return "duplicate";
     throw err;
   }
-
-  const call = { callId: id, providerCallId: event.providerCallId, phoneNumberId };
-  let reason: CallRejectReason | null = null;
-  if (!business.whatsapp?.phoneNumberId) reason = "not_linked";
-  else if (!voice.enabled) reason = "voice_disabled";
-  else if (!worker) reason = "no_worker";
-  else {
-    const outcome = await worker.connect({ ...call, sdpOffer: event.sdpOffer });
-    if (outcome !== "accepted") reason = "worker_unavailable";
-    if (outcome !== "accepted") ctx.log.error("voice forward failed", { callId: id, outcome });
+  try {
+    await ctx.enqueueCall({ callId: id, event: "connect", sdpOffer: event.sdpOffer });
+  } catch (err) {
+    // Without a task nobody would answer: remove the call so Meta's retry creates and queues it again.
+    const undo = ctx.db.batch();
+    undo.delete(indexRef);
+    undo.delete(p.calls.doc(id));
+    await undo.commit();
+    ctx.log.error("call queueing failed", { callId: id, error: errorMessage(err) });
+    throw err;
   }
-  if (!reason) {
-    ctx.log.info("call forwarded", { callId: id, conversationId, recorded });
-    return "forwarded";
+  ctx.log.info("call queued", { callId: id, conversationId, recorded });
+  return "queued";
+}
+
+/**
+ * `forwardCall` task: one call event for the voice worker. `connect`: forward the SDP offer to the worker, or reject
+ * the call through the Calls API when voice is off, no worker is configured or the worker is full. A failing worker
+ * is retried; on the last attempt the call is rejected and a dead letter written, so it is never left ringing.
+ * Safe to run more than once: only a call still ringing is forwarded or rejected (the worker accepts a repeated
+ * connect for a call it runs). `terminate`: tell the worker to hang up, best effort.
+ */
+export async function forwardCall(
+  deps: Deps,
+  task: CallTask,
+  attempt: TaskAttempt,
+  correlationId: string,
+  log: Logger,
+): Promise<void> {
+  const index = (await globalPaths(deps.db).voiceCalls.doc(task.callId).get()).data() as VoiceCallDoc | undefined;
+  if (!index) {
+    log.warn("call task for unknown call", { callId: task.callId });
+    return;
+  }
+  const ctx: DomainCtx = {
+    ...deps,
+    actor: { type: "system" },
+    correlationId,
+    log: log.with({ businessId: index.businessId }),
+  };
+  const call: WorkerCall = {
+    callId: task.callId,
+    providerCallId: index.providerCallId,
+    phoneNumberId: index.phoneNumberId,
+  };
+  if (task.event === "terminate") {
+    await ctx.voiceWorker()?.terminate(call);
+    return;
   }
 
-  const rejected = await ctx.channel().callAction(phoneNumberId, event.providerCallId, "reject");
-  await p.calls.doc(id).update({
+  const p = paths(ctx.db, index.businessId);
+  const ringing = async () =>
+    ((await p.calls.doc(task.callId).get()).data() as CallDoc | undefined)?.status === "ringing";
+  try {
+    if (!(await ringing())) return; // the caller hung up first, or a previous run rejected it
+    const business = await loadBusiness(p);
+    const worker = ctx.voiceWorker();
+    let reason: CallRejectReason | null = null;
+    if (!business.whatsapp?.phoneNumberId) reason = "not_linked";
+    else if (!effectiveSettings(business.settings).voice.enabled) reason = "voice_disabled";
+    else if (!worker) reason = "no_worker";
+    else {
+      const outcome = await worker.connect({ ...call, sdpOffer: task.sdpOffer });
+      if (outcome === "failed") throw new RetryableError("voice worker failed");
+      if (outcome === "busy") reason = "worker_unavailable";
+    }
+    if (!reason) {
+      ctx.log.info("call forwarded", { callId: task.callId, conversationId: index.conversationId });
+      return;
+    }
+    await rejectCall(ctx, index, call, reason);
+  } catch (err) {
+    const error = errorMessage(err);
+    ctx.log.error("voice forward failed", { callId: task.callId, attempt: attempt.retryCount, error });
+    if (!isLastAttempt(attempt)) throw err;
+    await writeDeadLetter(ctx, CALL_QUEUE, { callId: task.callId, event: task.event }, error, attempt);
+    if (await ringing()) await rejectCall(ctx, index, call, "worker_unavailable");
+  }
+}
+
+async function rejectCall(ctx: DomainCtx, index: VoiceCallDoc, call: WorkerCall, reason: CallRejectReason) {
+  const rejected = await ctx.channel().callAction(call.phoneNumberId, call.providerCallId, "reject");
+  const now = Timestamp.fromMillis(ctx.now());
+  await paths(ctx.db, index.businessId).calls.doc(call.callId).update({
     status: "rejected",
     rejectReason: reason,
-    endedAt: Timestamp.fromMillis(ctx.now()),
-    updatedAt: Timestamp.fromMillis(ctx.now()),
+    endedAt: now,
+    updatedAt: now,
   });
-  await flagMissedCall(ctx, businessId, conversationId);
-  ctx.log.warn("call rejected", { callId: id, reason, providerAccepted: rejected });
-  return "rejected";
+  await flagMissedCall(ctx, index.businessId, index.conversationId);
+  ctx.log.warn("call rejected", { callId: call.callId, reason, providerAccepted: rejected });
 }

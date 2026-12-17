@@ -11,7 +11,7 @@ import { handleWhatsAppWebhook } from "../src/messaging/webhook.js";
 import { paths, globalPaths } from "../src/paths.js";
 import { signVoiceRequest } from "../src/voice/auth.js";
 import { handleVoiceAgent, VOICE_AGENT_PATH } from "../src/voice/agent.js";
-import { callDocId } from "../src/voice/calls.js";
+import { CALL_MAX_ATTEMPTS, CALL_QUEUE, callDocId, forwardCall } from "../src/voice/calls.js";
 import {
   addStaffMember,
   at,
@@ -73,6 +73,13 @@ async function webhook(d: TestDeps, body: unknown) {
   expect(res.status).toBe(200);
 }
 
+/** Run the queued `forwardCall` tasks as Cloud Tasks would, on the given attempt (first by default). */
+async function runCallTasks(d: TestDeps, retryCount = 0) {
+  for (const task of d.callTasks.splice(0)) {
+    await forwardCall(d, task, { retryCount, maxAttempts: CALL_MAX_ATTEMPTS }, "test", silent);
+  }
+}
+
 function voice(d: TestDeps, body: unknown, secret = VOICE_SECRET) {
   const raw = Buffer.from(JSON.stringify(body));
   return handleVoiceAgent(
@@ -107,8 +114,18 @@ async function setup(opts: { enabled?: boolean; record?: boolean } = {}) {
   const phone = `+2162${String(Math.floor(Math.random() * 1e7)).padStart(7, "0")}`;
   const providerCallId = `wacid.${randomUUID()}`;
   const callId = callDocId(providerCallId);
-  const connect = () => webhook(d, callPayload(phoneNumberId, { id: providerCallId, event: "connect", phone }));
-  const terminate = () => webhook(d, callPayload(phoneNumberId, { id: providerCallId, event: "terminate", phone }));
+  const connectWebhook = () => webhook(d, callPayload(phoneNumberId, { id: providerCallId, event: "connect", phone }));
+  const terminateWebhook = () =>
+    webhook(d, callPayload(phoneNumberId, { id: providerCallId, event: "terminate", phone }));
+  // Webhook, then the forwardCall tasks it queued.
+  const connect = async () => {
+    await connectWebhook();
+    await runCallTasks(d);
+  };
+  const terminate = async () => {
+    await terminateWebhook();
+    await runCallTasks(d);
+  };
   const callDoc = async () => (await p.calls.doc(callId).get()).data() as Call;
   const conversation = async () => {
     const snap = await p.conversations.get();
@@ -121,7 +138,21 @@ async function setup(opts: { enabled?: boolean; record?: boolean } = {}) {
       messages: messages.docs.map((m) => ({ id: m.id, ...(m.data() as Msg) })),
     };
   };
-  return { ...b, phoneNumberId, d, p, phone, providerCallId, callId, connect, terminate, callDoc, conversation };
+  return {
+    ...b,
+    phoneNumberId,
+    d,
+    p,
+    phone,
+    providerCallId,
+    callId,
+    connectWebhook,
+    terminateWebhook,
+    connect,
+    terminate,
+    callDoc,
+    conversation,
+  };
 }
 
 /** The worker's answering sequence: session, then answered once Meta accepted. */
@@ -188,6 +219,86 @@ describe("call webhooks", () => {
     await missed.terminate();
     expect(await missed.callDoc()).toMatchObject({ status: "missed" });
     expect((await missed.conversation()).conv).toMatchObject({ needsAttention: true, handoffReason: "missed_call" });
+  });
+});
+
+describe("forwardCall task", () => {
+  it("answers Meta without waiting for the worker: the connect is forwarded from a task", async () => {
+    const s = await setup();
+    await s.connectWebhook();
+    expect(s.d.worker.connects).toHaveLength(0);
+    expect(s.d.callTasks).toEqual([{ callId: s.callId, event: "connect", sdpOffer: "v=0\r\n" }]);
+    expect(await s.callDoc()).toMatchObject({ status: "ringing" });
+
+    await runCallTasks(s.d);
+    expect(s.d.worker.connects).toHaveLength(1);
+  });
+
+  it("retries a failing worker, then rejects the call and writes a dead letter on the last attempt", async () => {
+    const s = await setup();
+    s.d.worker.outcome = "failed";
+    await s.connectWebhook();
+    const [task] = s.d.callTasks;
+    if (!task) throw new Error("no task");
+
+    await expect(
+      forwardCall(s.d, task, { retryCount: 0, maxAttempts: CALL_MAX_ATTEMPTS }, "test", silent),
+    ).rejects.toThrow();
+    expect(await s.callDoc()).toMatchObject({ status: "ringing" });
+    expect(s.d.fake.callActions).toHaveLength(0);
+
+    await forwardCall(s.d, task, { retryCount: CALL_MAX_ATTEMPTS - 1, maxAttempts: CALL_MAX_ATTEMPTS }, "test", silent);
+    expect(s.d.worker.connects).toHaveLength(2);
+    expect(s.d.fake.callActions).toEqual([
+      { from: s.phoneNumberId, providerCallId: s.providerCallId, action: "reject" },
+    ]);
+    expect(await s.callDoc()).toMatchObject({ status: "rejected", rejectReason: "worker_unavailable" });
+    expect((await s.conversation()).conv).toMatchObject({ needsAttention: true, handoffReason: "missed_call" });
+    const dead = await globalPaths(db)
+      .deadLetters.where("queue", "==", CALL_QUEUE)
+      .where("payload.callId", "==", s.callId)
+      .get();
+    expect(dead.docs.map((doc) => doc.data().payload as unknown)).toEqual([{ callId: s.callId, event: "connect" }]);
+  });
+
+  it("does nothing for a caller who hung up before the task ran, and rejects a call once when run twice", async () => {
+    const s = await setup();
+    await s.connectWebhook();
+    await s.terminateWebhook();
+    await runCallTasks(s.d);
+    expect(s.d.worker.connects).toHaveLength(0);
+    expect(s.d.fake.callActions).toHaveLength(0);
+    expect(await s.callDoc()).toMatchObject({ status: "missed" });
+
+    const off = await setup({ enabled: false });
+    await off.connectWebhook();
+    const queued = [...off.d.callTasks];
+    await runCallTasks(off.d);
+    off.d.callTasks.push(...queued);
+    await runCallTasks(off.d);
+    expect(off.d.fake.callActions).toHaveLength(1);
+  });
+
+  it("answers 500 when the task can't be queued, so Meta's retry forwards the call", async () => {
+    const s = await setup();
+    const enqueue = s.d.enqueueCall;
+    s.d.enqueueCall = () => Promise.reject(new Error("queue down"));
+    const raw = Buffer.from(
+      JSON.stringify(callPayload(s.phoneNumberId, { id: s.providerCallId, event: "connect", phone: s.phone })),
+    );
+    await expect(
+      handleWhatsAppWebhook(
+        s.d,
+        { method: "POST", query: {}, rawBody: raw, headers: { "x-hub-signature-256": signPayload(raw, APP_SECRET) } },
+        { appSecret: APP_SECRET, verifyToken: "v" },
+        silent,
+        "test",
+      ),
+    ).rejects.toThrow("queue down");
+
+    s.d.enqueueCall = enqueue;
+    await s.connect();
+    expect(s.d.worker.connects).toHaveLength(1);
   });
 });
 

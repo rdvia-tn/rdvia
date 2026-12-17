@@ -11,7 +11,7 @@ import { onSchedule } from "firebase-functions/scheduler";
 import { onTaskDispatched } from "firebase-functions/tasks";
 import { DEFAULT_TIMEZONE, FUNCTIONS_REGION, RATE_LIMITS, type AppointmentRecord } from "@rdvia/shared";
 import type { Timestamp } from "firebase-admin/firestore";
-import type { Deps, InboundTask, PaymentTask, PushTask, ReminderTask } from "./deps.js";
+import type { CallTask, Deps, InboundTask, PaymentTask, PushTask, ReminderTask } from "./deps.js";
 import { dispatch } from "./dispatch.js";
 import { expireHolds } from "./domain/deposits.js";
 import { dispatchReminders, REMINDER_QUEUE, sendReminder as handleReminder } from "./domain/reminders.js";
@@ -25,6 +25,7 @@ import { createChannel, createLlm, createPayments, createPush, createRecordings 
 import { onAppointmentCreated, onConversationUpdated } from "./push/events.js";
 import { checkPushReceipts, PUSH_QUEUE, sendPush as handlePush } from "./push/send.js";
 import { handleVoiceAgent } from "./voice/agent.js";
+import { CALL_MAX_ATTEMPTS, CALL_QUEUE, forwardCall as handleCallTask } from "./voice/calls.js";
 import { httpVoiceWorker } from "./voice/worker.js";
 
 setGlobalOptions({ region: FUNCTIONS_REGION, memory: "256MiB", maxInstances: 10 });
@@ -128,6 +129,8 @@ const deps: Deps = {
     paymentFailUrl: paymentFailUrl.value(),
     reminderTemplate: reminderTemplate.value(),
   }),
+  // Meta gives 30 to 60 seconds to answer a call: the task must not outlive that.
+  enqueueCall: (task: CallTask) => queue<CallTask>(CALL_QUEUE).enqueue(task, { dispatchDeadlineSeconds: 30 }),
   voiceWorker: () =>
     voiceWorkerUrl.value()
       ? httpVoiceWorker({ baseUrl: voiceWorkerUrl.value(), secret: voiceSharedSecret.value(), now: () => Date.now() })
@@ -176,13 +179,12 @@ export const health = onRequest({ invoker: "public" }, async (req, res) => {
 
 /**
  * WhatsApp Cloud API webhook (callback URL in the Meta app). Public: Meta signs every POST with the app secret.
- * Answers fast; the work happens in `processInbound`. Call events are forwarded to the voice worker (signed with
- * VOICE_SHARED_SECRET) or rejected through the Calls API (WhatsApp token).
+ * Answers fast with Firestore writes only: messages are handled in `processInbound`, call events in `forwardCall`.
  */
 export const whatsappWebhook = onRequest(
   {
     invoker: "public",
-    secrets: [whatsappAppSecret, whatsappVerifyToken, whatsappAccessToken, voiceSharedSecret],
+    secrets: [whatsappAppSecret, whatsappVerifyToken],
     timeoutSeconds: 60,
   },
   async (req, res) => {
@@ -223,6 +225,31 @@ export const processInbound = onTaskDispatched<InboundTask>(
       deps,
       { eventId: req.data.eventId },
       { retryCount: req.retryCount, maxAttempts: INBOUND_MAX_ATTEMPTS },
+      correlationId,
+      createLogger({ correlationId }),
+    );
+  },
+);
+
+/**
+ * One call event for the voice worker (ADR-0011), queued by the webhook: forward a connect (signed with
+ * VOICE_SHARED_SECRET) or reject it through the Calls API (WhatsApp token); pass on a hang-up. A few quick retries
+ * fit Meta's 30 to 60 seconds to answer (worst case about 27 s with the worker's 8 s timeout); the last attempt
+ * rejects the call and writes a dead letter.
+ */
+export const forwardCall = onTaskDispatched<CallTask>(
+  {
+    retryConfig: { maxAttempts: CALL_MAX_ATTEMPTS, minBackoffSeconds: 1, maxBackoffSeconds: 4 },
+    rateLimits: { maxConcurrentDispatches: 20 },
+    timeoutSeconds: 30,
+    secrets: [voiceSharedSecret, whatsappAccessToken],
+  },
+  async (req) => {
+    const correlationId = randomUUID();
+    await handleCallTask(
+      deps,
+      req.data,
+      { retryCount: req.retryCount, maxAttempts: CALL_MAX_ATTEMPTS },
       correlationId,
       createLogger({ correlationId }),
     );
