@@ -303,6 +303,10 @@ describe("online payment", () => {
       successUrl: "https://app.test/billing?payment=success",
       failUrl: "https://app.test/billing?payment=failed",
     });
+    expect(billingReturnUrls("https://site.test/app/paid")).toEqual({
+      successUrl: "https://site.test/app/billing?payment=success",
+      failUrl: "https://site.test/app/billing?payment=failed",
+    });
   });
 
   it("is started by the owner only, for the invoice's amount, and reuses an open checkout", async () => {
