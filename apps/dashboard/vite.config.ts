@@ -3,6 +3,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  // Served under /app/ of the landing page's site: one address for the whole product (ADR-0018). The router
+  // (src/lib/base.ts) and the asset URLs follow this value.
+  base: "/app/",
   plugins: [react(), tailwindcss()],
   server: { host: "127.0.0.1", port: 5173, strictPort: true },
   build: {

@@ -1,5 +1,5 @@
-# CI on every PR, then Firebase Hosting preview channels: one for the landing page, one for the dashboard
-# (docs/adr/0016-interim-test-environment.md). Each gets its own comment with the preview URL.
+# CI on every PR, then a Firebase Hosting preview channel of the site: the landing page at / and the owner app at
+# /app/ (one address, ADR-0018). The preview URL is posted as a PR comment.
 name: Deploy to Firebase Hosting preview (PR)
 
 on:
@@ -27,6 +27,26 @@ jobs:
       pull-requests: write # preview URL comment
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The app's production build (apps/dashboard/.env.production). It calls the functions deployed on the project,
+      # so a PR that also changes the backend shows its UI against the backend on main
+      # (docs/runbooks/test-environment.md).
+      - name: Build the app
+        env:
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          grep -qx "VITE_FIREBASE_PROJECT_ID=$PROJECT_ID" apps/dashboard/.env.production || {
+            echo "::error::apps/dashboard/.env.production is not the config of $PROJECT_ID"
+            exit 1
+          }
+          pnpm turbo run build --filter=@rdvia/dashboard
+      - name: Put the app in the site at /app/
+        run: node infra/scripts/assemble-site.mjs
       - name: Stamp asset versions (cache busting)
         run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       - uses: FirebaseExtended/action-hosting-deploy@v0
@@ -36,30 +56,4 @@ jobs:
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           expires: 7d
           target: landing
-          firebaseToolsVersion: 15.38.1
-      # Dashboard preview: the production build (apps/dashboard/.env.production), on the same channel id of the
-      # dashboard site. It calls the functions deployed on the project, so a PR that also changes the backend shows
-      # its UI against the backend on main (docs/runbooks/test-environment.md).
-      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Build the dashboard
-        env:
-          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-        run: |
-          grep -qx "VITE_FIREBASE_PROJECT_ID=$PROJECT_ID" apps/dashboard/.env.production || {
-            echo "::error::apps/dashboard/.env.production is not the config of $PROJECT_ID"
-            exit 1
-          }
-          pnpm turbo run build --filter=@rdvia/dashboard
-      - uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
-          expires: 7d
-          target: dashboard
           firebaseToolsVersion: 15.38.1

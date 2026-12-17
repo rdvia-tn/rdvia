@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Writes firebase.dev.json (git-ignored) for `pnpm dev`: firebase.json plus the local emulators (Firestore, Auth,
-// Functions) in each Hosting site's CSP connect-src, so pages served by the Hosting emulator can reach them, and the
-// Auth emulator's helper iframe for Google sign-in in frame-src (ADR-0017). Production CSP stays clean.
+// Functions) in the connect-src of each Content-Security-Policy (the landing page's and the app's, ADR-0018), so
+// pages served by the Hosting emulator can reach them, and the Auth emulator's helper iframe for Google sign-in in
+// frame-src (ADR-0017). Production CSP stays clean.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const root = new URL("../../", import.meta.url); // repo root, whatever the cwd
@@ -14,7 +15,11 @@ const authFrames = [config.emulators.auth.host, "localhost"]
   .map((host) => `http://${host}:${config.emulators.auth.port}/emulator/auth/`)
   .join(" ");
 
-const sites = Array.isArray(config.hosting) ? config.hosting : [config.hosting];
+// The old dashboard address only redirects to production (ADR-0018): the emulators leave it out.
+const sites = (Array.isArray(config.hosting) ? config.hosting : [config.hosting]).filter(
+  (site) => site.target !== "dashboard-redirect",
+);
+config.hosting = sites;
 for (const site of sites) {
   let patched = false;
   for (const rule of site.headers ?? []) {
