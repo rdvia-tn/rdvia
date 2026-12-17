@@ -1,7 +1,8 @@
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useRef, useState, type CSSProperties, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { CheckIcon } from "../components/icons";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
-import { Alert, Button, Card, TextField } from "../components/ui";
+import { Alert, Button, Logo, TextField, cx } from "../components/ui";
 import { useAuth } from "./AuthProvider";
 import { GoogleButton } from "./GoogleButton";
 
@@ -141,83 +142,169 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-10">
-      <div className="flex w-full max-w-sm items-center justify-between">
-        {/* Back to the landing page, which shares this site (ADR-0018). */}
-        <a href="/" className="text-xl font-bold text-brand">
-          {t("app.name")}
-        </a>
-        <LanguageSwitcher />
-      </div>
-      <Card className="w-full max-w-sm">
-        <h1 className="mb-4 text-lg font-semibold">{t(mode === "signIn" ? "auth.signInTitle" : "auth.signUpTitle")}</h1>
-        <div className="flex flex-col gap-3">
-          <GoogleButton disabled={busy} onClick={() => void continueWithGoogle()}>
-            {t("auth.google")}
-          </GoogleButton>
-          <p role="status" className={googleWaiting ? "text-center text-sm text-slate-600" : "sr-only"}>
-            {googleWaiting ? t("auth.googleWaiting") : ""}
+    <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <BrandPanel />
+      <div className="flex flex-col px-4 py-5 sm:px-8">
+        <div className="flex items-center gap-3">
+          {/* Back to the landing page, which shares this site (ADR-0018). On wide screens the link is in the panel. */}
+          <a href="/" className="rounded-lg lg:hidden">
+            <Logo className="text-2xl" />
+          </a>
+          <span className="ms-auto">
+            <LanguageSwitcher />
+          </span>
+        </div>
+        <div className="m-auto w-full max-w-sm py-10 motion-safe:animate-fade-up">
+          <h1 className="text-2xl font-semibold text-ink-900 sm:text-[1.75rem]">
+            {t(mode === "signIn" ? "auth.signInTitle" : "auth.signUpTitle")}
+          </h1>
+          <p className="mt-2 mb-7 text-sm text-ink-500">
+            {t(mode === "signIn" ? "welcome.signInIntro" : "welcome.signUpIntro")}
           </p>
-          {googleError && (
-            <Alert reference={googleError.key === "auth.errors.googleUnavailable" ? googleError.code : null}>
-              {t(googleError.key)}
-            </Alert>
-          )}
-        </div>
-        <div className="my-4 flex items-center gap-3 text-xs text-slate-500">
-          <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
-          {t("auth.or")}
-          <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
-        </div>
-        <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
-          <TextField
-            label={t("auth.email")}
-            name="email"
-            type="email"
-            autoComplete="email"
-            dir="ltr"
-            required
-            error={fieldErrors.email && t(fieldErrors.email)}
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setFieldErrors(({ password: kept }) => (kept ? { password: kept } : {}));
+          <div className="flex flex-col gap-3">
+            <GoogleButton disabled={busy} onClick={() => void continueWithGoogle()}>
+              {t("auth.google")}
+            </GoogleButton>
+            <p role="status" className={googleWaiting ? "text-center text-sm text-ink-500" : "sr-only"}>
+              {googleWaiting ? t("auth.googleWaiting") : ""}
+            </p>
+            {googleError && (
+              <Alert reference={googleError.key === "auth.errors.googleUnavailable" ? googleError.code : null}>
+                {t(googleError.key)}
+              </Alert>
+            )}
+          </div>
+          <div className="my-5 flex items-center gap-3 text-xs font-medium text-ink-400 uppercase">
+            <span className="h-px flex-1 bg-ink-100" aria-hidden="true" />
+            {t("auth.or")}
+            <span className="h-px flex-1 bg-ink-100" aria-hidden="true" />
+          </div>
+          <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
+            <TextField
+              label={t("auth.email")}
+              name="email"
+              type="email"
+              autoComplete="email"
+              dir="ltr"
+              required
+              error={fieldErrors.email && t(fieldErrors.email)}
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setFieldErrors(({ password: kept }) => (kept ? { password: kept } : {}));
+              }}
+            />
+            <TextField
+              label={t("auth.password")}
+              name="password"
+              type="password"
+              autoComplete={mode === "signIn" ? "current-password" : "new-password"}
+              hint={mode === "signUp" ? t("auth.passwordHint") : undefined}
+              dir="ltr"
+              required
+              minLength={mode === "signUp" ? MIN_PASSWORD_LENGTH : undefined}
+              error={fieldErrors.password && t(fieldErrors.password)}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setFieldErrors(({ email: kept }) => (kept ? { email: kept } : {}));
+              }}
+            />
+            {formError && <Alert>{t(formError)}</Alert>}
+            <Button type="submit" variant="primary" size="lg" className="mt-1" disabled={busy}>
+              {busy
+                ? t(mode === "signIn" ? "auth.signingIn" : "auth.creatingAccount")
+                : t(mode === "signIn" ? "auth.signIn" : "auth.signUp")}
+            </Button>
+          </form>
+          <Button
+            variant="ghost"
+            className="mt-3 w-full"
+            onClick={() => {
+              setMode(mode === "signIn" ? "signUp" : "signIn");
+              clearErrors();
             }}
-          />
-          <TextField
-            label={t("auth.password")}
-            name="password"
-            type="password"
-            autoComplete={mode === "signIn" ? "current-password" : "new-password"}
-            hint={mode === "signUp" ? t("auth.passwordHint") : undefined}
-            dir="ltr"
-            required
-            minLength={mode === "signUp" ? MIN_PASSWORD_LENGTH : undefined}
-            error={fieldErrors.password && t(fieldErrors.password)}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              setFieldErrors(({ email: kept }) => (kept ? { email: kept } : {}));
-            }}
-          />
-          {formError && <Alert>{t(formError)}</Alert>}
-          <Button type="submit" variant="primary" disabled={busy}>
-            {busy
-              ? t(mode === "signIn" ? "auth.signingIn" : "auth.creatingAccount")
-              : t(mode === "signIn" ? "auth.signIn" : "auth.signUp")}
+          >
+            {t(mode === "signIn" ? "auth.toSignUp" : "auth.toSignIn")}
           </Button>
-        </form>
-        <Button
-          variant="ghost"
-          className="mt-3 w-full"
-          onClick={() => {
-            setMode(mode === "signIn" ? "signUp" : "signIn");
-            clearErrors();
-          }}
-        >
-          {t(mode === "signIn" ? "auth.toSignUp" : "auth.toSignIn")}
-        </Button>
-      </Card>
+        </div>
+      </div>
     </div>
+  );
+}
+
+/**
+ * The product in a few lines, beside the form on wide screens: the landing page's promise, three points and its
+ * example conversation. Decorative shapes drift slowly behind (never for reduced-motion users).
+ */
+function BrandPanel() {
+  const { t } = useTranslation();
+  const points = ["agenda", "languages", "reminders"] as const;
+  const chat = [
+    { from: "client", key: "welcome.chat.client1" },
+    { from: "assistant", key: "welcome.chat.assistant1" },
+    { from: "client", key: "welcome.chat.client2" },
+    { from: "assistant", key: "welcome.chat.assistant2" },
+  ] as const;
+  return (
+    <aside className="surface-ink relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-10 xl:p-14">
+      <span aria-hidden className="texture-dots absolute inset-0" />
+      <span
+        aria-hidden
+        className="absolute -start-24 -top-24 size-96 rounded-full bg-brand-400/25 blur-3xl motion-safe:animate-float"
+      />
+      <span
+        aria-hidden
+        className="absolute -end-24 -bottom-32 size-[28rem] rounded-full bg-indigo-500/20 blur-3xl motion-safe:animate-float-slow"
+      />
+      <a
+        href="/"
+        className="relative self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-300"
+      >
+        <Logo tone="dark" className="text-3xl" />
+      </a>
+      <div className="relative max-w-lg motion-safe:animate-fade-up">
+        <p className="text-sm font-semibold text-brand-300">{t("welcome.eyebrow")}</p>
+        <p className="mt-3 font-display text-4xl leading-tight font-semibold tracking-tight xl:text-[2.75rem]">
+          {t("welcome.title")}
+        </p>
+        <p className="mt-4 text-base text-ink-200">{t("welcome.text")}</p>
+        <ul className="mt-7 flex flex-col gap-3">
+          {points.map((point, i) => (
+            <li
+              key={point}
+              className="stagger flex items-center gap-3 text-sm text-ink-100 motion-safe:animate-fade-up"
+              style={{ "--stagger": i + 2 } as CSSProperties}
+            >
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-400/20 text-brand-300 ring-1 ring-brand-300/30">
+                <CheckIcon className="size-3.5" />
+              </span>
+              {t(`welcome.points.${point}`)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <figure
+        aria-label={t("welcome.chatLabel")}
+        className="relative ms-auto w-full max-w-sm rounded-3xl bg-white/8 p-4 ring-1 ring-white/15 backdrop-blur-sm"
+      >
+        <ul className="flex flex-col gap-2">
+          {chat.map((line, i) => (
+            <li
+              key={line.key}
+              className={cx(
+                "stagger max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-sm motion-safe:animate-bubble",
+                line.from === "client"
+                  ? "self-start rounded-ss-md bg-white text-ink-900"
+                  : "self-end rounded-se-md bg-brand-500 text-white",
+              )}
+              style={{ "--stagger": i * 6 + 6 } as CSSProperties}
+            >
+              {t(line.key)}
+            </li>
+          ))}
+        </ul>
+      </figure>
+    </aside>
   );
 }

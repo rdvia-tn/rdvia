@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AccountPage } from "./account/AccountPage";
@@ -9,7 +10,8 @@ import { OperatorPage } from "./billing/OperatorPage";
 import { LoginPage } from "./auth/LoginPage";
 import { BusinessProvider, useBusiness } from "./business/BusinessProvider";
 import { OutsideHeader } from "./components/OutsideHeader";
-import { Alert, Button, Spinner } from "./components/ui";
+import { SignOutIcon } from "./components/icons";
+import { Alert, Button, Card, Logo, Spinner } from "./components/ui";
 import { Layout } from "./Layout";
 import { basePath } from "./lib/base";
 import { firebase } from "./lib/firebase";
@@ -26,9 +28,9 @@ export function App() {
   if (outcome) return <PaymentResultPage outcome={outcome} />;
   if (!firebase) {
     return (
-      <div className="mx-auto max-w-lg p-8">
+      <Centered>
         <Alert>{t("app.configMissing")}</Alert>
-      </div>
+      </Centered>
     );
   }
   return (
@@ -40,9 +42,27 @@ export function App() {
   );
 }
 
+/** A small page in the middle of the screen, under the logo: loading and the errors that stop the app. */
+function Centered({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center gap-6 p-6">
+      <Logo className="text-2xl motion-safe:animate-fade-in" />
+      <div className="w-full">{children}</div>
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <Centered>
+      <Spinner />
+    </Centered>
+  );
+}
+
 function AuthGate() {
   const { state } = useAuth();
-  if (state.status === "loading") return <Spinner />;
+  if (state.status === "loading") return <Loading />;
   if (state.status === "signedOut") return <LoginPage />;
   return (
     <BusinessProvider>
@@ -64,13 +84,19 @@ function AppRoutes() {
     // The operator page does not need the operator's own business: it stays reachable when that one cannot load.
     if (operator && pathname === "/operator") return <OperatorOutside settingUp={false} />;
     return (
-      <div className="mx-auto flex max-w-lg flex-col gap-4 p-8">
-        <Alert>{t(error ? "errors.permission" : "errors.domain.not_found")}</Alert>
-        <Button onClick={() => void signOut()}>{t("nav.signOut")}</Button>
-      </div>
+      <Centered>
+        <Card className="flex flex-col gap-4">
+          <Alert>{t(error ? "errors.permission" : "errors.domain.not_found")}</Alert>
+          <div>
+            <Button icon={<SignOutIcon className="size-4 rtl:-scale-x-100" />} onClick={() => void signOut()}>
+              {t("nav.signOut")}
+            </Button>
+          </div>
+        </Card>
+      </Centered>
     );
   }
-  if (businessId && (!business || !services || !staff)) return <Spinner />;
+  if (businessId && (!business || !services || !staff)) return <Loading />;
 
   if (!business?.onboarded) {
     return (
@@ -93,8 +119,11 @@ function AppRoutes() {
         <Route
           path="/account"
           element={
-            <div className="mx-auto max-w-3xl px-4 py-8">
-              <AccountPage />
+            <div className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-8">
+              <OutsideHeader links={[{ to: "/onboarding", label: t("onboarding.title") }]} />
+              <main>
+                <AccountPage />
+              </main>
             </div>
           }
         />

@@ -10,7 +10,7 @@ import {
 import { useRef, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { localized, useLoadedBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Checkbox, Modal, SelectField, TextField, cx } from "../components/ui";
+import { Alert, Button, Checkbox, Modal, SelectField, Skeleton, TextField, cx } from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, toApiError, type ShownError } from "../lib/api";
 import { formatTime } from "../lib/time";
@@ -170,13 +170,20 @@ export function NewAppointmentDialog({
 
         {selection.serviceId && (
           <fieldset>
-            <legend className="mb-2 text-sm font-medium text-slate-800">{t("appointment.slots")}</legend>
-            {slots === "loading" && <p className="text-sm text-slate-600">{t("appointment.loadingSlots")}</p>}
+            <legend className="mb-2 text-sm font-medium text-ink-700">{t("appointment.slots")}</legend>
+            {slots === "loading" && (
+              <div role="status" className="flex flex-wrap gap-2">
+                <span className="sr-only">{t("appointment.loadingSlots")}</span>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <Skeleton key={i} className="h-9 w-16" />
+                ))}
+              </div>
+            )}
             {Array.isArray(slots) && slots.length === 0 && (
-              <p className="text-sm text-slate-600">{t("appointment.noSlots")}</p>
+              <p className="text-sm text-ink-500">{t("appointment.noSlots")}</p>
             )}
             {Array.isArray(slots) && slots.length > 0 && (
-              <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto">
+              <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto p-0.5">
                 {slots.map((s) => {
                   const chosen = slot?.staffId === s.staffId && slot.startAt === s.startAt;
                   return (
@@ -189,8 +196,11 @@ export function NewAppointmentDialog({
                         setInvalid((f) => new Set([...f].filter((x) => x !== "slot")));
                       }}
                       className={cx(
-                        "rounded-lg border px-2.5 py-1.5 text-sm tabular-nums",
-                        chosen ? "border-brand bg-brand text-white" : "border-slate-300 bg-white hover:border-brand",
+                        "rounded-lg border px-3 py-1.5 text-sm font-medium tabular-nums transition duration-150",
+                        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                        chosen
+                          ? "border-brand bg-brand text-white shadow-brand"
+                          : "border-ink-200 bg-white text-ink-700 hover:border-brand hover:bg-brand-50",
                       )}
                     >
                       <span dir="ltr">{formatTime(Date.parse(s.startAt), zone, locale)}</span>
@@ -268,7 +278,7 @@ export function NewAppointmentDialog({
           }}
         />
         {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3 border-t border-ink-100 pt-4">
           <Button type="submit" variant="primary" disabled={busy}>
             {t("appointment.create")}
           </Button>

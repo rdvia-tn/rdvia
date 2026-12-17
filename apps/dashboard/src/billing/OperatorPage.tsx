@@ -9,7 +9,20 @@ import {
 } from "@rdvia/shared";
 import { useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Card, SelectField, Spinner, TextField } from "../components/ui";
+import { ShieldIcon, StoreIcon } from "../components/icons";
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  PageHeader,
+  SectionTitle,
+  SelectField,
+  Spinner,
+  TextField,
+} from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { formatMillimes } from "../lib/money";
@@ -63,13 +76,19 @@ export function OperatorPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{t("billing.operator.title")}</h1>
-        <p className="text-sm text-slate-600">{t("billing.operator.intro")}</p>
-      </div>
+    <div className="mx-auto flex max-w-4xl flex-col gap-5">
+      <PageHeader
+        icon={<ShieldIcon className="size-5" />}
+        title={t("billing.operator.title")}
+        description={t("billing.operator.intro")}
+      />
       <AccountRequests />
       <Card>
+        <CardHeader
+          icon={<StoreIcon className="size-4.5" />}
+          title={t("billing.operator.openTitle")}
+          hint={t("billing.operator.openHint")}
+        />
         <form onSubmit={open} className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">
             <TextField
@@ -87,23 +106,24 @@ export function OperatorPage() {
         </form>
       </Card>
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
-      {notice && (
-        <p role="status" className="text-sm text-emerald-800">
-          {notice}
-        </p>
-      )}
+      {notice && <Alert tone="success">{notice}</Alert>}
       {busy && !view && <Spinner />}
       {view && (
         <>
-          <Card>
-            <h2 className="font-semibold">{view.data.business.name}</h2>
-            <p className="text-sm text-slate-600">
-              {t("billing.operator.owner", { uid: view.data.business.ownerUid })}
-            </p>
-            <p className="mt-2 text-sm">
-              {t(`billing.plans.${view.data.subscription.plan}`)} ·{" "}
-              {t("billing.operator.coveredUntil", { date: date(view.data.subscription.coveredUntil) })}
-            </p>
+          <Card className="motion-safe:animate-fade-up">
+            <div className="flex flex-wrap items-center gap-3">
+              <Avatar name={view.data.business.name} size="lg" />
+              <div className="me-auto min-w-0">
+                <h2 className="truncate text-lg font-semibold text-ink-900">{view.data.business.name}</h2>
+                <p className="text-sm break-all text-ink-500">
+                  {t("billing.operator.owner", { uid: view.data.business.ownerUid })}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="brand">{t(`billing.plans.${view.data.subscription.plan}`)}</Badge>
+                <Badge>{t("billing.operator.coveredUntil", { date: date(view.data.subscription.coveredUntil) })}</Badge>
+              </div>
+            </div>
           </Card>
           {view.data.invoices.map((inv) => (
             <InvoiceCard
@@ -150,6 +170,11 @@ export function OperatorPage() {
   );
 }
 
+const INVOICE_TONE = { open: "warning", paid: "success", void: "neutral" } as const satisfies Record<
+  InvoiceView["status"],
+  string
+>;
+
 function InvoiceCard({
   invoice,
   busy,
@@ -178,15 +203,20 @@ function InvoiceCard({
 
   return (
     <Card>
-      <p className="font-semibold">
-        {label.number} · {label.amount} · {t(`billing.plans.${invoice.plan}`)} ·{" "}
-        {t(`billing.invoiceStatus.${invoice.status}`)}
-      </p>
-      <p className="text-sm text-slate-600">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="font-display text-base font-semibold text-ink-900">
+          {label.number} · {label.amount}
+        </p>
+        <Badge>{t(`billing.plans.${invoice.plan}`)}</Badge>
+        <Badge tone={INVOICE_TONE[invoice.status]} dot>
+          {t(`billing.invoiceStatus.${invoice.status}`)}
+        </Badge>
+      </div>
+      <p className="mt-1 text-sm text-ink-500">
         {date(invoice.periodStart)} – {date(invoice.periodEnd)}
       </p>
       {invoice.status === "open" && (
-        <form onSubmit={pay} className="mt-4 grid gap-3 sm:grid-cols-3 sm:items-end">
+        <form onSubmit={pay} className="mt-4 grid gap-3 border-t border-ink-100 pt-4 sm:grid-cols-3 sm:items-start">
           <SelectField
             label={t("billing.operator.method")}
             value={method}
@@ -209,7 +239,7 @@ function InvoiceCard({
               setReference(e.target.value);
             }}
           />
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 sm:pt-[1.625rem]">
             <Button type="submit" variant="primary" disabled={busy}>
               {t("billing.operator.record")}
             </Button>
@@ -236,7 +266,7 @@ function ExtendTrial({ busy, onExtend }: { busy: boolean; onExtend: (days: numbe
   const valid = Number.isInteger(n) && n >= 1 && n <= MAX_TRIAL_EXTENSION_DAYS;
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">{t("billing.operator.extendTitle")}</h2>
+      <SectionTitle>{t("billing.operator.extendTitle")}</SectionTitle>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {

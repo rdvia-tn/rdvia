@@ -2,7 +2,20 @@ import { staffInputSchema, type WeeklyHours } from "@rdvia/shared";
 import { useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { localized, useLoadedBusiness, type Staff } from "../business/BusinessProvider";
-import { Alert, Button, Card, Checkbox, TextField } from "../components/ui";
+import { PencilIcon, PlusIcon, StaffIcon } from "../components/icons";
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Checkbox,
+  EmptyState,
+  FORM_PANEL,
+  LIST_ROW,
+  Radio,
+  TextField,
+  cx,
+} from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { HoursEditor } from "./HoursEditor";
@@ -41,8 +54,8 @@ function StaffForm({ member, onDone }: { member?: Staff; onDone: () => void }) {
   }
 
   return (
-    <Card className="border-brand/40">
-      <h3 className="mb-4 font-semibold">{t(member ? "staff.editTitle" : "staff.newTitle")}</h3>
+    <section className={FORM_PANEL}>
+      <h3 className="mb-4 text-base font-semibold text-ink-900">{t(member ? "staff.editTitle" : "staff.newTitle")}</h3>
       <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
         <TextField
           label={t("staff.name")}
@@ -54,8 +67,8 @@ function StaffForm({ member, onDone }: { member?: Staff; onDone: () => void }) {
           }}
         />
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium text-slate-800">{t("staff.services")}</legend>
-          {services.length === 0 && <p className="text-sm text-slate-600">{t("staff.noServices")}</p>}
+          <legend className="mb-1 text-sm font-medium text-ink-700">{t("staff.services")}</legend>
+          {services.length === 0 && <p className="text-sm text-ink-500">{t("staff.noServices")}</p>}
           {services.map((service) => (
             <Checkbox
               key={service.id}
@@ -70,31 +83,25 @@ function StaffForm({ member, onDone }: { member?: Staff; onDone: () => void }) {
           ))}
         </fieldset>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium text-slate-800">{t("staff.hours")}</legend>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              className="accent-brand"
-              checked={customHours === null}
-              onChange={() => {
-                setCustomHours(null);
-              }}
-            />
-            {t("staff.hoursBusiness")}
-          </label>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              className="accent-brand"
-              checked={customHours !== null}
-              onChange={() => {
-                setCustomHours(business.openingHours);
-              }}
-            />
-            {t("staff.hoursCustom")}
-          </label>
+          <legend className="mb-1 text-sm font-medium text-ink-700">{t("staff.hours")}</legend>
+          <Radio
+            label={t("staff.hoursBusiness")}
+            checked={customHours === null}
+            onChange={() => {
+              setCustomHours(null);
+            }}
+          />
+          <Radio
+            label={t("staff.hoursCustom")}
+            checked={customHours !== null}
+            onChange={() => {
+              setCustomHours(business.openingHours);
+            }}
+          />
           {customHours && (
-            <HoursEditor value={customHours} onChange={setCustomHours} idPrefix={`staff-${member?.id ?? "new"}`} />
+            <div className="rounded-xl border border-ink-100 bg-white px-3.5">
+              <HoursEditor value={customHours} onChange={setCustomHours} idPrefix={`staff-${member?.id ?? "new"}`} />
+            </div>
           )}
         </fieldset>
         <Checkbox
@@ -112,7 +119,7 @@ function StaffForm({ member, onDone }: { member?: Staff; onDone: () => void }) {
           <Button onClick={onDone}>{t("common.cancel")}</Button>
         </div>
       </form>
-    </Card>
+    </section>
   );
 }
 
@@ -124,7 +131,11 @@ export function StaffEditor() {
 
   return (
     <div className="flex flex-col gap-3">
-      {staff.length === 0 && editing !== "new" && <p className="text-sm text-slate-600">{t("staff.empty")}</p>}
+      {staff.length === 0 && editing !== "new" && (
+        <EmptyState compact icon={<StaffIcon className="size-6" />} title={t("staff.emptyTitle")}>
+          {t("staff.empty")}
+        </EmptyState>
+      )}
       <ul className="flex flex-col gap-2">
         {staff.map((member) =>
           editing === member.id ? (
@@ -137,26 +148,22 @@ export function StaffEditor() {
               />
             </li>
           ) : (
-            <li
-              key={member.id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3"
-            >
-              <div>
-                <p className="font-medium">
-                  {member.name}
-                  {!member.active && (
-                    <span className="ms-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
-                      {t("common.inactive")}
-                    </span>
-                  )}
+            <li key={member.id} className={LIST_ROW}>
+              <Avatar name={member.name} className={cx(!member.active && "grayscale")} />
+              <div className="me-auto min-w-0">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-ink-900">
+                  <span className="truncate">{member.name}</span>
+                  {!member.active && <Badge>{t("common.inactive")}</Badge>}
                 </p>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-ink-500">
                   {t("staff.servicesCount", { value: member.serviceIds.length })} ·{" "}
                   {member.hours ? t("staff.hoursCustom") : t("staff.hoursBusiness")}
                 </p>
               </div>
               <Button
                 variant="ghost"
+                size="sm"
+                icon={<PencilIcon className="size-4" />}
                 onClick={() => {
                   setEditing(member.id);
                 }}
@@ -176,11 +183,12 @@ export function StaffEditor() {
       ) : (
         <div>
           <Button
+            icon={<PlusIcon className="size-4" />}
             onClick={() => {
               setEditing("new");
             }}
           >
-            + {t("staff.add")}
+            {t("staff.add")}
           </Button>
         </div>
       )}

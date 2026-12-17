@@ -9,7 +9,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Checkbox, SelectField } from "../components/ui";
+import { Alert, Button, Checkbox, SavedNote, SectionTitle, SelectField, cx } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 
 /** Toggle an offset, keeping the list sorted from the earliest reminder (largest offset) to the latest. */
@@ -51,50 +51,56 @@ export function RemindersForm() {
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">{t("reminders.offsets")}</legend>
-        {[...REMINDER_OFFSET_CHOICES].reverse().map((offset) => (
-          <Checkbox
-            key={offset}
-            label={t(`reminders.choices.${String(offset) as `${ReminderOffset}`}`)}
-            checked={offsets.includes(offset)}
-            onChange={() => {
-              setOffsets((o) => toggleOffset(o, offset));
-              setSaved(false);
-            }}
-          />
-        ))}
-        <p className={tooMany ? "text-sm text-red-700" : "text-sm text-slate-600"}>
+        <legend className="mb-2 font-display text-base font-semibold text-ink-900">{t("reminders.offsets")}</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[...REMINDER_OFFSET_CHOICES].reverse().map((offset) => (
+            <div
+              key={offset}
+              className={cx(
+                "rounded-xl border px-3.5 py-2.5 transition duration-200",
+                offsets.includes(offset) ? "border-brand/40 bg-brand-50/60" : "border-ink-100 bg-white",
+              )}
+            >
+              <Checkbox
+                label={t(`reminders.choices.${String(offset) as `${ReminderOffset}`}`)}
+                checked={offsets.includes(offset)}
+                onChange={() => {
+                  setOffsets((o) => toggleOffset(o, offset));
+                  setSaved(false);
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        <p className={tooMany ? "text-sm font-medium text-red-700" : "text-sm text-ink-500"}>
           {t(tooMany ? "reminders.tooMany" : "reminders.offsetsHint")}
         </p>
       </fieldset>
-      <div className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">{t("reminders.depositTitle")}</h2>
-        <p className="text-sm text-slate-600">{t("reminders.depositIntro")}</p>
-        <SelectField
-          label={t("reminders.hold")}
-          value={String(hold)}
-          onChange={(e) => {
-            setHold(Number(e.target.value) as DepositHold);
-            setSaved(false);
-          }}
-        >
-          {DEPOSIT_HOLD_CHOICES.map((m) => (
-            <option key={m} value={m}>
-              {t(`reminders.holdChoices.${String(m) as `${DepositHold}`}`)}
-            </option>
-          ))}
-        </SelectField>
+      <div className="flex flex-col border-t border-ink-100 pt-5">
+        <SectionTitle hint={t("reminders.depositIntro")}>{t("reminders.depositTitle")}</SectionTitle>
+        <div className="max-w-xs">
+          <SelectField
+            label={t("reminders.hold")}
+            value={String(hold)}
+            onChange={(e) => {
+              setHold(Number(e.target.value) as DepositHold);
+              setSaved(false);
+            }}
+          >
+            {DEPOSIT_HOLD_CHOICES.map((m) => (
+              <option key={m} value={m}>
+                {t(`reminders.holdChoices.${String(m) as `${DepositHold}`}`)}
+              </option>
+            ))}
+          </SelectField>
+        </div>
       </div>
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
       <div className="flex items-center gap-3">
         <Button variant="primary" disabled={busy || tooMany} onClick={() => void save()}>
           {busy ? t("common.saving") : t("common.save")}
         </Button>
-        {saved && (
-          <span role="status" className="text-sm text-brand">
-            {t("common.saved")}
-          </span>
-        )}
+        {saved && <SavedNote>{t("common.saved")}</SavedNote>}
       </div>
     </div>
   );
