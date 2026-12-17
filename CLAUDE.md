@@ -32,6 +32,7 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - Ask before anything costly or hard to undo: creating Firebase projects or databases, billing, `firebase deploy` to prod, GitHub settings or secrets, deleting files that are not moved.
 - Agent skills (`.claude/skills/`, pinned in `skills-lock.json`, vendored as-is): `terraform-test` is used with `command = plan` and mock providers only, never `apply`. The repo uses pnpm, not npm: run `systematic-debugging`'s `find-polluter.sh` only after swapping its `npm test` for `pnpm --filter <pkg> exec vitest run`, and don't edit the vendored copy.
 - `ui-ux-pro-max` is for discovery only: never pass `--persist` or `--output-dir` with a path outside `docs/design/`; the `@theme` tokens in `apps/dashboard/src/app.css` and the components in `components/ui.tsx` win over its generated palettes, fonts and styles; never run `npx shadcn` or install a dependency from its output.
+- `unslop`: the `@theme` tokens in `apps/dashboard/src/app.css`, the components in `components/ui.tsx` and the landing page's existing styles win over its `references/tokens.md`; it keeps the product's features, copy languages and RTL support. Run its `scripts/snapshot.mjs` or `scripts/story.mjs` only with my separate approval, and ask before it generates images with an outside tool.
 
 ## Workflow
 
