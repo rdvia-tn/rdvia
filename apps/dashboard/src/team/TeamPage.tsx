@@ -8,6 +8,7 @@ import { useLoadedBusiness } from "../business/BusinessProvider";
 import { Alert, Button, Card, Spinner, TextField } from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
+import { appUrl } from "../lib/base";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery } from "../lib/live";
 import { inviteLink } from "./invite";
@@ -147,7 +148,11 @@ function InviteCard() {
     try {
       const res = await run({ type: "invitation.create", businessId, email: email.trim() ? email.trim() : null });
       setCreated({
-        link: inviteLink(window.location.origin, { businessId, invitationId: res.invitationId, token: res.token }),
+        link: inviteLink(appUrl(window.location.origin), {
+          businessId,
+          invitationId: res.invitationId,
+          token: res.token,
+        }),
         expiresAt: res.expiresAt,
       });
       setEmail("");

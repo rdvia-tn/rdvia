@@ -27,7 +27,12 @@ if (!values.base && !validProject) {
 }
 
 const functionsBase = values.base ?? `https://${values.region}-${values.project}.cloudfunctions.net`;
-const results = await runSmokeChecks({ functionsBase, dashboardUrl: values.dashboard ?? null });
+const results = await runSmokeChecks({
+  functionsBase,
+  dashboardUrl: values.dashboard ?? null,
+  // The default authDomain of a Firebase project, as in the dashboard's VITE_FIREBASE_AUTH_DOMAIN.
+  authDomain: values.project ? `${values.project}.firebaseapp.com` : null,
+});
 for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name} (${r.detail})`);
 const failed = results.filter((r) => !r.ok).length;
 console.log(failed ? `${failed} of ${results.length} checks failed` : `all ${results.length} checks passed`);

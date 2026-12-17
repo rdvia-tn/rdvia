@@ -2,13 +2,18 @@ import type { Role } from "@rdvia/shared";
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
+  GoogleAuthProvider,
   onIdTokenChanged,
   reauthenticateWithCredential,
+  reauthenticateWithPopup,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut as firebaseSignOut,
+  type Auth,
   type User,
 } from "firebase/auth";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { currentLanguage } from "../i18n";
 import { services } from "../lib/firebase";
 
 export type AuthState =
@@ -26,6 +31,11 @@ interface AuthContextValue {
   state: AuthState;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
+  /**
+   * Sign in with a Google account in a pop-up window; the first time, this creates the account (ADR-0017).
+   * Resolves false when the user closed the window: nothing to report.
+   */
+  signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
   /** Force a token refresh so new custom claims (a business just created) reach Firestore rules. */
   refreshRoles: () => Promise<void>;
@@ -34,6 +44,11 @@ interface AuthContextValue {
    * token so its `auth_time` is new. Rejects with Firebase's `auth/wrong-password` or `auth/invalid-credential`.
    */
   confirmPassword: (password: string) => Promise<void>;
+  /**
+   * The same for an account without a password: sign in with Google again. Resolves false when the user closed the
+   * window; rejects with `auth/user-mismatch` when they picked another Google account.
+   */
+  confirmWithGoogle: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -47,6 +62,32 @@ export function rolesFromClaims(claims: Record<string, unknown>): Record<string,
     if (role === "owner" || role === "staff") roles[businessId] = role;
   }
   return roles;
+}
+
+/** Firebase Auth codes for a Google window the user closed, or replaced by clicking again. */
+const POPUP_DISMISSED = new Set(["auth/popup-closed-by-user", "auth/cancelled-popup-request", "auth/user-cancelled"]);
+
+/** Run a pop-up flow. False when the user closed the window instead of finishing: that is not an error. */
+export async function popupCompleted(flow: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await flow();
+    return true;
+  } catch (err) {
+    const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
+    if (POPUP_DISMISSED.has(code)) return false;
+    throw err;
+  }
+}
+
+/**
+ * Google provider for a pop-up. The Google window follows the app's language (`Auth.languageCode`), and
+ * `login_hint` preselects an account (https://firebase.google.com/docs/auth/web/google-signin).
+ */
+function googleProvider(auth: Auth, loginHint?: string | null): GoogleAuthProvider {
+  auth.languageCode = currentLanguage();
+  const provider = new GoogleAuthProvider();
+  if (loginHint) provider.setCustomParameters({ login_hint: loginHint });
+  return provider;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -84,6 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [auth],
   );
+  // Not async: the pop-up has to open in the same task as the click, or browsers block it.
+  const signInWithGoogle = useCallback(() => popupCompleted(() => signInWithPopup(auth, googleProvider(auth))), [auth]);
   const signOut = useCallback(() => firebaseSignOut(auth), [auth]);
   const refreshRoles = useCallback(async () => {
     await auth.currentUser?.getIdToken(true); // fires onIdTokenChanged with the new claims
@@ -99,9 +142,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [auth],
   );
 
+  const confirmWithGoogle = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user) throw new Error("not signed in");
+    const done = await popupCompleted(() => reauthenticateWithPopup(user, googleProvider(auth, user.email)));
+    if (done) await user.getIdToken(true);
+    return done;
+  }, [auth]);
+
   const value = useMemo(
-    () => ({ state, signIn, signUp, signOut, refreshRoles, confirmPassword }),
-    [state, signIn, signUp, signOut, refreshRoles, confirmPassword],
+    () => ({
+      state,
+      signIn,
+      signUp,
+      signInWithGoogle,
+      signOut,
+      refreshRoles,
+      confirmPassword,
+      confirmWithGoogle,
+    }),
+    [state, signIn, signUp, signInWithGoogle, signOut, refreshRoles, confirmPassword, confirmWithGoogle],
   );
   return <AuthContext value={value}>{children}</AuthContext>;
 }

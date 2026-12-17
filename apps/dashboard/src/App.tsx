@@ -11,6 +11,7 @@ import { BusinessProvider, useBusiness } from "./business/BusinessProvider";
 import { OutsideHeader } from "./components/OutsideHeader";
 import { Alert, Button, Spinner } from "./components/ui";
 import { Layout } from "./Layout";
+import { basePath } from "./lib/base";
 import { firebase } from "./lib/firebase";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { paymentOutcome, PaymentResultPage } from "./payments/PaymentResultPage";
@@ -21,7 +22,7 @@ import { TeamPage } from "./team/TeamPage";
 
 export function App() {
   const { t } = useTranslation();
-  const outcome = paymentOutcome(window.location.pathname);
+  const outcome = paymentOutcome(window.location.pathname, basePath);
   if (outcome) return <PaymentResultPage outcome={outcome} />;
   if (!firebase) {
     return (
@@ -32,7 +33,7 @@ export function App() {
   }
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={basePath}>
         <AuthGate />
       </BrowserRouter>
     </AuthProvider>
@@ -55,7 +56,7 @@ function AppRoutes() {
   const { t } = useTranslation();
   const { signOut, state } = useAuth();
   const { businessId, business, services, staff, role, error } = useBusiness();
-  const { pathname } = useLocation();
+  const { pathname } = useLocation(); // inside the router: without the /app base (ADR-0018)
   // Rdvia operators (ADR-0015) are usually not members of any business: their page works without one.
   const operator = state.status === "signedIn" && state.platformAdmin;
 
