@@ -24,10 +24,13 @@ All are project-scoped copies in `.claude/skills/`.
 | `ui-ux-pro-max`                   | nextlevelbuilder/ui-ux-pro-max-skill | 2026-12-17 | [#110](https://github.com/rdvia-tn/rdvia/pull/110) ² |
 | `vercel-react-native-skills`      | vercel-labs/agent-skills             | 2026-12-17 | [#110](https://github.com/rdvia-tn/rdvia/pull/110)   |
 | `web-design-guidelines`           | vercel-labs/agent-skills             | 2026-12-17 | [#110](https://github.com/rdvia-tn/rdvia/pull/110)   |
+| `unslop`                          | heydamir/unslop                      | 2026-12-17 | [#118](https://github.com/rdvia-tn/rdvia/pull/118) ³ |
 
 ¹ Upstream name `security-review`. It's installed under this name so Claude Code's built-in `/security-review` still works.
 
 ² Only this skill from that repo, and for discovery only (see `CLAUDE.md`).
+
+³ 12.9K installs, 31.2K stars. Gen Agent Trust Hub Pass, Socket Pass, Snyk Warn: its `snapshot.mjs` and `story.mjs` drive a local browser through Playwright, and `story.mjs` also runs `ffmpeg`. They make no outside calls other than loading the page's own stylesheets, and they need no keys. Run them only with separate approval (see `CLAUDE.md`).
 
 ## Rejected or dropped
 
