@@ -26,6 +26,7 @@ export const ar: Messages<typeof en> = {
     reminders: "التذكيرات والعربون",
     calls: "المكالمات",
     billing: "الاشتراك",
+    operator: "المشغّل",
     language: "اللغة",
     signOut: "تسجيل الخروج",
   },

@@ -143,7 +143,7 @@ Coverage (only these four packages collect it):
 
 No coverage numbers for `shared`, `i18n`, `functions`, `dashboard`, `mobile` or `voice`.
 
-**Firestore rules tests:** they run on the emulator (`firebase emulators:exec --only firestore,storage`, `infra/package.json` `test`). Covered:
+**Firestore rules tests:** they run on the emulator (`firebase emulators:exec --only firestore,storage,auth`, `infra/package.json` `test`; Auth is there for the operator-role script tests). Covered:
 
 - Tenant subcollections, member read and no client writes: `members`, `services`, `staff`, `exceptions`, `clients`, `appointments`, `conversations`, `conversations/*/messages`, `reminders`, `payments`, `calls`.
 - Owner-only read: `auditLog`, `invitations`.

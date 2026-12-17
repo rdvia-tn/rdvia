@@ -174,15 +174,24 @@ A manual deploy skips the `__VERSION__` stamping; prefer CI.
 
 ## Operators (billing)
 
-Rdvia operators record subscription payments received outside Rdvia, cancel invoices and extend trials from the dashboard's `/operator` page (ADR-0015). Grant or revoke the role; it writes `platformAdmins/{uid}` and the `pa` claim:
+Rdvia operators record subscription payments received outside Rdvia, cancel invoices and extend trials from the dashboard's Operator page (`/operator`, ADR-0015). `platform-admin` grants, revokes and lists the role; it writes `platformAdmins/{uid}` and the `pa` claim:
 
 ```bash
-# emulator
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-rdvia \
-  pnpm --filter @rdvia/infra platform-admin -- grant ops@example.test
-# real project (ask first)
-GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> pnpm --filter @rdvia/infra platform-admin -- grant <email> --yes
+# emulators
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
+  pnpm --filter @rdvia/infra platform-admin -- grant ops@example.test --project demo-rdvia
+# real project (ask first): shows the account, changes nothing
+GOOGLE_APPLICATION_CREDENTIALS=… pnpm --filter @rdvia/infra platform-admin -- grant <email> --project <project>
+# the same with --yes does it
+GOOGLE_APPLICATION_CREDENTIALS=… pnpm --filter @rdvia/infra platform-admin -- grant <email> --project <project> --yes
+# who is an operator
+GOOGLE_APPLICATION_CREDENTIALS=… pnpm --filter @rdvia/infra platform-admin -- list --project <project>
 ```
+
+- The project is always named (`--project`, or `FIREBASE_PROJECT_ID`): the command never takes it from the credentials.
+- It uses the emulators only when both emulator hosts are set. With one, it refuses: half of a grant would reach the real project.
+- The first operator on a project, click by click: `docs/runbooks/billing-payments.md`, section 5.
+- The logic is in `scripts/platform-admin-lib.mjs`, tested on the emulators (`tests/platform-admin.test.mjs`).
 
 Deploy `infra/firestore.indexes.json` before the sweep runs: invoice issuing queries `businesses` on `subscription.openInvoiceId` + `subscription.coveredUntil`.
 

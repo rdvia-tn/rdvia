@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
+import { useAuth } from "../auth/AuthProvider";
 import { useBusiness, useLoadedBusiness, type Service, type Staff } from "../business/BusinessProvider";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { OutsideHeader } from "../components/OutsideHeader";
 import { Alert, Button, Card } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 import { HoursForm } from "../settings/HoursForm";
@@ -29,7 +30,9 @@ export function firstOpenStep(hasBusiness: boolean, services: readonly Service[]
 
 export function OnboardingPage() {
   const { t } = useTranslation();
+  const { state } = useAuth();
   const { businessId, services, staff } = useBusiness();
+  const operator = state.status === "signedIn" && state.platformAdmin;
   const [params, setParams] = useSearchParams();
   const requested = params.get("step");
   const step: Step = businessId
@@ -42,15 +45,12 @@ export function OnboardingPage() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-8">
-      <header className="flex items-center justify-between">
-        <span className="text-xl font-bold text-brand">{t("app.name")}</span>
-        <span className="flex items-center gap-3">
-          <Link to="/account" className="text-sm font-medium text-slate-700 underline">
-            {t("nav.account")}
-          </Link>
-          <LanguageSwitcher />
-        </span>
-      </header>
+      <OutsideHeader
+        links={[
+          ...(operator ? [{ to: "/operator", label: t("nav.operator") }] : []),
+          { to: "/account", label: t("nav.account") },
+        ]}
+      />
       <div>
         <p className="text-sm text-slate-600">{t("onboarding.stepOf", { current: index + 1, total: STEPS.length })}</p>
         <h1 className="text-2xl font-semibold">{t("onboarding.title")}</h1>

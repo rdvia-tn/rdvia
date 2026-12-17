@@ -102,14 +102,13 @@ Repeat steps 3–7 on prod, using the prod WABA, project and dashboard. Tell the
 
 ## Billing (after the trial)
 
-- Once, per environment: make each Rdvia operator an operator. They sign up on the dashboard first.
+- Once, per environment: make each Rdvia operator an operator (click by click: `billing-payments.md`, section 5). They sign up on the dashboard first.
 
   ```bash
-  GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> \
-    pnpm --filter @rdvia/infra platform-admin -- grant <operator email> --yes
+  GOOGLE_APPLICATION_CREDENTIALS=… pnpm --filter @rdvia/infra platform-admin -- grant <operator email> --project <project> --yes
   ```
 
-  They sign out and in again, then open `/operator`.
+  They sign out and in again. With no business they land on the Operator page; with one, **Operator** is in the menu.
 
 - The sweep issues an invoice 7 days before the trial or paid period ends, and the owner sees it under Plan & billing.
 - When the money arrives (bank transfer, cash or cheque), open the business on `/operator` and record the payment with its method and reference. Never record card numbers.

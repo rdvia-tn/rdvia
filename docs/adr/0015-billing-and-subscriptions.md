@@ -96,6 +96,8 @@ A business created before billing has no subscription. It is treated as on a tri
 
 - An operator is listed in `platformAdmins/{uid}`, which the server checks. The same script also sets the `pa` custom claim, which only shows the dashboard's `/operator` page.
 - Both are granted or revoked with `pnpm --filter @rdvia/infra platform-admin -- grant|revoke <email>`.
+- The dashboard does not verify email addresses, and the role is granted by email. So on a real project the script first shows the account it would change (uid, creation date, sign-in method, whether the email is verified) and changes nothing without `--yes`.
+- Deleting an account does not remove its `platformAdmins` document: `platform-admin list` points it out and `revoke` removes it.
 - Audit entries carry `actor: {type: "operator", uid}`.
 
 **Apps:** the dashboard has a Plan & billing page for owners (status with days left, amount due with online payment, plans with a confirmation dialog, ways to pay, invoices) and a banner on every page:
