@@ -81,7 +81,7 @@ Many Tunisian clients prefer to call. The receptionist must answer calls in Tuni
 
 **Hosting.** One Compute Engine VM in europe-west1 runs the worker container. It has a public IP, UDP open for WebRTC media, and HTTPS on 443 (Caddy) for `/v1/*`. Cloud Run cannot carry WebRTC media because it has no inbound UDP. A GPU is needed only with `STT_PROVIDER=whisper`. `MAX_CALLS` caps concurrent calls per worker. Alerts: an uptime check on `/health`, plus log-based alerts on `voice call failed` and `voice forward failed`.
 
-**Deferred.** Outbound reminder calls. Business-initiated calls are charged per 6-second pulse. They need the client's call permission, and production numbers may send 1 permission request per day and 2 per week per user ([calling](https://developers.facebook.com/docs/whatsapp/cloud-api/calling)). WhatsApp text reminders (ADR-0009) already cover reminders.
+**Deferred.** Outbound reminder calls. Business-initiated calls are charged per 6-second pulse. They need the client's call permission, and production numbers may send 1 permission request per day and 2 per week per user ([calling](https://developers.facebook.com/docs/whatsapp/cloud-api/calling)). WhatsApp text reminders (ADR-0009) already cover reminders. Proposed design: ADR-0020.
 
 ### Consequences
 
