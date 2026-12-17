@@ -796,17 +796,37 @@ class Run {
       "",
       "## Manual steps (GitHub UI)",
       "",
-      "1. Built-in workflows (no API to create or enable them): open the project → `⋯` (top right) → **Workflows**.",
-      '   - Check "Item closed" and "Pull request merged" set Status to **Done** (on by default).',
-      "   - **Auto-add to project** → Edit → repository `rdvia`, filter `is:issue is:open` → **Save and turn on workflow** (GitHub Free: 1 auto-add workflow; it does not add existing items, this script did).",
-      '   - Optional: "Item reopened" → Status **In progress**.',
-      '2. Delete or rename the default "View 1" (view tab → ⌄ → Delete view).',
-      "3. Fill `team:` in `scripts/github-project/tasks.yaml`, replace the lead fallbacks in `.github/CODEOWNERS`, then re-run this script to assign.",
-      ...this.manual.map((m, i) => `${i + 4}. ${m}`),
+      ...manualSteps(this.cfg.team, this.manual),
       "",
     ];
     return lines.join("\n");
   }
+}
+
+/**
+ * The report's numbered manual steps. The `team:` step is listed only while a role has no username
+ * (empty in tasks.yaml, or blanked by `checkTeam` because the user can't be assigned).
+ */
+export function manualSteps(team, extra = []) {
+  const emptyRoles = Object.entries(team)
+    .filter(([, user]) => !user)
+    .map(([role]) => role);
+  const steps = [
+    [
+      "Built-in workflows (no API to create or enable them): open the project → `⋯` (top right) → **Workflows**.",
+      '   - Check "Item closed" and "Pull request merged" set Status to **Done** (on by default).',
+      "   - **Auto-add to project** → Edit → repository `rdvia`, filter `is:issue is:open` → **Save and turn on workflow** (GitHub Free: 1 auto-add workflow; it does not add existing items, this script did).",
+      '   - Optional: "Item reopened" → Status **In progress**.',
+    ].join("\n"),
+    'Delete or rename the default "View 1" (view tab → ⌄ → Delete view).',
+    ...(emptyRoles.length
+      ? [
+          `Fill \`team:\` in \`scripts/github-project/tasks.yaml\` (no username yet: ${emptyRoles.join(", ")}), replace the lead fallbacks in \`.github/CODEOWNERS\`, then re-run this script to assign.`,
+        ]
+      : []),
+    ...extra,
+  ];
+  return steps.map((step, i) => `${i + 1}. ${step}`);
 }
 
 /**
