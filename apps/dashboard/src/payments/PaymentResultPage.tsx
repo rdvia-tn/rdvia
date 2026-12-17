@@ -27,16 +27,13 @@ export function PaymentResultPage({ outcome }: { outcome: "paid" | "failed" }) {
         <span
           aria-hidden
           className={cx(
-            "relative grid size-16 place-items-center rounded-full motion-safe:animate-pop",
+            "grid size-14 place-items-center rounded-xl motion-safe:animate-pop",
             outcome === "paid" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600",
           )}
         >
-          {outcome === "paid" && (
-            <span className="absolute inset-0 rounded-full ring-2 ring-emerald-400/50 motion-safe:animate-ring" />
-          )}
           {outcome === "paid" ? <CheckIcon className="size-8" /> : <AlertCircleIcon className="size-8" />}
         </span>
-        <h1 className="text-xl font-semibold text-ink-900">
+        <h1 className="text-xl font-medium text-ink-900">
           {t(outcome === "paid" ? "paymentResult.paidTitle" : "paymentResult.failedTitle")}
         </h1>
         <p className="max-w-xs text-sm text-ink-600">

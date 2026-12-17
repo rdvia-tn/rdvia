@@ -40,8 +40,8 @@ export const fr: Messages<typeof en> = {
     rdvia: "Équipe Rdvia",
   },
   welcome: {
-    eyebrow: "Votre réceptionniste IA, toujours là.",
-    title: "Ne perdez plus aucun rendez-vous.",
+    eyebrow: "Votre réceptionniste IA, toujours là",
+    title: "Ne perdez plus aucun rendez-vous",
     text: "Rdvia répond aux messages et aux appels WhatsApp, prend les rendez-vous, envoie les rappels et encaisse les acomptes.",
     points: {
       agenda: "Un seul agenda pour toute l'équipe",
@@ -51,9 +51,9 @@ export const fr: Messages<typeof en> = {
     chatLabel: "Exemple de conversation",
     chat: {
       client1: "Bonsoir, un créneau demain pour une coupe ?",
-      assistant1: "Oui 👍 10h ou 15h30 ?",
+      assistant1: "Oui, 10h ou 15h30 ?",
       client2: "15h30 svp",
-      assistant2: "C'est réservé ✓ Je vous envoie un rappel la veille.",
+      assistant2: "C'est réservé pour demain à 15h30. Je vous envoie un rappel la veille.",
     },
     signInIntro: "Bon retour. Connectez-vous pour ouvrir votre agenda.",
     signUpIntro:

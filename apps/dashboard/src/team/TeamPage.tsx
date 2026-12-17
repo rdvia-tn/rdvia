@@ -5,7 +5,7 @@ import { useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import { CopyIcon, LinkIcon, MailIcon, TeamIcon, TrashIcon } from "../components/icons";
+import { CopyIcon, LinkIcon, MailIcon, TrashIcon } from "../components/icons";
 import {
   Alert,
   Avatar,
@@ -67,7 +67,7 @@ export function TeamPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <PageHeader icon={<TeamIcon className="size-5" />} title={t("team.title")} description={t("team.intro")} />
+      <PageHeader title={t("team.title")} description={t("team.intro")} />
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
 
       <Card>

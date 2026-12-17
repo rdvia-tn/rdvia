@@ -47,12 +47,12 @@ An account created with Google has no password. On the Account page it confirms 
 
 ## Design
 
-One look for every page of the dashboard: teal accent, navy ink, Poppins headings on Inter text (Cairo in Arabic). Fonts are self-hosted (`@fontsource`), so no request leaves the site. The landing page shares the teal accent but has its own look (warm paper neutrals, IBM Plex Sans and IBM Plex Sans Arabic, in `apps/landing/style.css`); changing one doesn't change the other.
+One look for every page, shared with the landing page: teal accent on grey neutrals, IBM Plex Sans (IBM Plex Sans Arabic in Arabic) at regular and medium weights, IBM Plex Mono for clock times. Flat surfaces: white cards with a hairline border, a light side menu, no gradients, glows or textures. Fonts are self-hosted (`@fontsource`), so no request leaves the site. The landing page sets its own colours in `apps/landing/style.css` (warm paper behind the content); the dashboard keeps its surfaces neutral.
 
-- **Tokens** (`src/app.css`, Tailwind `@theme`): `brand-50…900` (teal), `ink-50…950` (navy, used for text, borders and dark surfaces), shadows (`shadow-card`, `shadow-lift`, `shadow-pop`) and the animations (`animate-fade-up`, `animate-pop`, `animate-drawer`…). Use `ink-*`, not `slate-*`.
+- **Tokens** (`src/app.css`, Tailwind `@theme`): `brand-50…900` (teal), `ink-50…950` (warm grey, for text and borders; `ink-400` is the lightest text colour that passes 4.5:1 on white), `paper` and `night` (the sign-in page's brand panel and chat), shadows (`shadow-card`, `shadow-lift`, `shadow-pop`) and the animations (`animate-fade-up`, `animate-fade-in`, `animate-pop`, `animate-drawer`…). Use `ink-*`, not `slate-*`.
 - **Components** (`src/components/ui.tsx`): `Button`, `IconButton`, `Segmented`, `TextField`, `SelectField`, `Switch`, `Card`, `CardHeader`, `PageHeader`, `Alert`, `Badge`, `Avatar`, `EmptyState`, `Modal`, `Spinner`, `Skeleton`. Icons are in `src/components/icons.tsx`. A new page starts with `PageHeader` and puts its content in `Card`s.
 - **Shell** (`src/Layout.tsx`): a side menu on wide screens, the same menu in a drawer on small ones. To add a page to the menu, add one line to `GROUPS`.
-- **Motion**: always behind `motion-safe:`; people who ask for reduced motion get none.
+- **Motion**: entrances and dialogs only, always behind `motion-safe:`; people who ask for reduced motion get none. Nothing pulses or loops: a status is shown by its colour and its words.
 - **Empty lists** use `EmptyState`: what goes here, and how to start. Messages use `Alert` (`tone`: error, warning, success, info).
 
 ## Conventions

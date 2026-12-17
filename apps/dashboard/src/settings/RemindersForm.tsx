@@ -51,7 +51,7 @@ export function RemindersForm() {
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-display text-base font-semibold text-ink-900">{t("reminders.offsets")}</legend>
+        <legend className="mb-2 text-base font-medium text-ink-900">{t("reminders.offsets")}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {[...REMINDER_OFFSET_CHOICES].reverse().map((offset) => (
             <div

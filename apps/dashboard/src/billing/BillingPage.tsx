@@ -19,7 +19,7 @@ import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery, type Doc, type Live } from "../lib/live";
 import { formatMillimes } from "../lib/money";
-import { AlertIcon, BankIcon, CardIcon, CheckIcon, LockIcon, ReceiptIcon, SparkIcon, XIcon } from "./icons";
+import { AlertIcon, BankIcon, CardIcon, CheckIcon, LockIcon, ReceiptIcon, XIcon } from "./icons";
 import { businessEntitlements, formatDate, periodProgress } from "./logic";
 import { useNow } from "./useNow";
 
@@ -30,10 +30,10 @@ interface Format {
 }
 
 const STATUS_STYLE: Record<Entitlements["status"], { badge: string; dot: string; bar: string }> = {
-  trialing: { badge: "bg-white/15 text-white ring-white/30", dot: "bg-sky-300", bar: "bg-sky-300" },
-  active: { badge: "bg-white/15 text-white ring-white/30", dot: "bg-emerald-300", bar: "bg-emerald-300" },
-  past_due: { badge: "bg-amber-300/20 text-amber-50 ring-amber-200/50", dot: "bg-amber-300", bar: "bg-amber-300" },
-  suspended: { badge: "bg-red-400/25 text-red-50 ring-red-200/50", dot: "bg-red-300", bar: "bg-red-300" },
+  trialing: { badge: "bg-sky-50 text-sky-800 ring-sky-200", dot: "bg-sky-500", bar: "bg-brand" },
+  active: { badge: "bg-emerald-50 text-emerald-800 ring-emerald-200", dot: "bg-emerald-500", bar: "bg-brand" },
+  past_due: { badge: "bg-amber-50 text-amber-900 ring-amber-200", dot: "bg-amber-500", bar: "bg-amber-500" },
+  suspended: { badge: "bg-red-50 text-red-800 ring-red-200", dot: "bg-red-500", bar: "bg-red-500" },
 };
 
 /** Highlighted in the plan list (a presentation choice: new businesses still start on DEFAULT_PLAN). */
@@ -71,7 +71,7 @@ export function BillingPage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8">
-      <PageHeader icon={<CardIcon className="size-5" />} title={t("billing.title")} description={t("billing.intro")} />
+      <PageHeader title={t("billing.title")} description={t("billing.intro")} />
       <PaymentResult />
       {!e || !sub ? (
         <Alert>{t("errors.domain.no_subscription")}</Alert>
@@ -136,7 +136,7 @@ function PaymentResult() {
     <div
       role="status"
       className={cx(
-        "flex items-start gap-3 rounded-2xl border p-4 motion-safe:animate-pop",
+        "flex items-start gap-3 rounded-xl border p-4 motion-safe:animate-pop",
         ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900",
       )}
     >
@@ -186,44 +186,27 @@ function StatusCard({
   return (
     <section
       className={cx(
-        "relative flex flex-col justify-between gap-6 overflow-hidden rounded-2xl p-6 text-white shadow-lg motion-safe:animate-fade-up",
-        urgent
-          ? "bg-linear-to-br from-ink-800 via-ink-800 to-red-900"
-          : "bg-linear-to-br from-brand-dark via-brand to-teal-500",
+        "flex flex-col justify-between gap-6 rounded-xl border bg-white p-6 shadow-card motion-safe:animate-fade-up",
+        urgent ? "border-amber-300" : "border-ink-200/80",
         className,
       )}
     >
-      {/* Soft light in the corner; decorative. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -end-16 -top-16 size-56 rounded-full bg-white/10 blur-2xl"
-      />
-      <div className="relative flex flex-wrap items-start justify-between gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-white/70 uppercase">{t("billing.currentPlan")}</p>
+          <p className="text-sm text-ink-500">{t("billing.currentPlan")}</p>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h2 className="text-3xl font-bold tracking-tight">{t(`billing.plans.${plan}`)}</h2>
+            <h2 className="text-3xl font-medium">{t(`billing.plans.${plan}`)}</h2>
             <span
               className={cx(
-                "inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-semibold ring-1",
+                "inline-flex items-center gap-2 rounded-md px-2 py-0.5 text-xs font-medium ring-1",
                 style.badge,
               )}
             >
-              <span className="relative flex size-2">
-                {urgent && (
-                  <span
-                    className={cx(
-                      "absolute inline-flex size-full rounded-full opacity-75 motion-safe:animate-ping",
-                      style.dot,
-                    )}
-                  />
-                )}
-                <span className={cx("relative inline-flex size-2 rounded-full", style.dot)} />
-              </span>
+              <span aria-hidden className={cx("size-2 rounded-full", style.dot)} />
               {t(`billing.status.${e.status}`)}
             </span>
           </div>
-          <p className="mt-3 max-w-prose text-sm text-white/85">
+          <p className="mt-3 max-w-prose text-sm text-ink-600">
             {e.status === "trialing" && t("billing.trialEnds", { date: fmt.date(e.coveredUntil) })}
             {e.status === "active" && t("billing.paidThrough", { date: fmt.date(e.coveredUntil) })}
             {e.status === "past_due" && t("billing.graceEnds", { date: fmt.date(e.graceEndsAt) })}
@@ -232,14 +215,14 @@ function StatusCard({
         </div>
         {progress && (
           <div className="text-end">
-            <p className="text-4xl font-bold tabular-nums">{progress.daysLeft}</p>
-            <p className="text-xs text-white/70">{t("billing.daysLeft")}</p>
+            <p className="text-4xl font-medium tabular-nums">{progress.daysLeft}</p>
+            <p className="text-sm text-ink-500">{t("billing.daysLeft")}</p>
           </div>
         )}
       </div>
       {progress && (
         <div
-          className="relative h-2 overflow-hidden rounded-full bg-white/20"
+          className="h-1.5 overflow-hidden rounded-full bg-ink-100"
           role="progressbar"
           aria-label={t("billing.periodProgress")}
           aria-valuemin={0}
@@ -247,7 +230,7 @@ function StatusCard({
           aria-valuenow={Math.round(progress.used * 100)}
         >
           <div
-            className={cx("h-full origin-left rounded-full motion-safe:animate-grow-x rtl:origin-right", style.bar)}
+            className={cx("h-full rounded-full", style.bar)}
             style={{ width: `${String(Math.max(progress.used * 100, 2))}%` }}
           />
         </div>
@@ -263,13 +246,13 @@ function AmountDue({ invoice, urgent, pay, fmt }: { invoice: Invoice; urgent: bo
     <section
       style={stagger(1)}
       className={cx(
-        "stagger flex flex-col gap-4 rounded-2xl border bg-white p-6 shadow-sm motion-safe:animate-fade-up lg:col-span-2",
-        urgent ? "border-amber-300 ring-4 ring-amber-100" : "border-ink-100",
+        "stagger flex flex-col gap-4 rounded-xl border bg-white p-6 shadow-card motion-safe:animate-fade-up lg:col-span-2",
+        urgent ? "border-amber-300" : "border-ink-200/80",
       )}
     >
       <div>
-        <p className="text-xs font-medium tracking-wide text-ink-400 uppercase">{t("billing.due.title")}</p>
-        <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{amount}</p>
+        <p className="text-sm text-ink-500">{t("billing.due.title")}</p>
+        <p className="mt-1 text-3xl font-medium tabular-nums">{amount}</p>
         <p className="mt-1 text-sm text-ink-500">
           {t("billing.due.invoice", { number: invoice.number, plan: t(`billing.plans.${invoice.plan}`) })}
         </p>
@@ -280,7 +263,7 @@ function AmountDue({ invoice, urgent, pay, fmt }: { invoice: Invoice; urgent: bo
       {pay.error && <Alert reference={pay.error.ref}>{t(pay.error.key)}</Alert>}
       <Button
         variant="primary"
-        className="py-3 text-base shadow-sm"
+        size="lg"
         disabled={pay.busy !== null}
         onClick={() => {
           pay.start(invoice.id);
@@ -340,7 +323,7 @@ function Plans({
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h2 className="text-lg font-semibold">{t("billing.plansTitle")}</h2>
+        <h2 className="text-lg font-medium">{t("billing.plansTitle")}</h2>
         <p className="text-sm text-ink-500">{t("billing.plansIntro")}</p>
       </div>
       {changed && (
@@ -362,20 +345,18 @@ function Plans({
               key={id}
               style={stagger(i)}
               className={cx(
-                "stagger relative flex flex-col gap-4 rounded-2xl border bg-white p-5 transition duration-200 motion-safe:animate-fade-up",
-                "hover:shadow-lg motion-safe:hover:-translate-y-1",
-                isCurrent ? "border-brand shadow-md ring-2 ring-brand/30" : "border-ink-100 shadow-sm",
+                "stagger relative flex flex-col gap-4 rounded-xl border bg-white p-5 shadow-card motion-safe:animate-fade-up",
+                isCurrent ? "border-brand ring-1 ring-brand" : "border-ink-200/80",
               )}
             >
               {popular && (
-                <span className="absolute start-5 -top-3 inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-xs font-semibold text-white shadow">
-                  <SparkIcon className="size-3.5" />
+                <span className="absolute start-5 -top-2.5 rounded-md border border-brand-100 bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-dark">
                   {t("billing.popular")}
                 </span>
               )}
               <div>
-                <h3 className="text-base font-semibold">{name(id)}</h3>
-                <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
+                <h3 className="text-base font-medium">{name(id)}</h3>
+                <p className="mt-2 text-2xl font-medium tabular-nums">
                   {t("billing.perMonth", { price: fmt.money(plan.priceMillimes) })}
                 </p>
               </div>
@@ -468,19 +449,19 @@ function WaysToPay() {
   ] as const;
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold">{t("billing.howToPayTitle")}</h2>
+      <h2 className="text-lg font-medium">{t("billing.howToPayTitle")}</h2>
       <ul className="grid gap-4 md:grid-cols-2">
         {ways.map((w, i) => (
           <li
             key={w.title}
             style={stagger(i)}
-            className="stagger flex gap-4 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm motion-safe:animate-fade-up"
+            className="stagger flex gap-4 rounded-xl border border-ink-200/80 bg-white p-5 shadow-card motion-safe:animate-fade-up"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark">
               {w.icon}
             </span>
             <div>
-              <h3 className="font-semibold">{t(w.title)}</h3>
+              <h3 className="font-medium">{t(w.title)}</h3>
               <p className="mt-1 text-sm text-ink-500">{t(w.body)}</p>
             </div>
           </li>
@@ -506,7 +487,7 @@ function Invoices({ invoices, pay, fmt }: { invoices: Live<Invoice[]>; pay: Pay;
     body = (
       <div role="status" aria-label={t("app.loading")} className="flex flex-col gap-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-10 animate-pulse rounded-lg bg-ink-100" />
+          <div key={i} className="skeleton h-10" />
         ))}
       </div>
     );
@@ -587,7 +568,7 @@ function Invoices({ invoices, pay, fmt }: { invoices: Live<Invoice[]>; pay: Pay;
   }
   return (
     <Card className="shadow-sm">
-      <h2 className="mb-4 text-lg font-semibold">{t("billing.invoicesTitle")}</h2>
+      <h2 className="mb-4 text-lg font-medium">{t("billing.invoicesTitle")}</h2>
       {body}
     </Card>
   );

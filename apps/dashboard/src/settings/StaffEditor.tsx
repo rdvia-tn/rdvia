@@ -55,7 +55,7 @@ function StaffForm({ member, onDone }: { member?: Staff; onDone: () => void }) {
 
   return (
     <section className={FORM_PANEL}>
-      <h3 className="mb-4 text-base font-semibold text-ink-900">{t(member ? "staff.editTitle" : "staff.newTitle")}</h3>
+      <h3 className="mb-4 text-base font-medium text-ink-900">{t(member ? "staff.editTitle" : "staff.newTitle")}</h3>
       <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
         <TextField
           label={t("staff.name")}

@@ -113,7 +113,7 @@ function ServiceForm({ service, onDone }: { service?: Service; onDone: () => voi
 
   return (
     <section className={FORM_PANEL}>
-      <h3 className="mb-4 text-base font-semibold text-ink-900">
+      <h3 className="mb-4 text-base font-medium text-ink-900">
         {t(service ? "services.editTitle" : "services.newTitle")}
       </h3>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => void submit(e)} noValidate>

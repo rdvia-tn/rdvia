@@ -67,7 +67,7 @@ export function AppointmentDialog({ appointment: a, onClose }: { appointment: Ap
       <div className="flex items-center gap-3">
         <Avatar name={clientName} size="lg" />
         <div className="min-w-0">
-          <p className="truncate font-display text-lg font-semibold text-ink-900">{clientName}</p>
+          <p className="truncate text-lg font-medium text-ink-900">{clientName}</p>
           <Badge tone={STATUS_TONE[a.status]} dot>
             {t(`status.${a.status}`)}
           </Badge>

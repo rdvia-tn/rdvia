@@ -40,11 +40,10 @@ export function JoinPage() {
   return (
     <div className="mx-auto flex max-w-lg flex-col p-4 sm:p-8">
       <Card className="flex flex-col items-center gap-4 text-center motion-safe:animate-fade-up">
-        <span aria-hidden className="relative grid size-16 place-items-center rounded-full bg-brand-50 text-brand">
-          <span className="absolute inset-0 rounded-full ring-2 ring-brand/30 motion-safe:animate-ring" />
+        <span aria-hidden className="grid size-14 place-items-center rounded-xl bg-brand-50 text-brand">
           <TeamIcon className="size-7" />
         </span>
-        <h1 className="text-2xl font-semibold text-ink-900">{t("join.title")}</h1>
+        <h1 className="text-2xl font-medium text-ink-900">{t("join.title")}</h1>
         {invite ? (
           <>
             <p className="max-w-sm text-sm text-ink-600">{t("join.intro")}</p>

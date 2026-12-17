@@ -40,8 +40,8 @@ export const en = {
     rdvia: "Rdvia team",
   },
   welcome: {
-    eyebrow: "Your AI receptionist, always on.",
-    title: "Never miss an appointment again.",
+    eyebrow: "Your AI receptionist, always on",
+    title: "Never miss an appointment again",
     text: "Rdvia answers WhatsApp messages and calls, books appointments, sends reminders and collects deposits.",
     points: {
       agenda: "One agenda for the whole team",
@@ -50,10 +50,10 @@ export const en = {
     },
     chatLabel: "Example conversation",
     chat: {
-      client1: "Hi! Any slot tomorrow for a haircut?",
-      assistant1: "Yes 👍 10:00 or 15:30?",
+      client1: "Hi, any slot tomorrow for a haircut?",
+      assistant1: "Yes, 10:00 or 15:30?",
       client2: "15:30 please",
-      assistant2: "Booked ✓ I'll remind you the day before.",
+      assistant2: "Booked for tomorrow at 15:30. I'll remind you the day before.",
     },
     signInIntro: "Welcome back. Sign in to open your agenda.",
     signUpIntro: "Create your account in a minute. The Rdvia team approves it, then you set up your business.",

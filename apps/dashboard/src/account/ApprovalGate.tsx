@@ -48,17 +48,13 @@ export function ApprovalGate({ children }: { children: ReactNode }) {
         <span
           aria-hidden
           className={cx(
-            "relative mb-2 grid size-16 place-items-center rounded-full",
+            "mb-2 grid size-14 place-items-center rounded-xl",
             declined ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand",
           )}
         >
-          {/* A slow ring around the hourglass says "in progress" without a spinner. */}
-          {!declined && (
-            <span className="absolute inset-0 rounded-full ring-2 ring-brand/40 motion-safe:animate-ring" />
-          )}
           {declined ? <AlertCircleIcon className="size-7" /> : <HourglassIcon className="size-7" />}
         </span>
-        <h1 className="text-2xl font-semibold text-ink-900">
+        <h1 className="text-2xl font-medium text-ink-900">
           {t(declined ? "approval.declinedTitle" : "approval.waitingTitle")}
         </h1>
         <p className="max-w-prose text-ink-600">{t(declined ? "approval.declinedText" : "approval.waitingText")}</p>

@@ -89,7 +89,7 @@ function ExceptionForm({ item, onDone }: { item?: Exception; onDone: () => void 
 
   return (
     <section className={FORM_PANEL}>
-      <h3 className="mb-4 text-base font-semibold text-ink-900">
+      <h3 className="mb-4 text-base font-medium text-ink-900">
         {t(item ? "exceptions.editTitle" : "exceptions.newTitle")}
       </h3>
       <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>

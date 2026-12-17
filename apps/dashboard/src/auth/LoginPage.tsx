@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckIcon } from "../components/icons";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
@@ -155,10 +155,10 @@ export function LoginPage() {
           </span>
         </div>
         <div className="m-auto w-full max-w-sm py-10 motion-safe:animate-fade-up">
-          <h1 className="text-2xl font-semibold text-ink-900 sm:text-[1.75rem]">
+          <h1 className="text-[1.75rem] leading-tight text-ink-900">
             {t(mode === "signIn" ? "auth.signInTitle" : "auth.signUpTitle")}
           </h1>
-          <p className="mt-2 mb-7 text-sm text-ink-500">
+          <p className="mt-2 mb-8 text-sm text-ink-500">
             {t(mode === "signIn" ? "welcome.signInIntro" : "welcome.signUpIntro")}
           </p>
           <div className="flex flex-col gap-3">
@@ -174,10 +174,10 @@ export function LoginPage() {
               </Alert>
             )}
           </div>
-          <div className="my-5 flex items-center gap-3 text-xs font-medium text-ink-400 uppercase">
-            <span className="h-px flex-1 bg-ink-100" aria-hidden="true" />
+          <div className="my-6 flex items-center gap-3 text-xs text-ink-400">
+            <span className="h-px flex-1 bg-ink-200" aria-hidden="true" />
             {t("auth.or")}
-            <span className="h-px flex-1 bg-ink-100" aria-hidden="true" />
+            <span className="h-px flex-1 bg-ink-200" aria-hidden="true" />
           </div>
           <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
             <TextField
@@ -234,77 +234,82 @@ export function LoginPage() {
 }
 
 /**
- * The product in a few lines, beside the form on wide screens: the landing page's promise, three points and its
- * example conversation. Decorative shapes drift slowly behind (never for reduced-motion users).
+ * The product in a few lines, beside the form on wide screens, as on the landing page: the promise on paper, three
+ * points, and one moment, the example conversation answered at night.
  */
 function BrandPanel() {
   const { t } = useTranslation();
   const points = ["agenda", "languages", "reminders"] as const;
   const chat = [
-    { from: "client", key: "welcome.chat.client1" },
-    { from: "assistant", key: "welcome.chat.assistant1" },
-    { from: "client", key: "welcome.chat.client2" },
-    { from: "assistant", key: "welcome.chat.assistant2" },
+    { from: "client", key: "welcome.chat.client1", time: "23:47" },
+    { from: "assistant", key: "welcome.chat.assistant1", time: "23:47" },
+    { from: "client", key: "welcome.chat.client2", time: "23:48" },
+    { from: "assistant", key: "welcome.chat.assistant2", time: "23:48" },
   ] as const;
   return (
-    <aside className="surface-ink relative hidden overflow-hidden text-white lg:flex lg:flex-col lg:justify-between lg:gap-10 lg:p-10 xl:p-14">
-      <span aria-hidden className="texture-dots absolute inset-0" />
-      <span
-        aria-hidden
-        className="absolute -start-24 -top-24 size-96 rounded-full bg-brand-400/25 blur-3xl motion-safe:animate-float"
-      />
-      <span
-        aria-hidden
-        className="absolute -end-24 -bottom-32 size-[28rem] rounded-full bg-indigo-500/20 blur-3xl motion-safe:animate-float-slow"
-      />
+    <aside className="hidden border-e border-ink-200/80 bg-paper lg:flex lg:flex-col lg:gap-12 lg:p-10 xl:p-14">
       <a
         href="/"
-        className="relative self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-300"
+        className="self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
       >
-        <Logo tone="dark" className="text-3xl" />
+        <Logo />
       </a>
-      <div className="relative max-w-lg motion-safe:animate-fade-up">
-        <p className="text-sm font-semibold text-brand-300">{t("welcome.eyebrow")}</p>
-        <p className="mt-3 font-display text-4xl leading-tight font-semibold tracking-tight xl:text-[2.75rem]">
-          {t("welcome.title")}
-        </p>
-        <p className="mt-4 text-base text-ink-200">{t("welcome.text")}</p>
-        <ul className="mt-7 flex flex-col gap-3">
-          {points.map((point, i) => (
-            <li
-              key={point}
-              className="stagger flex items-center gap-3 text-sm text-ink-100 motion-safe:animate-fade-up"
-              style={{ "--stagger": i + 2 } as CSSProperties}
+      <div className="my-auto flex flex-col gap-10">
+        <div className="max-w-md">
+          <p className="text-sm text-ink-500">{t("welcome.eyebrow")}</p>
+          <p className="mt-3 text-4xl leading-[1.1] font-medium tracking-tight text-ink-900 rtl:leading-snug rtl:tracking-normal xl:text-5xl">
+            {t("welcome.title")}
+          </p>
+          <p className="mt-4 text-base text-ink-500">{t("welcome.text")}</p>
+          <ul className="mt-6 flex flex-col gap-3">
+            {points.map((point) => (
+              <li key={point} className="flex items-center gap-3 text-sm text-ink-600">
+                <CheckIcon className="size-4.5 shrink-0 text-brand" />
+                {t(`welcome.points.${point}`)}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <figure
+          aria-label={t("welcome.chatLabel")}
+          className="w-full max-w-md overflow-hidden rounded-2xl bg-night text-white shadow-pop"
+        >
+          <div className="flex items-center gap-3 border-b border-white/8 bg-night-2 px-4 py-3">
+            <span
+              aria-hidden
+              className="grid size-8 place-items-center rounded-full bg-brand text-sm font-semibold [unicode-bidi:isolate]"
             >
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-400/20 text-brand-300 ring-1 ring-brand-300/30">
-                <CheckIcon className="size-3.5" />
-              </span>
-              {t(`welcome.points.${point}`)}
-            </li>
-          ))}
-        </ul>
+              R
+            </span>
+            <span className="text-sm leading-tight font-medium" dir="ltr">
+              Rdvia
+              <span className="block text-xs font-normal text-white/60">WhatsApp</span>
+            </span>
+          </div>
+          <ul className="flex flex-col gap-2 p-4">
+            {chat.map((line) => (
+              <li
+                key={line.key}
+                className={cx(
+                  "flex max-w-[85%] flex-wrap items-end gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm",
+                  line.from === "client" ? "self-start rounded-ss-sm bg-night-3" : "self-end rounded-se-sm bg-brand",
+                )}
+              >
+                <span>{t(line.key)}</span>
+                <time
+                  dir="ltr"
+                  className={cx(
+                    "ms-auto font-mono text-[11px] tabular-nums",
+                    line.from === "client" ? "text-white/65" : "text-white/90",
+                  )}
+                >
+                  {line.time}
+                </time>
+              </li>
+            ))}
+          </ul>
+        </figure>
       </div>
-      <figure
-        aria-label={t("welcome.chatLabel")}
-        className="relative ms-auto w-full max-w-sm rounded-3xl bg-white/8 p-4 ring-1 ring-white/15 backdrop-blur-sm"
-      >
-        <ul className="flex flex-col gap-2">
-          {chat.map((line, i) => (
-            <li
-              key={line.key}
-              className={cx(
-                "stagger max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-sm motion-safe:animate-bubble",
-                line.from === "client"
-                  ? "self-start rounded-ss-md bg-white text-ink-900"
-                  : "self-end rounded-se-md bg-brand-500 text-white",
-              )}
-              style={{ "--stagger": i * 6 + 6 } as CSSProperties}
-            >
-              {t(line.key)}
-            </li>
-          ))}
-        </ul>
-      </figure>
     </aside>
   );
 }

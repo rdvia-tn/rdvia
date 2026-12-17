@@ -9,7 +9,7 @@ import {
 } from "@rdvia/shared";
 import { useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ShieldIcon, StoreIcon } from "../components/icons";
+import { StoreIcon } from "../components/icons";
 import {
   Alert,
   Avatar,
@@ -77,11 +77,7 @@ export function OperatorPage() {
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
-      <PageHeader
-        icon={<ShieldIcon className="size-5" />}
-        title={t("billing.operator.title")}
-        description={t("billing.operator.intro")}
-      />
+      <PageHeader title={t("billing.operator.title")} description={t("billing.operator.intro")} />
       <AccountRequests />
       <Card>
         <CardHeader
@@ -114,7 +110,7 @@ export function OperatorPage() {
             <div className="flex flex-wrap items-center gap-3">
               <Avatar name={view.data.business.name} size="lg" />
               <div className="me-auto min-w-0">
-                <h2 className="truncate text-lg font-semibold text-ink-900">{view.data.business.name}</h2>
+                <h2 className="truncate text-lg font-medium text-ink-900">{view.data.business.name}</h2>
                 <p className="text-sm break-all text-ink-500">
                   {t("billing.operator.owner", { uid: view.data.business.ownerUid })}
                 </p>
@@ -204,7 +200,7 @@ function InvoiceCard({
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="font-display text-base font-semibold text-ink-900">
+        <p className="text-base font-medium text-ink-900">
           {label.number} · {label.amount}
         </p>
         <Badge>{t(`billing.plans.${invoice.plan}`)}</Badge>
