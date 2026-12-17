@@ -378,15 +378,18 @@ export function CardHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-start gap-3">
-      {icon && (
-        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand">
-          {icon}
-        </span>
-      )}
-      <div className="me-auto min-w-0">
-        <h2 className="text-base font-semibold text-ink-900">{title}</h2>
-        {hint && <p className="mt-0.5 text-sm text-ink-500">{hint}</p>}
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      {/* The icon stays beside the text on narrow screens; only the actions go to the next line. */}
+      <div className="flex min-w-0 items-start gap-3">
+        {icon && (
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand">
+            {icon}
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-ink-900">{title}</h2>
+          {hint && <p className="mt-0.5 text-sm text-ink-500">{hint}</p>}
+        </div>
       </div>
       {actions}
     </div>
