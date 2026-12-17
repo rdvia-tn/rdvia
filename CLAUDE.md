@@ -68,6 +68,7 @@ Start every task reply with the skill-check line (which skills will be used, or 
 - `pnpm --filter @rdvia/infra smoke -- --project <id>`: read-only smoke tests of a deployed environment
 - `pnpm --filter @rdvia/infra platform-admin -- grant|revoke <email> --project <id> [--yes]`, `… -- list --project <id>`: Rdvia operator role for billing (`--yes` on a real project: ask first); keyless from GitHub: Actions → Platform admin (`.github/workflows/platform-admin.yml`)
 - `pnpm --filter @rdvia/infra billing-demo`: emulator-only demo owner, operator and open invoice to try manual and online payments (`docs/runbooks/billing-payments.md`)
+- `pnpm --filter @rdvia/infra demo-data`: after `billing-demo`, fills its business with staff, services, hours, appointments and WhatsApp conversations (emulator only)
 - `pnpm --filter @rdvia/infra pilot-readiness -- --project <id> --business <businessId> [--waba <id>]`: read-only readiness check of a pilot business
 - `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`: WhatsApp template status (`--submit --yes` sends missing ones to Meta for review: ask first on prod)
 - One package: `pnpm --filter @rdvia/<name> <task>`
