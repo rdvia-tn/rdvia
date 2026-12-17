@@ -191,6 +191,11 @@ GOOGLE_APPLICATION_CREDENTIALS=… pnpm --filter @rdvia/infra platform-admin -- 
 - The project is always named (`--project`, or `FIREBASE_PROJECT_ID`): the command never takes it from the credentials.
 - It uses the emulators only when both emulator hosts are set. With one, it refuses: half of a grant would reach the real project.
 - The first operator on a project, click by click: `docs/runbooks/billing-payments.md`, section 5.
+- From GitHub, with no key on anyone's machine: **Actions → Platform admin → Run workflow** (`.github/workflows/platform-admin.yml`, from `main` only). Pick the environment, the action and the email; leave **confirm** unchecked to see the account first, then run it again checked. The run summary shows the output. Setup, once per environment:
+  1. a service account in the project, with **Firebase Authentication Admin** (`roles/firebaseauth.admin`: custom claims, revoke sessions) and **Cloud Datastore User** (`roles/datastore.user`: `platformAdmins`) only. Firestore IAM has no per-collection roles, so this account can read and write every document: keep it out of the deploy account;
+  2. `roles/iam.workloadIdentityUser` on it for this repository, through the pool of `GCP_WIF_PROVIDER`, restricted to the environment as for the deploy account ([Deploy pipeline](#deploy-pipeline), step 3);
+  3. in the GitHub environment, the variables `GCP_OPERATOR_ADMIN_SA` (that account's email) and `GCP_PROJECT_ID` (shared with `terraform.yml`). While `rdvia-b824f` is the only project (ADR-0016), that is `production` with `GCP_PROJECT_ID=rdvia-b824f`;
+  4. required reviewers on `production`. Anyone who can run workflows can otherwise make themselves an operator.
 - The logic is in `scripts/platform-admin-lib.mjs`, tested on the emulators (`tests/platform-admin.test.mjs`).
 
 Deploy `infra/firestore.indexes.json` before the sweep runs: invoice issuing queries `businesses` on `subscription.openInvoiceId` + `subscription.coveredUntil`.

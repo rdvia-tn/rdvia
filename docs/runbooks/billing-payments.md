@@ -108,6 +108,8 @@ Switch to the **live** app's keys in prod's Secret Manager (step 2.3), deploy, t
 
 How to make someone a Rdvia operator on a deployed project, starting with the first one. **Ask the tech lead first.** An operator can record payments, cancel invoices and extend trials for every business. An operator cannot read a business's clients, appointments or messages.
 
+**From GitHub instead** (no key, once set up: `infra/README.md`, "Operators (billing)"): after step 1, run **Actions → Platform admin** with `grant`, the email and **confirm** unchecked; check the account in the run summary as in step 4, then run it again with **confirm** checked, and go on with step 6. `list` and `revoke` work the same way. Without that setup, use the steps below.
+
 The command needs a **service-account key**: Firebase Authentication does not accept the login of `gcloud auth application-default login` ([Admin SDK setup, "Test with gcloud end user credentials"](https://firebase.google.com/docs/admin/setup#test-gcloud-end-user-credentials)). The key opens the whole project. Never commit it, paste it in a chat or send it to anyone, and remove it when you are done (step 7).
 
 1. **The future operator signs up** in the deployed dashboard. They don't need to create a business. Where the login page offers it, they use **Continue with Google**: Google confirms that the address is theirs. They see "Your account is waiting for approval" (section 6): expected, it goes away once they are an operator.
