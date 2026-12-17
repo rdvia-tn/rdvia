@@ -127,3 +127,25 @@ Bugs go in a `type:bug` issue, with ids and blurred screenshots, never client da
 | "Something went wrong. Please try again." on a save | The functions aren't deployed (section 2), or they are older than the dashboard.                                                                                                                                                                             |
 | The deploy can't make a function public             | An organization policy restricts who can be granted access ([domain restricted sharing](https://cloud.google.com/resource-manager/docs/organization-policy/restricting-domains)). The organization admin has to allow it for this project.                   |
 | The deploy asks for a parameter                     | A new parameter was added to the code: add it to `services/functions/.env.rdvia-b824f` (see `.env.example`).                                                                                                                                                 |
+
+## 6. WhatsApp with Meta's test number
+
+Lets the team message the assistant from their own phones before a real WhatsApp Business account exists (#32). Every step is manual: Meta account, secrets and Firestore. Follow Meta's [get started guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started) for the Meta side.
+
+1. **Meta app.** In the App Dashboard, create an app with the **Connect with customers through WhatsApp** use case. On **API Setup**, note the test number's **phone number id** and its display number.
+2. **Test recipients.** On **API Setup**, add each team phone to the **To** list and verify it with the code WhatsApp sends.
+3. **Permanent token.** The token shown on **API Setup** expires quickly. In Business Settings → **System users**, add a user, give it the app and the WhatsApp account, and generate a token with `business_management`, `whatsapp_business_messaging` and `whatsapp_business_management`.
+4. **Secrets** (section 1.4 command, typed at the prompt, never pasted anywhere else):
+   - `WHATSAPP_ACCESS_TOKEN`: the system user token from step 3;
+   - `WHATSAPP_APP_SECRET`: the app's **App secret** (App settings → Basic);
+   - `WHATSAPP_VERIFY_TOKEN`: keep the random value from section 1.4, or set a new one and note it for step 6.
+5. **Deploy** the backend (section 2) so the functions read the new values.
+6. **Webhook.** In the app's WhatsApp → Configuration, set the callback URL to the `whatsappWebhook` URL printed by the deploy and the verify token from step 4, then subscribe to the `messages` field ([webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint)).
+7. **Link the number to the test business.** Find the business id in the Firebase console (Firestore → `businesses`), then, with credentials for `rdvia-b824f`:
+   ```bash
+   GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=rdvia-b824f \
+     pnpm --filter @rdvia/infra link-whatsapp <businessId> <phone number id> <+display number> --yes
+   ```
+8. **Check.** Send a message from a team phone to the test number: it shows up in the dashboard inbox.
+
+**Assistant replies.** `services/functions/.env.rdvia-b824f` has `LLM_PROVIDER=offline`, so messages arrive but the assistant doesn't answer with the model. Once the lead approves the budget and a real `ANTHROPIC_API_KEY` is saved (section 1.4), set `LLM_PROVIDER=claude` in that file in a PR, merge it and deploy again (section 2).
