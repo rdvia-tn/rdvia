@@ -45,7 +45,8 @@ export function PaymentDetails({ appointment: a, locale }: { appointment: Appoin
 
   const money = (m: number) => formatMillimes(m, locale);
   const deposit = depositLine(a, { money, time: (ms) => formatTime(ms, business.timezone, locale) });
-  const stats = client?.stats;
+  // The server creates each counter the first time it counts, so one of the two can be missing.
+  const stats: Partial<NonNullable<ClientRecord<Timestamp>["stats"]>> | undefined = client?.stats;
 
   async function markRefunded(paymentId: string) {
     setBusy(true);
@@ -101,7 +102,7 @@ export function PaymentDetails({ appointment: a, locale }: { appointment: Appoin
         <p>
           <span className="text-slate-600">{t("appointment.attendance")}: </span>
           <span className="font-medium">
-            {t("appointment.attendanceSummary", { completed: stats.completed, noShows: stats.noShows })}
+            {t("appointment.attendanceSummary", { completed: stats.completed ?? 0, noShows: stats.noShows ?? 0 })}
           </span>
         </p>
       )}
