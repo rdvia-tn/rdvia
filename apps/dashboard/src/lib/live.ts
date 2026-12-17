@@ -12,6 +12,10 @@ export interface Live<T> {
 /**
  * Live query results. Pass a memoised query (useMemo): a new query object restarts the listener. Documents are
  * written only by the functions (validated with the shared zod schemas), so they are typed by cast.
+ *
+ * An empty answer from the local cache only means the server has not answered yet, so the list keeps loading
+ * instead of showing "nothing here" for a moment (same rule and same metadata listening as `useLiveDoc` below).
+ * Documents already in the cache are shown at once.
  */
 export function useLiveQuery<T>(q: Query | null): Live<Doc<T>[]> {
   const [state, setState] = useState<{ q: Query; data: Doc<T>[]; error: Error | null } | null>(null);
@@ -19,7 +23,9 @@ export function useLiveQuery<T>(q: Query | null): Live<Doc<T>[]> {
     if (!q) return;
     return onSnapshot(
       q,
+      { includeMetadataChanges: true },
       (snap) => {
+        if (snap.empty && snap.metadata.fromCache) return;
         setState({ q, data: snap.docs.map((d) => ({ ...(d.data() as T), id: d.id })), error: null });
       },
       (error) => {
