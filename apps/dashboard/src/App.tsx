@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AccountPage } from "./account/AccountPage";
 import { AgendaPage } from "./agenda/AgendaPage";
@@ -54,11 +54,12 @@ function AppRoutes() {
   const { t } = useTranslation();
   const { signOut, state } = useAuth();
   const { businessId, business, services, staff, role, error } = useBusiness();
+  const { pathname } = useLocation(); // inside the router: without the /app base (ADR-0018)
   // Rdvia operators (ADR-0015) are usually not members of any business: their page works without one.
   const operator = state.status === "signedIn" && state.platformAdmin;
   const operatorRoute = operator && <Route path="/operator" element={<OperatorPage />} />;
 
-  if (operator && window.location.pathname === "/operator") {
+  if (operator && pathname === "/operator") {
     return <Routes>{operatorRoute}</Routes>;
   }
   if (error || (businessId && business === null)) {
