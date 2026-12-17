@@ -86,6 +86,7 @@ export const fr: Messages<typeof en> = {
       cannot_transfer: "Cette personne ne peut pas reprendre l'entreprise. Choisissez un membre de l'équipe.",
       plan_limit: "Votre formule ne permet pas d'en ajouter plus. Choisissez une formule supérieure dans Abonnement.",
       no_subscription: "Cette entreprise n'a pas encore d'abonnement. Contactez Rdvia.",
+      account_not_approved: "Votre compte attend la validation de l'équipe Rdvia.",
     },
   },
   auth: {
@@ -427,6 +428,31 @@ export const fr: Messages<typeof en> = {
     deleteAccountConfirm: "Supprimer votre compte ? Action irréversible.",
     deleted: "Votre compte a été supprimé.",
   },
+  approval: {
+    waitingTitle: "Votre compte attend sa validation",
+    waitingText:
+      "Merci pour votre inscription. L'équipe Rdvia vérifie chaque nouveau compte avant qu'il puisse créer une entreprise. Cette page s'ouvre d'elle-même dès que le vôtre est validé.",
+    declinedTitle: "Votre compte n'a pas été validé",
+    declinedText:
+      "Si vous pensez qu'il s'agit d'une erreur, contactez l'équipe Rdvia. Vous pouvez aussi supprimer votre compte depuis la page Compte.",
+  },
+  accountRequests: {
+    title: "Demandes de compte",
+    intro: "Les nouveaux comptes ne peuvent créer une entreprise qu'après votre validation.",
+    empty: "Aucun compte en attente.",
+    refresh: "Actualiser",
+    requestedAt: "Demandé le {{date}}",
+    noEmail: "Sans e-mail",
+    providers: {
+      password: "E-mail et mot de passe",
+      google: "Google",
+    },
+    approve: "Valider",
+    reject: "Refuser",
+    rejectConfirm: "Refuser {{email}} ? Ce compte ne pourra pas créer d'entreprise.",
+    approved: "{{email}} peut maintenant créer son entreprise.",
+    rejected: "{{email}} a été refusé.",
+  },
   billing: {
     title: "Abonnement",
     intro: "Votre formule, ce que vous devez et vos factures, au même endroit.",
@@ -520,9 +546,9 @@ export const fr: Messages<typeof en> = {
       payNow: "Payer maintenant",
     },
     operator: {
-      title: "Opérateur : facturation",
+      title: "Opérateur",
       intro:
-        "Réservé aux opérateurs Rdvia. Enregistrer les paiements reçus hors de Rdvia, annuler des factures, prolonger des essais.",
+        "Réservé aux opérateurs Rdvia. Valider les nouveaux comptes, enregistrer les paiements reçus hors de Rdvia, annuler des factures, prolonger des essais.",
       businessId: "Identifiant de l'entreprise",
       load: "Ouvrir",
       owner: "Compte propriétaire : {{uid}}",

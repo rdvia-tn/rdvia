@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AccountPage } from "./account/AccountPage";
+import { ApprovalGate } from "./account/ApprovalGate";
 import { AgendaPage } from "./agenda/AgendaPage";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { BillingPage } from "./billing/BillingPage";
@@ -74,7 +75,19 @@ function AppRoutes() {
   if (!business?.onboarded) {
     return (
       <Routes>
-        <Route path="/onboarding" element={<OnboardingPage />} />
+        {/* A new account sets up its business once a Rdvia operator approves it (ADR-0019); operators need no approval. */}
+        <Route
+          path="/onboarding"
+          element={
+            businessId || operator ? (
+              <OnboardingPage />
+            ) : (
+              <ApprovalGate>
+                <OnboardingPage />
+              </ApprovalGate>
+            )
+          }
+        />
         <Route path="/join" element={<JoinPage />} />
         {operator && <Route path="/operator" element={<OperatorOutside settingUp={Boolean(business)} />} />}
         <Route

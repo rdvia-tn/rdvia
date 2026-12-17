@@ -20,6 +20,7 @@ import {
   type PlanId,
 } from "./billing.js";
 import { notificationPrefsSchema, PUSH_PLATFORMS, pushLanguageSchema, pushTokenSchema } from "./push.js";
+import type { AccountRequestStatus } from "./records.js";
 
 const emailSchema = z
   .string()
@@ -186,6 +187,16 @@ export const commandSchema = z.discriminatedUnion("type", [
       days: z.number().int().min(1).max(MAX_TRIAL_EXTENSION_DAYS),
     })
     .strict(),
+
+  /**
+   * Approval of new accounts (ADR-0019). A new account asks once (idempotent); it may create a business after an
+   * operator approves it. Operators list the pending requests and decide (PLATFORM_ADMIN_COMMANDS).
+   */
+  z.object({ type: z.literal("account.requestAccess") }).strict(),
+  z.object({ type: z.literal("accountRequest.list") }).strict(),
+  z
+    .object({ type: z.literal("accountRequest.decide"), uid: idSchema, decision: z.enum(["approve", "reject"]) })
+    .strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -222,7 +233,18 @@ export const PLATFORM_ADMIN_COMMANDS: ReadonlySet<CommandType> = new Set<Command
   "billing.recordPayment",
   "billing.voidInvoice",
   "billing.extendTrial",
+  "accountRequest.list",
+  "accountRequest.decide",
 ]);
+
+/** A pending account request in API responses (ADR-0019). Email and sign-in methods come from Firebase Auth. */
+export interface AccountRequestView {
+  uid: string;
+  email: string | null;
+  /** Firebase Auth provider ids, e.g. "password", "google.com". */
+  providers: string[];
+  requestedAt: string;
+}
 
 /** A subscription in API responses (ISO times). */
 export interface SubscriptionView {
@@ -305,6 +327,10 @@ export interface CommandResults {
   "billing.recordPayment": { ok: true; paidThrough: string };
   "billing.voidInvoice": { ok: true };
   "billing.extendTrial": { ok: true; trialEndsAt: string };
+  "account.requestAccess": { status: AccountRequestStatus };
+  /** Oldest first (at most 100). */
+  "accountRequest.list": { requests: AccountRequestView[] };
+  "accountRequest.decide": { ok: true; status: AccountRequestStatus };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
@@ -339,5 +365,7 @@ export const DOMAIN_ERROR_CODES = [
   "plan_limit",
   /** The business has no subscription record (created before billing). */
   "no_subscription",
+  /** A new account creates a business only after a Rdvia operator approves it (ADR-0019). */
+  "account_not_approved",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

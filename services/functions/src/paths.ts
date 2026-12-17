@@ -43,6 +43,7 @@ export function globalPaths(db: Firestore) {
     pushEvents: db.collection(COLLECTIONS.pushEvents),
     pushTickets: db.collection(COLLECTIONS.pushTickets),
     platformAdmins: db.collection(COLLECTIONS.platformAdmins),
+    accountRequests: db.collection(COLLECTIONS.accountRequests),
   };
 }
 

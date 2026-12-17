@@ -135,6 +135,12 @@ service cloud.firestore {
     match /platformAdmins/{id} {
       allow read, write: if false;
     }
+    // Approval of new accounts (ADR-0019): each user reads their own request, to see when it is approved. Only the
+    // `api` function writes, so nobody approves themselves; operators list requests through it.
+    match /accountRequests/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
 
     // Deny everything else.
     match /{document=**} {

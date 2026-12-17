@@ -49,6 +49,7 @@ import type {
  *   pushTickets/{expo ticket id}                                (server only: receipts to check)
  *   rateLimits/{uid}_{bucket}_{windowStartSec}                  (server only: api rate-limit counters)
  *   platformAdmins/{uid}                                        (server only: Rdvia operators, ADR-0015)
+ *   accountRequests/{uid}                                       (server writes, the user reads their own: approval, ADR-0019)
  *   waitlist/{e164}                                             (landing page, create only)
  */
 export const COLLECTIONS = {
@@ -81,6 +82,7 @@ export const COLLECTIONS = {
   rateLimits: "rateLimits",
   invoices: "invoices",
   platformAdmins: "platformAdmins",
+  accountRequests: "accountRequests",
   waitlist: "waitlist",
 } as const;
 
@@ -163,6 +165,21 @@ export interface InvoiceCheckout<T> {
 export interface PlatformAdminRecord<T> {
   email: string | null;
   createdAt: T;
+}
+
+export const ACCOUNT_REQUEST_STATUSES = ["pending", "approved", "rejected"] as const;
+export type AccountRequestStatus = (typeof ACCOUNT_REQUEST_STATUSES)[number];
+
+/**
+ * A new account asking to use Rdvia (ADR-0019): it may create a business once a Rdvia operator approves it. No
+ * personal data: operators see the email from Firebase Auth, through the `api` function.
+ */
+export interface AccountRequestRecord<T> {
+  status: AccountRequestStatus;
+  requestedAt: T;
+  decidedAt: T | null;
+  /** The operator who approved or rejected it. */
+  decidedBy: string | null;
 }
 
 export interface MemberRecord<T> {

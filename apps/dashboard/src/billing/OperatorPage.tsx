@@ -13,6 +13,7 @@ import { Alert, Button, Card, SelectField, Spinner, TextField } from "../compone
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { formatMillimes } from "../lib/money";
+import { AccountRequests } from "./AccountRequests";
 import { formatDate } from "./logic";
 
 type View = CommandResults["billing.get"];
@@ -67,6 +68,7 @@ export function OperatorPage() {
         <h1 className="text-2xl font-semibold">{t("billing.operator.title")}</h1>
         <p className="text-sm text-slate-600">{t("billing.operator.intro")}</p>
       </div>
+      <AccountRequests />
       <Card>
         <form onSubmit={open} className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">

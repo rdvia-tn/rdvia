@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +32,10 @@ vi.mock("./billing/OperatorPage", () => ({ OperatorPage: page("operator page") }
 vi.mock("./agenda/AgendaPage", () => ({ AgendaPage: page("agenda page") }));
 vi.mock("./inbox/InboxPage", () => ({ InboxPage: page("inbox page") }));
 vi.mock("./account/AccountPage", () => ({ AccountPage: page("account page") }));
+// The approval of new accounts (ADR-0019) has its own test: here it only marks where it applies.
+vi.mock("./account/ApprovalGate", () => ({
+  ApprovalGate: ({ children }: { children: ReactNode }) => <div data-testid="approval-gate">{children}</div>,
+}));
 vi.mock("./team/JoinPage", () => ({ JoinPage: page("join page") }));
 vi.mock("./team/TeamPage", () => ({ TeamPage: page("team page") }));
 vi.mock("./settings/pages", () => ({
@@ -101,6 +105,7 @@ describe("a Rdvia operator", () => {
     it("still reaches onboarding by its address, with a link back", async () => {
       open("/onboarding", OPERATOR, NO_BUSINESS);
       expect(heading("Set up your business")).toBeInTheDocument();
+      expect(screen.queryByTestId("approval-gate")).toBeNull(); // operators need no approval
 
       await userEvent.click(screen.getByRole("link", { name: "Operator" }));
       expect(heading("operator page")).toBeInTheDocument();
@@ -162,6 +167,15 @@ describe("someone who is not an operator", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(auth.signOut).toHaveBeenCalled();
+  });
+
+  it("waits for approval before setting up a first business, not once one exists", () => {
+    open("/onboarding", NOT_OPERATOR, NO_BUSINESS);
+    expect(screen.getByTestId("approval-gate")).toBeInTheDocument();
+    cleanup();
+    open("/onboarding", NOT_OPERATOR, business(false));
+    expect(heading("Set up your business")).toBeInTheDocument();
+    expect(screen.queryByTestId("approval-gate")).toBeNull();
   });
 
   it("is sent away from the operator page", () => {

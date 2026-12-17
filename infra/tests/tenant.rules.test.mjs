@@ -66,6 +66,28 @@ const ownerOfB = () => as("other", { [B]: "owner" });
 const noClaims = () => as("nobody");
 const anon = () => env.unauthenticatedContext().firestore();
 
+describe("accountRequests/{uid} (ADR-0019)", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "accountRequests", "nobody"), { status: "pending" });
+      await setDoc(doc(ctx.firestore(), "accountRequests", "owner"), { status: "approved" });
+    });
+  });
+  test("a user reads their own request", async () => {
+    await assertSucceeds(getDoc(doc(noClaims(), "accountRequests", "nobody")));
+  });
+  test("nobody reads another user's request or lists them", async () => {
+    await assertFails(getDoc(doc(owner(), "accountRequests", "nobody")));
+    await assertFails(getDoc(doc(anon(), "accountRequests", "nobody")));
+    await assertFails(getDocs(collection(owner(), "accountRequests")));
+  });
+  test("nobody approves themselves or writes a request from a client", async () => {
+    await assertFails(updateDoc(doc(noClaims(), "accountRequests", "nobody"), { status: "approved" }));
+    await assertFails(setDoc(doc(as("newcomer"), "accountRequests", "newcomer"), { status: "approved" }));
+    await assertFails(deleteDoc(doc(noClaims(), "accountRequests", "nobody")));
+  });
+});
+
 describe("business document", () => {
   test("members can get their business", async () => {
     await assertSucceeds(getDoc(doc(owner(), "businesses", A)));

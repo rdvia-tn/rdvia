@@ -19,6 +19,7 @@ import {
 } from "./handlers/business.js";
 import { deleteClient, exportClient } from "./handlers/clients.js";
 import { deleteAccount, deleteBusiness, transferOwnership } from "./handlers/account.js";
+import { decideAccountRequest, listAccountRequests, requestAccess } from "./handlers/accountRequests.js";
 import {
   extendTrialCommand,
   getBilling,
@@ -74,6 +75,9 @@ const handlers: Handlers = {
   "billing.recordPayment": recordPaymentCommand,
   "billing.voidInvoice": voidInvoiceCommand,
   "billing.extendTrial": extendTrialCommand,
+  "account.requestAccess": requestAccess,
+  "accountRequest.list": listAccountRequests,
+  "accountRequest.decide": decideAccountRequest,
 };
 
 /**

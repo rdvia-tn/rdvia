@@ -110,7 +110,7 @@ How to make someone a Rdvia operator on a deployed project, starting with the fi
 
 The command needs a **service-account key**: Firebase Authentication does not accept the login of `gcloud auth application-default login` ([Admin SDK setup, "Test with gcloud end user credentials"](https://firebase.google.com/docs/admin/setup#test-gcloud-end-user-credentials)). The key opens the whole project. Never commit it, paste it in a chat or send it to anyone, and remove it when you are done (step 7).
 
-1. **The future operator signs up** in the deployed dashboard. They don't need to create a business. Where the login page offers it, they use **Continue with Google**: Google confirms that the address is theirs.
+1. **The future operator signs up** in the deployed dashboard. They don't need to create a business. Where the login page offers it, they use **Continue with Google**: Google confirms that the address is theirs. They see "Your account is waiting for approval" (section 6): expected, it goes away once they are an operator.
 2. **Get a key.** Firebase console → gear icon → **Project settings** → **Service accounts** → **Generate new private key** → **Generate key** ([Admin SDK setup, "Initialize the SDK in non-Google environments"](https://firebase.google.com/docs/admin/setup#initialize-sdk-non-google)). Save the file outside the repository, for example as `rdvia-key.json` in your home folder.
 3. **Point this terminal at the key.**
 
@@ -149,3 +149,15 @@ pnpm --filter @rdvia/infra platform-admin -- revoke <email> --project <project> 
 ```
 
 `list` also points out an operator whose account was deleted since, or who lost the `pa` claim. `revoke` ends the operator's sessions, so the page disappears at once.
+
+## 6. Approve new accounts
+
+Anyone can create an account, but a new account sets up a business only after an operator approves it ([ADR-0019](../adr/0019-account-approval.md)). Until then it sees "Your account is waiting for approval", and the page opens by itself once it is approved.
+
+1. Operator page → **Account requests**: the accounts waiting, oldest first, with their email, how they signed up and when they asked. **Refresh** reloads the list.
+2. **Approve**: the account can set up its business now.
+3. **Reject** asks you to confirm. The account then reads that it was not approved, and can delete itself from its Account page.
+
+Before approving, check the email looks like a real business owner you expect (for example someone from the waitlist). A password account's email is not verified: anyone can type someone else's address.
+
+No approval is needed for accounts that already own a business, for operators, or for team members joining through an invitation (the owner who invited them vouches for them). A rejected account leaves the list; changing that decision has no button yet.
