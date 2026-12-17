@@ -28,6 +28,7 @@ ant auth login   # or set ANTHROPIC_API_KEY
 pnpm --filter @rdvia/agent eval                 # all cases
 pnpm --filter @rdvia/agent eval fr-cancel msa   # some cases
 LLM_EFFORT=low pnpm --filter @rdvia/agent eval  # compare effort levels
+LLM_PROVIDER=gemini pnpm --filter @rdvia/agent eval fr-cancel   # free test run on Gemini (GEMINI_API_KEY, EVAL_RPM=5 by default)
 ```
 
 The eval calls the real model (a few requests per case) and costs money, so it is not part of `pnpm test` or CI.
