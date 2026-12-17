@@ -30,6 +30,7 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `ci:`, `docs:`, `refactor:`), one logical change each. One branch and PR per phase (`feat/phase-N-…`).
 - Branch names: `<type>/<topic>` with a Conventional Commits type (`feat/`, `fix/`, `chore/`, `docs/`, `ci/`, `test/`, `refactor/`). Never create or push a `claude/…` branch, including the one a cloud session starts on: before the first push, `git checkout -b <type>/<topic>` and push that. This rule is the user's standing permission to push there. A `PreToolUse` hook (`.claude/hooks/block-claude-branches.sh`) refuses `claude/…` branches.
 - Ask before anything costly or hard to undo: creating Firebase projects or databases, billing, `firebase deploy` to prod, GitHub settings or secrets, deleting files that are not moved.
+- Agent skills (`.claude/skills/`, pinned in `skills-lock.json`, vendored as-is): `terraform-test` is used with `command = plan` and mock providers only, never `apply`. The repo uses pnpm, not npm: run `systematic-debugging`'s `find-polluter.sh` only after swapping its `npm test` for `pnpm --filter <pkg> exec vitest run`, and don't edit the vendored copy.
 
 ## Commands
 
