@@ -35,9 +35,10 @@ export function OnboardingPage() {
   const operator = state.status === "signedIn" && state.platformAdmin;
   const [params, setParams] = useSearchParams();
   const requested = params.get("step");
-  const step: Step = businessId
-    ? (STEPS.find((s) => s === requested) ?? firstOpenStep(true, services ?? [], staff ?? []))
-    : "profile";
+  // Without a step in the URL (first visit, reload) the page opens on the first step still to do and stays there:
+  // saving the first service or staff member must not move the page on by itself. Next and Back do.
+  const [opened] = useState<Step>(() => firstOpenStep(Boolean(businessId), services ?? [], staff ?? []));
+  const step: Step = businessId ? (STEPS.find((s) => s === requested) ?? opened) : "profile";
   const index = STEPS.indexOf(step);
   const go = (next: Step) => {
     setParams({ step: next });

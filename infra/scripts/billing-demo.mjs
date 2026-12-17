@@ -105,5 +105,5 @@ await db.doc(`platformAdmins/${ops.uid}`).set({ email: ops.email, createdAt: ts(
 await auth.setCustomUserClaims(ops.uid, { pa: true });
 
 console.log(`Billing demo ready on the emulators (project ${projectId}):
-  owner:    owner@example.test / ${PASSWORD}   → http://127.0.0.1:5173/billing
-  operator: ops@example.test / ${PASSWORD}     → http://127.0.0.1:5173/operator (business id: ${BUSINESS_ID})`);
+  owner:    owner@example.test / ${PASSWORD}   → http://127.0.0.1:5173/app/billing
+  operator: ops@example.test / ${PASSWORD}     → http://127.0.0.1:5173/app/operator (business id: ${BUSINESS_ID})`);
