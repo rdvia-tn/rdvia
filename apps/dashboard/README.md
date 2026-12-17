@@ -16,7 +16,7 @@ pnpm dev
 - Built dashboard on the Hosting emulator, with the production CSP: `pnpm --filter @rdvia/dashboard build:emulator && pnpm --filter @rdvia/infra assemble-site`, then http://127.0.0.1:5000/app/
 - Deployed test site (ADR-0016): https://rdvia-b824f.web.app/app/ from `main`, and a preview URL on each pull request (add `/app/`). The app is served under `/app/` of the landing page's site (ADR-0018): `base` in `vite.config.ts`, read through `src/lib/base.ts`. Setup and backend deploys: [`docs/runbooks/test-environment.md`](../../docs/runbooks/test-environment.md)
 
-`pnpm dev` uses `.env.emulator` (demo project, no real keys). A production build (`pnpm --filter @rdvia/dashboard build`) uses `.env.production`: the public config of `rdvia-b824f`. For another Firebase project see `.env.example`.
+`pnpm dev` uses `.env.emulator` (demo project, no real keys). A production build (`pnpm --filter @rdvia/dashboard build`) reads the `VITE_*` variables: in CI from GitHub repository variables, locally from a git-ignored `.env.production` copied from `.env.example`.
 
 ## Sign-in
 

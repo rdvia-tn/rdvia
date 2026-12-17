@@ -32,7 +32,7 @@ Where can the team test the deployed build now, without waiting for staging and 
 Chosen option: "Dashboard and backend on `rdvia-b824f` until staging exists".
 
 - **Dashboard.** A second Hosting site in `rdvia-b824f`, mapped to the `dashboard` target in `.firebaserc`. The two landing workflows also build and deploy it: a preview channel per pull request, and the live site on every merge to `main`. They use the key the landing already uses, whose account stays Hosting-only.
-- **Build config.** `apps/dashboard/.env.production` holds the public web config of `rdvia-b824f`, as `apps/landing/firebase-config.js` does for the landing. `deploy.yml` passes its own `VITE_*` variables, which win over the file, and still refuses a build whose project differs from the target.
+- **Build config.** The Hosting workflows and `deploy.yml` read the web config of `rdvia-b824f` from the `VITE_*` GitHub repository variables and refuse a build whose project differs from the target. `apps/dashboard/.env.production` is git-ignored (amended 2026-12-17: it was committed at first).
 - **Backend.** Functions and Firestore indexes are deployed by hand by a project owner (`docs/runbooks/test-environment.md`), with parameters from `services/functions/.env.rdvia-b824f`: the model, payments, voice and push are off, and the secrets hold placeholders until each provider account exists. Firestore rules keep deploying from the landing workflow.
 - **End of the interim.** Setting `FUNCTIONS_PROD_PROJECT_ID` hands the rules and the dashboard over to `deploy.yml`: the landing workflow stops deploying both. Testing then moves to staging, and the test data is deleted from `rdvia-b824f` before the first pilot business is onboarded.
 
@@ -49,7 +49,7 @@ Chosen option: "Dashboard and backend on `rdvia-b824f` until staging exists".
 
 - The dashboard preview URL is posted on each pull request, and `https://rdvia-dashboard.web.app` serves the build from `main`.
 - `pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rdvia-dashboard.web.app/` passes after a backend deploy.
-- Both workflows fail if `apps/dashboard/.env.production` is not the config of the project they deploy to.
+- Both workflows fail if `VITE_FIREBASE_PROJECT_ID` is not the project they deploy to.
 
 ## Pros and cons of the options
 

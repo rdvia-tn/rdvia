@@ -12,9 +12,10 @@ coverage/
 apps/landing/app/
 *.tsbuildinfo
 
-# Local env overrides (real project config, never committed)
-.env.local
-.env.*.local
+# Env files with real project config, never committed (.env.example stays tracked)
+.env.production
+.env*.local
+!.env.example
 # Functions emulator secrets (services/functions/.secret.local.example has the dev placeholders)
 .secret.local
 

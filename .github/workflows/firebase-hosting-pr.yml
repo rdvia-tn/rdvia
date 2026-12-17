@@ -33,15 +33,22 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The app's production build (apps/dashboard/.env.production). It calls the functions deployed on the project,
+      # The app's production build (VITE_* repository variables, as in deploy.yml). It calls the functions deployed on the project,
       # so a PR that also changes the backend shows its UI against the backend on main
       # (docs/runbooks/test-environment.md).
       - name: Build the app
         env:
           PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
+          VITE_USE_EMULATORS: "false"
+          VITE_APPCHECK_DEBUG: "false"
         run: |
-          grep -qx "VITE_FIREBASE_PROJECT_ID=$PROJECT_ID" apps/dashboard/.env.production || {
-            echo "::error::apps/dashboard/.env.production is not the config of $PROJECT_ID"
+          test "$VITE_FIREBASE_PROJECT_ID" = "$PROJECT_ID" || {
+            echo "::error::VITE_FIREBASE_PROJECT_ID ($VITE_FIREBASE_PROJECT_ID) must be $PROJECT_ID"
             exit 1
           }
           pnpm turbo run build --filter=@rdvia/dashboard
