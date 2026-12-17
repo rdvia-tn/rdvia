@@ -7,7 +7,7 @@ export default defineConfig({
   server: { host: "127.0.0.1", port: 5173, strictPort: true },
   build: {
     sourcemap: true,
-    chunkSizeWarningLimit: 600, // the Firebase chunk (Auth + Firestore + Functions, modular) is ~560 kB minified
+    chunkSizeWarningLimit: 600, // the Firebase chunk (Auth + Firestore + Functions, modular) is ~585 kB minified
     rolldownOptions: {
       output: {
         // Long-lived vendor chunks: app releases do not invalidate the cached Firebase and React code.

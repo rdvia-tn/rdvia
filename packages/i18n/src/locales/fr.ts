@@ -91,14 +91,28 @@ export const fr: Messages<typeof en> = {
     passwordHint: "Au moins 8 caractères.",
     signIn: "Se connecter",
     signUp: "Créer le compte",
+    signingIn: "Connexion…",
+    creatingAccount: "Création du compte…",
     toSignUp: "Pas encore de compte ? Créez-en un",
     toSignIn: "Déjà un compte ? Connectez-vous",
+    google: "Continuer avec Google",
+    googleWaiting: "Terminez la connexion dans la fenêtre Google.",
+    or: "ou",
     errors: {
       invalidCredentials: "E-mail ou mot de passe incorrect.",
+      invalidCredentialsOrGoogle:
+        "E-mail ou mot de passe incorrect. Si vous avez créé votre compte avec Google, utilisez « Continuer avec Google ».",
       emailInUse: "Un compte existe déjà avec cet e-mail. Connectez-vous.",
       weakPassword: "Utilisez au moins 8 caractères.",
       invalidEmail: "Saisissez une adresse e-mail valide.",
       tooManyRequests: "Trop de tentatives. Patientez quelques minutes et réessayez.",
+      emailRequired: "Saisissez votre adresse e-mail.",
+      passwordRequired: "Saisissez votre mot de passe.",
+      popupBlocked:
+        "Votre navigateur a bloqué la fenêtre Google. Autorisez les fenêtres pop-up pour ce site, puis réessayez.",
+      googleUnavailable:
+        "La connexion avec Google est indisponible pour le moment. Connectez-vous avec votre e-mail et votre mot de passe, ou réessayez plus tard.",
+      accountDisabled: "Ce compte est désactivé. Contactez l'assistance Rdvia.",
     },
   },
   onboarding: {
@@ -383,6 +397,8 @@ export const fr: Messages<typeof en> = {
     password: "Votre mot de passe",
     passwordHint: "Nécessaire pour confirmer cette action.",
     wrongPassword: "Mot de passe incorrect.",
+    googleConfirm: "Pour confirmer, vous vous reconnecterez avec Google.",
+    wrongGoogleAccount: "Ce n'est pas le bon compte Google. Choisissez {{email}} dans la fenêtre Google.",
     transferTitle: "Transférer l'entreprise",
     transferIntro:
       "Donnez la propriété à un membre de l'équipe. Il obtient tous les droits du propriétaire ; vous restez dans l'équipe.",
