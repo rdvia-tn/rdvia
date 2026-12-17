@@ -1,11 +1,12 @@
 @import "tailwindcss";
 
 /*
- * Design tokens of the dashboard. The identity is the landing page's (apps/landing/style.css): teal accent, navy
- * ink, Poppins headings on Inter text, Cairo in Arabic. Fonts are self-hosted (@fontsource), no external request.
+ * Design tokens of the dashboard. Same family as the landing page (apps/landing/style.css): IBM Plex type, the
+ * brand teal as the one accent, warm-grey neutrals. App surfaces stay neutral; colour is for actions, selection
+ * and status. Fonts are self-hosted (@fontsource), no external request.
  */
 @theme {
-  /* Teal: the brand. 600 is the landing page's accent, 700 its hover. */
+  /* Teal: the brand. 600 is the accent, 700 its hover and its text colour on light surfaces. */
   --color-brand-50: #effaf8;
   --color-brand-100: #d8f3ee;
   --color-brand-200: #b3e6dd;
@@ -20,40 +21,42 @@
   --color-brand-dark: #0b5e58;
   --color-brand-soft: #e6f2f1;
 
-  /* Navy: headings, the side menu, dark surfaces. 900 is the landing page's ink. */
-  --color-ink-50: #f4f6fa;
-  --color-ink-100: #e6eaf2;
-  --color-ink-200: #c9d1e1;
-  --color-ink-300: #9aa6c0;
-  --color-ink-400: #647190;
-  --color-ink-500: #44506a;
-  --color-ink-600: #2c3a59;
-  --color-ink-700: #1c2a49;
-  --color-ink-800: #13203c;
-  --color-ink-900: #0b1730;
-  --color-ink-950: #060e20;
+  /* Warm grey: page, surfaces, borders and text. 900 primary text, 500 secondary, 400 muted (4.5:1 or more on 50
+     and white), 300 placeholders and decorative icons, 200 and 100 borders and raised surfaces. */
+  --color-ink-50: #f7f6f4;
+  --color-ink-100: #efede9;
+  --color-ink-200: #e0ddd7;
+  --color-ink-300: #a8a095;
+  --color-ink-400: #6f665a;
+  --color-ink-500: #5e554a;
+  --color-ink-600: #4f473e;
+  --color-ink-700: #3d3730;
+  --color-ink-800: #2a2520;
+  --color-ink-900: #1f1b16;
+  --color-ink-950: #14110e;
 
-  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Poppins", "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* The landing page's paper and its night chat, for the one moment on the sign-in page. */
+  --color-paper: #f7f4ee;
+  --color-night: #111917;
+  --color-night-2: #18211f;
+  --color-night-3: #222d2b;
 
-  --shadow-card: 0 1px 2px rgb(11 23 48 / 0.04), 0 10px 28px -18px rgb(11 23 48 / 0.18);
-  --shadow-lift: 0 2px 4px rgb(11 23 48 / 0.05), 0 18px 40px -20px rgb(11 23 48 / 0.28);
-  --shadow-pop: 0 24px 64px -24px rgb(11 23 48 / 0.45);
-  --shadow-brand: 0 8px 20px -10px rgb(15 118 110 / 0.65);
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* Motion: short, eased, used with the motion-safe: variant so reduced-motion users get none. */
+  /* Neutral, soft and small: depth comes from hairlines first. */
+  --shadow-card: 0 1px 2px rgb(31 27 22 / 0.04);
+  --shadow-lift: 0 1px 2px rgb(31 27 22 / 0.05), 0 8px 24px -12px rgb(31 27 22 / 0.18);
+  --shadow-pop: 0 24px 48px -24px rgb(31 27 22 / 0.4);
+
+  /* Motion: one curve, short entrances only, always behind motion-safe:. No loops. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-fade-up: fade-up 420ms var(--ease-out-soft) both;
   --animate-fade-in: fade-in 300ms ease-out both;
   --animate-slide-down: slide-down 360ms var(--ease-out-soft) both;
   --animate-pop: pop 240ms var(--ease-out-soft) both;
-  --animate-grow-x: grow-x 900ms var(--ease-out-soft) both;
   --animate-drawer: drawer 320ms var(--ease-out-soft) both;
-  --animate-float: float 9s ease-in-out infinite;
-  --animate-float-slow: float 14s ease-in-out infinite reverse;
-  --animate-shimmer: shimmer 1.6s linear infinite;
-  --animate-ring: ring 2.4s var(--ease-out-soft) infinite;
-  --animate-bubble: bubble 520ms var(--ease-out-soft) both;
 
   @keyframes fade-up {
     from {
@@ -90,11 +93,7 @@
       transform: none;
     }
   }
-  @keyframes grow-x {
-    from {
-      transform: scaleX(0);
-    }
-  }
+
   /* The side menu on small screens slides in from the start edge (--drawer-from flips it in RTL). */
   @keyframes drawer {
     from {
@@ -106,51 +105,13 @@
       transform: none;
     }
   }
-  @keyframes float {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0) scale(1);
-    }
-    50% {
-      transform: translate3d(0, -18px, 0) scale(1.05);
-    }
-  }
-  @keyframes shimmer {
-    from {
-      background-position: 200% 0;
-    }
-    to {
-      background-position: -200% 0;
-    }
-  }
-  @keyframes ring {
-    0% {
-      opacity: 0.55;
-      transform: scale(0.85);
-    }
-    70%,
-    100% {
-      opacity: 0;
-      transform: scale(1.5);
-    }
-  }
-  @keyframes bubble {
-    from {
-      opacity: 0;
-      transform: translateY(8px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
 }
 
-/* Arabic UI: Cairo for text and headings, as on the landing page. Layout flips through dir="rtl" and logical
-   utilities (ms-, pe-, start-…). */
+/* Arabic UI: IBM Plex Sans Arabic for text and headings, as on the landing page. Layout flips through dir="rtl" and
+   logical utilities (ms-, pe-, start-…). */
 :root:lang(ar) {
-  --font-sans: "Cairo Variable", "Segoe UI", Tahoma, sans-serif;
-  --font-display: "Cairo Variable", "Segoe UI", Tahoma, sans-serif;
+  --font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, sans-serif;
+  --font-display: "IBM Plex Sans Arabic", "IBM Plex Sans", "Segoe UI", Tahoma, sans-serif;
 }
 :root[dir="rtl"] {
   --drawer-from: 100%;
@@ -161,26 +122,25 @@
     -webkit-text-size-adjust: 100%;
     scrollbar-gutter: stable;
   }
-  /* A soft, fixed wash of the brand colours behind every page. */
   body {
     @apply bg-ink-50 text-ink-900 antialiased;
-    background-image:
-      radial-gradient(56rem 30rem at 105% -12%, rgb(15 118 110 / 0.09), transparent 62%),
-      radial-gradient(44rem 26rem at -12% 4%, rgb(79 70 229 / 0.05), transparent 60%);
-    background-attachment: fixed;
   }
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.012em;
+    font-weight: 500;
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
   :root:lang(ar) :is(h1, h2, h3) {
     letter-spacing: 0;
   }
+  :root:lang(ar) body {
+    line-height: 1.7;
+  }
   ::selection {
-    background: rgb(15 118 110 / 0.2);
+    background: rgb(15 118 110 / 0.18);
   }
   /* Native pickers and scrollbars in the app's colours. */
   input,
@@ -189,47 +149,25 @@
     accent-color: var(--color-brand);
   }
   * {
-    scrollbar-color: rgb(154 166 192 / 0.6) transparent;
+    scrollbar-color: rgb(148 139 128 / 0.5) transparent;
     scrollbar-width: thin;
   }
 }
 
 /* Staggered entrances: set --stagger (0, 1, 2…) on each item of a list that animates in. */
 .stagger {
-  animation-delay: calc(var(--stagger, 0) * 70ms);
+  animation-delay: calc(var(--stagger, 0) * 60ms);
 }
 
-/* Loading placeholder: a light band sweeping over a grey block. */
+/* Loading placeholder: a quiet grey block. */
 .skeleton {
-  background-image: linear-gradient(100deg, #e6eaf2 30%, #f4f6fa 50%, #e6eaf2 70%);
-  background-size: 200% 100%;
-}
-
-/* Dark surfaces (side menu, sign-in panel, plan card): navy with a teal glow. */
-.surface-ink {
-  background-color: var(--color-ink-900);
-  background-image:
-    radial-gradient(28rem 20rem at 0% 0%, rgb(15 118 110 / 0.38), transparent 65%),
-    radial-gradient(24rem 22rem at 100% 100%, rgb(79 70 229 / 0.22), transparent 62%),
-    linear-gradient(180deg, var(--color-ink-900), var(--color-ink-950));
-}
-
-/* Fine dotted texture, used over dark surfaces. */
-.texture-dots {
-  background-image: radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px);
-  background-size: 18px 18px;
-}
-
-/* Faint dots behind the messages of a conversation. */
-.texture-chat {
-  background-image: radial-gradient(rgb(11 23 48 / 0.05) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background-color: var(--color-ink-100);
 }
 
 /* Fine diagonal lines: the hours when the business is closed, in the agenda. */
 .hatch {
   background-color: var(--color-ink-50);
-  background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgb(11 23 48 / 0.04) 7px 8px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgb(31 27 22 / 0.04) 7px 8px);
 }
 
 @media (prefers-reduced-motion: reduce) {
