@@ -12,7 +12,9 @@ coverage/
 apps/landing/app/
 *.tsbuildinfo
 
-# Env files with real project config, never committed (.env.example stays tracked)
+# Env files with real values, never committed. Matches in every folder; .env.example stays tracked, and the
+# committed per-mode/per-project files (.env.emulator, services/functions/.env.<projectId>) are not matched.
+.env
 .env.production
 .env*.local
 !.env.example
