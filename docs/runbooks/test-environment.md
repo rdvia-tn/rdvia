@@ -132,20 +132,37 @@ Bugs go in a `type:bug` issue, with ids and blurred screenshots, never client da
 
 Lets the team message the assistant from their own phones before a real WhatsApp Business account exists (#32). Every step is manual: Meta account, secrets and Firestore. Follow Meta's [get started guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started) for the Meta side.
 
-1. **Meta app.** In the App Dashboard, create an app with the **Connect with customers through WhatsApp** use case. On **API Setup**, note the test number's **phone number id** and its display number.
+1. **Meta app.** In the App Dashboard, create an app with the **Connect with customers through WhatsApp** use case. On **API Setup**, note the test number's **phone number id**, its display number and the **WhatsApp Business Account id** (WABA id).
 2. **Test recipients.** On **API Setup**, add each team phone to the **To** list and verify it with the code WhatsApp sends.
-3. **Permanent token.** The token shown on **API Setup** expires quickly. In Business Settings → **System users**, add a user, give it the app and the WhatsApp account, and generate a token with `business_management`, `whatsapp_business_messaging` and `whatsapp_business_management`.
-4. **Secrets** (section 1.4 command, typed at the prompt, never pasted anywhere else):
+3. **Permanent token.** Don't use the token shown on **API Setup**: it expires within a day, and sends then fail with Meta error `190`. In Business Settings → **System users**, add a user, give it the app and the WhatsApp account with full control, and generate a token with no expiry and the `business_management`, `whatsapp_business_messaging` and `whatsapp_business_management` permissions.
+4. **Secrets** (section 1.4 command, or a new version in Cloud Console → Secret Manager; typed only there, never pasted anywhere else):
    - `WHATSAPP_ACCESS_TOKEN`: the system user token from step 3;
    - `WHATSAPP_APP_SECRET`: the app's **App secret** (App settings → Basic);
-   - `WHATSAPP_VERIFY_TOKEN`: keep the random value from section 1.4, or set a new one and note it for step 6.
-5. **Deploy** the backend (section 2) so the functions read the new values.
+   - `WHATSAPP_VERIFY_TOKEN`: keep the random value from section 1.4. Read it for step 6 in Cloud Console → Secret Manager.
+5. **Deploy** the backend (section 2). A deploy pins each function to the secret versions that exist at that moment: a new version is only used after the next deploy.
 6. **Webhook.** In the app's WhatsApp → Configuration, set the callback URL to the `whatsappWebhook` URL printed by the deploy and the verify token from step 4, then subscribe to the `messages` field ([webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint)).
-7. **Link the number to the test business.** Find the business id in the Firebase console (Firestore → `businesses`), then, with credentials for `rdvia-b824f`:
+7. **Subscribe the app to the WhatsApp Business Account.** Without this, Meta verifies the webhook but delivers no messages ([manage webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/manage-webhooks)). In your own terminal, so the token stays out of the shell history:
    ```bash
-   GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=rdvia-b824f \
-     pnpm --filter @rdvia/infra link-whatsapp <businessId> <phone number id> <+display number> --yes
+   read -rs WA_TOKEN   # paste the system user token, then Enter
    ```
-8. **Check.** Send a message from a team phone to the test number: it shows up in the dashboard inbox.
+   ```bash
+   curl -X POST "https://graph.facebook.com/v26.0/<WABA id>/subscribed_apps" -H "Authorization: Bearer $WA_TOKEN"
+   ```
+   It answers `{"success":true}`.
+8. **Link the number to the test business.** Sign in once with your Google account (application default credentials, no key file):
+   ```bash
+   gcloud auth application-default login
+   ```
+   ```bash
+   gcloud auth application-default set-quota-project rdvia-b824f
+   ```
+   Find the business id in the Firebase console (Firestore → `businesses`), then:
+   ```bash
+   FIREBASE_PROJECT_ID=rdvia-b824f pnpm --filter @rdvia/infra link-whatsapp <businessId> <phone number id> <+display number> --yes
+   ```
+   It prints `linked <phone number id> to business <businessId>`.
+9. **Check both directions.** Send a message from a team phone to the test number: it shows up in the dashboard inbox. Then answer it from the inbox: the reply reaches the phone and isn't marked as not delivered.
 
-**Assistant replies.** `services/functions/.env.rdvia-b824f` has `LLM_PROVIDER=offline`, so messages arrive but the assistant doesn't answer with the model. Once the lead approves the budget and a real `ANTHROPIC_API_KEY` is saved (section 1.4), set `LLM_PROVIDER=claude` in that file in a PR, merge it and deploy again (section 2).
+**Assistant replies.** `services/functions/.env.rdvia-b824f` has `LLM_PROVIDER=offline`, so the assistant hands every conversation to the team instead of answering with the model. Once the lead approves the budget and a real `ANTHROPIC_API_KEY` is saved (section 1.4), set `LLM_PROVIDER=claude` in that file in a PR, merge it and deploy again (section 2).
+
+**Old secret versions.** After a deploy, versions that no deployed function uses can be removed with `pnpm --filter @rdvia/infra exec firebase functions:secrets:prune --project rdvia-b824f`. It lists them and asks before destroying; destroying can't be undone.
