@@ -62,29 +62,34 @@ export function PaymentDetails({ appointment: a, locale }: { appointment: Appoin
 
   if (!deposit && !stats) return null;
   return (
-    <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 text-sm">
+    <div className="mt-5 flex flex-col gap-3 rounded-xl bg-ink-50 p-4 text-sm">
       {deposit && (
         <p>
-          <span className="text-slate-600">{t("appointment.deposit")}: </span>
+          <span className="text-ink-500">{t("appointment.deposit")}: </span>
           <span className="font-medium">{t(deposit.key, { amount: deposit.amount, time: deposit.time ?? "" })}</span>
         </p>
       )}
       {payments.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label={t("appointment.payment")}>
           {payments.map((p) => (
-            <li key={p.id} className="rounded-lg bg-slate-50 p-3">
+            <li key={p.id} className="rounded-lg border border-ink-100 bg-white p-3">
               <p>
                 <span className="font-medium">{t(`payments.status.${p.status}`)}</span>
-                <span className="text-slate-600"> · {money(p.amountMillimes)}</span>
+                <span className="text-ink-500"> · {money(p.amountMillimes)}</span>
               </p>
               {p.status === "pending" && (
-                <a className="break-all text-brand underline" href={p.link} target="_blank" rel="noreferrer noopener">
+                <a
+                  className="font-medium break-all text-brand underline underline-offset-2 hover:text-brand-dark"
+                  href={p.link}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
                   {t("appointment.paymentLink")}
                 </a>
               )}
               {p.status === "paid_late" && (
                 <div className="mt-2 flex flex-col gap-2">
-                  <p className="text-slate-700">{t("appointment.paidLateHint")}</p>
+                  <p className="text-ink-600">{t("appointment.paidLateHint")}</p>
                   {role === "owner" && (
                     <div>
                       <Button disabled={busy} onClick={() => void markRefunded(p.id)}>
@@ -100,7 +105,7 @@ export function PaymentDetails({ appointment: a, locale }: { appointment: Appoin
       )}
       {stats && (
         <p>
-          <span className="text-slate-600">{t("appointment.attendance")}: </span>
+          <span className="text-ink-500">{t("appointment.attendance")}: </span>
           <span className="font-medium">
             {t("appointment.attendanceSummary", { completed: stats.completed ?? 0, noShows: stats.noShows ?? 0 })}
           </span>
