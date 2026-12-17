@@ -1,7 +1,8 @@
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
-import { Button } from "./ui";
+import { SignOutIcon } from "./icons";
+import { Button, Logo } from "./ui";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 
 /**
@@ -13,15 +14,23 @@ export function OutsideHeader({ links }: { links: readonly { to: string; label: 
   const { signOut } = useAuth();
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <span className="text-xl font-bold text-brand">{t("app.name")}</span>
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <Logo className="text-2xl" />
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-2">
         {links.map((link) => (
-          <Link key={link.to} to={link.to} className="text-sm font-medium text-slate-700 underline">
+          <Link
+            key={link.to}
+            to={link.to}
+            className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
             {link.label}
           </Link>
         ))}
         <LanguageSwitcher />
-        <Button variant="ghost" onClick={() => void signOut()}>
+        <Button
+          variant="ghost"
+          icon={<SignOutIcon className="size-4 rtl:-scale-x-100" />}
+          onClick={() => void signOut()}
+        >
           {t("nav.signOut")}
         </Button>
       </span>
