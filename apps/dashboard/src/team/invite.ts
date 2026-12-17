@@ -5,12 +5,13 @@ export interface InviteRef {
 }
 
 /**
- * Invitation link. The secret token goes in the URL fragment (`#…`): browsers never send it to the server, so it
- * does not end up in Hosting logs or Referer headers.
+ * Invitation link to the app's `join` page; `app` is the app's root URL with a trailing slash (`appUrl` in
+ * lib/base.ts). The secret token goes in the URL fragment (`#…`): browsers never send it to the server, so it does
+ * not end up in Hosting logs or Referer headers.
  */
-export function inviteLink(origin: string, ref: InviteRef): string {
+export function inviteLink(app: string, ref: InviteRef): string {
   const params = new URLSearchParams({ b: ref.businessId, i: ref.invitationId, t: ref.token });
-  return `${origin}/join#${params.toString()}`;
+  return `${app}join#${params.toString()}`;
 }
 
 /** Parse the fragment of an invitation link, or null when a part is missing or malformed. */

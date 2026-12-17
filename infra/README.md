@@ -7,7 +7,7 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 - `firestore.rules`: Firestore security rules, deny by default: `waitlist` create-only from the landing page; members of a business read its documents under `businesses/{businessId}` (owners only for `auditLog`, nobody for `slotLocks`); no client writes there (writes go through the `api` function, ADR-0006)
 - `firestore.indexes.json`: composite indexes
 - `tests/waitlist.rules.test.mjs`, `tests/tenant.rules.test.mjs`, `tests/storage.rules.test.mjs`: rules tests for every collection on the Firestore emulator (Vitest)
-- `scripts/dev-config.mjs`: writes `firebase.dev.json` (git-ignored) for `pnpm dev`: `firebase.json` + the local emulators (Firestore, Auth, Functions) in each Hosting site's CSP
+- `scripts/dev-config.mjs`: writes `firebase.dev.json` (git-ignored) for `pnpm dev`: `firebase.json` + the local emulators (Firestore, Auth, Functions) in each Hosting site's CSP (`connect-src`, and the Auth emulator's helper iframe in `frame-src`)
 - `scripts/export-waitlist.mjs`: export `waitlist` to CSV
 - `scripts/link-whatsapp-number.mjs`: connect a WhatsApp phone number id to a business (routing for the webhook)
 - `scripts/smoke.mjs`, `scripts/smoke-checks.mjs`: read-only smoke tests of a deployed environment (`tests/smoke.test.mjs`)
@@ -24,17 +24,17 @@ pnpm dev          # functions watcher + emulators + dashboard dev server (see be
 pnpm test:rules   # rules tests (starts the Firestore emulator; needs Java 21+)
 ```
 
-| Emulator / server  | URL                                                                                                   |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| Emulator UI        | http://127.0.0.1:4000                                                                                 |
-| Hosting: landing   | http://127.0.0.1:5000                                                                                 |
-| Hosting: dashboard | http://127.0.0.1:5005 (serves `apps/dashboard/dist`: `pnpm --filter @rdvia/dashboard build:emulator`) |
-| Dashboard (Vite)   | http://127.0.0.1:5173                                                                                 |
-| Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health,whatsappWebhook,flouciWebhook,…}            |
-| Firestore / Auth   | 127.0.0.1:8080 / 127.0.0.1:9099                                                                       |
-| Cloud Tasks        | 127.0.0.1:9499 (queues `processInbound`, `processPayment`, `sendReminder`)                            |
-| Mock Graph API     | http://127.0.0.1:9988 (`pnpm --filter @rdvia/functions mock:graph`; prints the replies)               |
-| Mock Flouci        | http://127.0.0.1:9989 (`pnpm --filter @rdvia/functions mock:flouci`; checkout page with Pay / Fail)   |
+| Emulator / server  | URL                                                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Emulator UI        | http://127.0.0.1:4000                                                                                                                   |
+| Hosting: landing   | http://127.0.0.1:5000                                                                                                                   |
+| Hosting: dashboard | http://127.0.0.1:5000/app/ (the built app: `pnpm --filter @rdvia/dashboard build:emulator && pnpm --filter @rdvia/infra assemble-site`) |
+| Dashboard (Vite)   | http://127.0.0.1:5173/app/                                                                                                              |
+| Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health,whatsappWebhook,flouciWebhook,…}                                              |
+| Firestore / Auth   | 127.0.0.1:8080 / 127.0.0.1:9099                                                                                                         |
+| Cloud Tasks        | 127.0.0.1:9499 (queues `processInbound`, `processPayment`, `sendReminder`)                                                              |
+| Mock Graph API     | http://127.0.0.1:9988 (`pnpm --filter @rdvia/functions mock:graph`; prints the replies)                                                 |
+| Mock Flouci        | http://127.0.0.1:9989 (`pnpm --filter @rdvia/functions mock:flouci`; checkout page with Pay / Fail)                                     |
 
 The emulators use the `demo-rdvia` project ID, which never touches real Firebase resources.
 
@@ -42,12 +42,14 @@ The emulators use the `demo-rdvia` project ID, which never touches real Firebase
 
 `firebase.json` defines two Hosting targets, mapped to sites in `.firebaserc`:
 
-| Target      | Public dir            | `rdvia-b824f` (prod)         | `demo-rdvia` (emulators) |
-| ----------- | --------------------- | ---------------------------- | ------------------------ |
-| `landing`   | `apps/landing`        | `rdvia-b824f` (default site) | `demo-rdvia`             |
-| `dashboard` | `apps/dashboard/dist` | `rdvia-dashboard`            | `demo-rdvia-dashboard`   |
+| Target               | Public dir                         | `rdvia-b824f` (prod)         | `demo-rdvia` (emulators) |
+| -------------------- | ---------------------------------- | ---------------------------- | ------------------------ |
+| `landing`            | `apps/landing`                     | `rdvia-b824f` (default site) | `demo-rdvia`             |
+| `dashboard-redirect` | `infra/hosting/dashboard-redirect` | `rdvia-dashboard`            | `demo-rdvia-dashboard`   |
 
-Until the staging project exists, `rdvia-b824f` is also the team's test environment (ADR-0016): the landing workflows deploy the dashboard to the `rdvia-dashboard` site (a preview per pull request, live on `main`), built with `apps/dashboard/.env.production`. Creating the site, turning on sign-in and deploying the functions are manual steps: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy one site by hand, name it: `--only hosting:landing` or `--only hosting:dashboard`.
+One address for the whole product (ADR-0018): the `landing` site serves the landing page at `/` and the dashboard at `/app/`. Before each deploy, `infra/scripts/assemble-site.mjs` copies the dashboard build (`apps/dashboard/dist`, built with `base: "/app/"`) into `apps/landing/app/` (git-ignored). Each part keeps its own Content-Security-Policy: the app's rule matches `^/app(/.*)?$` and the landing page's rule matches every other path, so no path gets both (`tests/hosting-config.test.mjs`). `dashboard-redirect` only sends the first dashboard address (`rdvia-dashboard.web.app/…`) to `/app/…`; `pnpm dev` leaves it out.
+
+Until the staging project exists, `rdvia-b824f` is also the team's test environment (ADR-0016): the landing workflows deploy the dashboard with the landing page (a preview per pull request, live on `main`), built with `apps/dashboard/.env.production`. Creating the site, turning on sign-in and deploying the functions are manual steps: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy the site by hand, build and assemble the app first, then `--only hosting:landing`: a deploy without `apps/landing/app/` takes the dashboard offline.
 
 ## Environment variables
 
@@ -63,8 +65,8 @@ The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) a
 
 ## Deploy (CI/CD)
 
-- `.github/workflows/firebase-hosting-pr.yml`: on every PR, CI (`ci.yml`: format, lint, typecheck, checks, tests incl. Firestore rules, build), then Hosting **preview channels** of the `landing` and `dashboard` targets (they expire after 7 days; each URL is posted as a PR comment). Skipped for PRs from forks.
-- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then Hosting **live** for the `landing` target. It also deploys `firestore:rules` and the `dashboard` target to `FIREBASE_PROJECT_ID`, but only while `FUNCTIONS_PROD_PROJECT_ID` is unset (ADR-0016). Once the production pipeline is set up, both ship with the functions (below), so production rules and the dashboard never run ahead of production code.
+- `.github/workflows/firebase-hosting-pr.yml`: on every PR, CI (`ci.yml`: format, lint, typecheck, checks, tests incl. Firestore rules, build), then a Hosting **preview channel** of the `landing` target, with the dashboard at `/app/` (it expires after 7 days; the URL is posted as a PR comment). Skipped for PRs from forks.
+- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then `firestore:rules` and Hosting **live** for the `landing` target (landing page and dashboard) and the `dashboard-redirect` target, to `FIREBASE_PROJECT_ID`, only while `FUNCTIONS_PROD_PROJECT_ID` is unset (ADR-0016). Once the production pipeline is set up, the rules and the site ship with the functions (below), so production rules and the dashboard never run ahead of production code; the landing page then goes live with each production deploy.
 - Both stamp `?v=__VERSION__` in `apps/landing/index.html`, `script.js` and `firebase-client.js` with the commit SHA, so CSS/JS/SVG can be cached for a year (`immutable`) while `index.html` is `no-cache`.
 - Deploy jobs are skipped until `FIREBASE_PROJECT_ID` is set, so the tests still run before then.
 - `.github/workflows/deploy.yml`: the platform (functions, rules, indexes, Storage rules, dashboard) to staging, then to production on request, with smoke tests. See [Deploy pipeline](#deploy-pipeline).
@@ -105,7 +107,7 @@ Today only prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Creating
 
 - `functions`, `firestore:rules`, `firestore:indexes`;
 - `storage` when the environment variable `DEPLOY_STORAGE_RULES` is `true`. The default bucket must exist first (Phase 4 setup).
-- `hosting:dashboard` when `DASHBOARD_SITE` is set. The run maps the `dashboard` target to that site with `firebase target:apply`, so `.firebaserc` needs no entry per project.
+- `hosting:landing` (landing page and dashboard at `/app/`, ADR-0018) when `HOSTING_SITE` is set. The run maps the `landing` target to that site with `firebase target:apply`, so `.firebaserc` needs no entry per project. Set it in `production` when you set `FUNCTIONS_PROD_PROJECT_ID`: from then on the landing workflow no longer deploys the site.
 
 Targets:
 
@@ -118,7 +120,8 @@ After the deploy, `infra/scripts/smoke.mjs` checks the live endpoints. It tries 
 - the WhatsApp webhook refuses a wrong verify token and an unsigned POST;
 - the payment and voice endpoints refuse unsigned POSTs;
 - `api` refuses an anonymous command;
-- the dashboard is served with its CSP.
+- the dashboard is served with its CSP;
+- that CSP allows Google sign-in for this project: Google's script and the auth iframe of `<projectId>.firebaseapp.com` (ADR-0017). A project missing from the dashboard's `frame-src` in `firebase.json` fails here.
 
 The checks write nothing. Run them by hand with `pnpm --filter @rdvia/infra smoke -- --project <projectId>`, or against the emulator with `--base http://127.0.0.1:5001/demo-rdvia/europe-west1`.
 
@@ -134,12 +137,12 @@ The checks write nothing. Run them by hand with `pnpm --filter @rdvia/infra smok
 
 GitHub settings per environment (**Settings → Environments → staging / production**):
 
-| Kind     | Name                                                                                                                               | Value                                                                    |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Variable | `GCP_DEPLOY_SA`                                                                                                                    | that project's deploy service account email (no key: see below)          |
-| Variable | `DASHBOARD_SITE`                                                                                                                   | Hosting site id of the dashboard (e.g. `rdvia-staging-dashboard`)        |
-| Variable | `DEPLOY_STORAGE_RULES`                                                                                                             | `true` once the default Storage bucket exists                            |
-| Variable | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_APPCHECK_SITE_KEY` | the dashboard web app config (public, see `apps/dashboard/.env.example`) |
+| Kind     | Name                                                                                                                               | Value                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Variable | `GCP_DEPLOY_SA`                                                                                                                    | that project's deploy service account email (no key: see below)                 |
+| Variable | `HOSTING_SITE`                                                                                                                     | Hosting site id that serves the landing page and `/app/` (e.g. `rdvia-staging`) |
+| Variable | `DEPLOY_STORAGE_RULES`                                                                                                             | `true` once the default Storage bucket exists                                   |
+| Variable | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_APPCHECK_SITE_KEY` | the dashboard web app config (public, see `apps/dashboard/.env.example`)        |
 
 Repository variable (**Settings → Secrets and variables → Actions → Variables**): `GCP_WIF_PROVIDER`, the workload identity provider shared with `terraform.yml`.
 
@@ -236,7 +239,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
    firebase functions:secrets:set FLOUCI_PUBLIC_KEY --project <project>
    firebase functions:secrets:set FLOUCI_PRIVATE_KEY --project <project>
    ```
-   and in `services/functions/.env.<project>`: `PAYMENT_WEBHOOK_URL` (the deployed `flouciWebhook` URL), `PAYMENT_SUCCESS_URL` / `PAYMENT_FAIL_URL` (dashboard `/paid` and `/payment-failed`). Empty URLs keep deposits off. API reference: [docs.flouci.com](https://docs.flouci.com).
+   and in `services/functions/.env.<project>`: `PAYMENT_WEBHOOK_URL` (the deployed `flouciWebhook` URL), `PAYMENT_SUCCESS_URL` / `PAYMENT_FAIL_URL` (dashboard `/app/paid` and `/app/payment-failed`). Empty URLs keep deposits off. API reference: [docs.flouci.com](https://docs.flouci.com).
 3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). The TTL policy on `expireAt` for `paymentEvents` comes from Terraform (`infra/terraform`).
 4. **Cloud Scheduler.** Deploying `sweep` creates one Cloud Scheduler job (billed per job beyond the free allowance: [pricing](https://cloud.google.com/scheduler/pricing)).
 5. **App Check (dashboard).** Register the dashboard web app with the reCAPTCHA Enterprise provider ([guide](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)), set `VITE_APPCHECK_SITE_KEY` for its build, watch the App Check metrics, then set `APPCHECK_ENFORCE=true` in `services/functions/.env.<project>` and redeploy.

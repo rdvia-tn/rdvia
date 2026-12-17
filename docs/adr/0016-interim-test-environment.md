@@ -6,6 +6,8 @@ decision-makers: [Rdvia tech lead]
 
 # Interim test environment on the production project
 
+> Amended by [ADR-0018](0018-one-address.md): the dashboard is served at `/app/` of the landing page's site, and the `rdvia-dashboard` site only redirects there.
+
 ## Context and problem statement
 
 ADR-0013 deploys every merge to a staging project, then promotes to production by hand. The staging project does not exist yet (#19), and neither does the keyless deploy identity (#20). `deploy.yml` is skipped on every run, so the dashboard and the functions have never been deployed: the team can only test on the emulators, and UI checks (CONTRIBUTING.md, "Definition of done") can't be done on a real URL.

@@ -133,7 +133,7 @@ issues:
       - Fill `team:` in `scripts/github-project/tasks.yaml`, re-run the setup script to assign issues
       - Replace the lead fallbacks in `.github/CODEOWNERS`
       - Walk the team through `CONTRIBUTING.md`, the issue templates and the board flow
-      - Each person runs `pnpm install`, `pnpm dev` (dashboard http://127.0.0.1:5173) and `pnpm test`
+      - Each person runs `pnpm install`, `pnpm dev` (dashboard http://127.0.0.1:5173/app/) and `pnpm test`
     refs:
       - '`docs/status.md` §5 #16 (local env versions), §7 "This machine"'
       - "`README.md` Prerequisites"
@@ -176,7 +176,7 @@ issues:
       - A `production` environment with required reviewers gates the prod job.
     checklist:
       - Create the WIF pool, provider and deploy service accounts
-      - "Repository variables: `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `DASHBOARD_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`"
+      - "Repository variables: `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `HOSTING_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`"
       - "Repository secrets: `TFVARS`, `EXPO_TOKEN` (values never in issues)"
       - "`production` environment with required reviewers"
       - Trigger the first staging deploy and run the smoke tests
@@ -654,7 +654,7 @@ issues:
     doneWhen:
       - The dashboard loads from the staging Hosting site, signs in and calls `api` with App Check.
     checklist:
-      - "`DASHBOARD_SITE` and `VITE_*` variables (with the lead)"
+      - "`HOSTING_SITE` and `VITE_*` variables (with the lead)"
       - "`VITE_APPCHECK_SITE_KEY` (reCAPTCHA Enterprise)"
       - Hosting target for staging
     refs:

@@ -1,33 +1,27 @@
 # Runbook: the deployed test environment (`rdvia-b824f`)
 
-How to put the dashboard and its backend online on `rdvia-b824f`, keep them up to date, and test there. Why it lives on the production project for now: [ADR-0016](../adr/0016-interim-test-environment.md). It ends when the staging project exists (#19, #20, #43).
+How to put the dashboard and its backend online on `rdvia-b824f`, keep them up to date, and test there. The dashboard is served at `/app/` of the landing page's address ([ADR-0018](../adr/0018-one-address.md)). Why it lives on the production project for now: [ADR-0016](../adr/0016-interim-test-environment.md). It ends when the staging project exists (#19, #20, #43).
 
 **What deploys how**
 
 | Part                         | How                                                              | When                                       |
 | ---------------------------- | ---------------------------------------------------------------- | ------------------------------------------ |
-| Dashboard (live)             | `firebase-hosting-merge.yml`                                     | every merge to `main`                      |
-| Dashboard (preview)          | `firebase-hosting-pr.yml`, URL posted on the PR                  | every push to a PR                         |
+| Landing page + dashboard     | `firebase-hosting-merge.yml`                                     | every merge to `main`                      |
+| Preview of both              | `firebase-hosting-pr.yml`, URL posted on the PR                  | every push to a PR                         |
 | Firestore rules              | `firebase-hosting-merge.yml`                                     | every merge to `main`                      |
 | Functions, Firestore indexes | by hand, from your computer ([section 2](#2-deploy-the-backend)) | after a backend change is merged to `main` |
 
-- **Dashboard:** `https://rdvia-dashboard.web.app` (the `dashboard` target of `rdvia-b824f` in `.firebaserc`).
+- **Address:** `https://rdvia-b824f.web.app` (landing page, with a **Log in** button) and `https://rdvia-b824f.web.app/app/` (dashboard). One Hosting site, the `landing` target. The first address, `https://rdvia-dashboard.web.app`, redirects to `/app/`.
 - **Costs:** the project is on the Blaze plan. Functions, Secret Manager and Cloud Tasks are billed by use; at test volume this stays within or close to the free quotas ([pricing](https://firebase.google.com/pricing)).
 - **Data:** this is the production database. Use test emails and test phone numbers only, never real client data, and clean up ([section 4](#4-clean-up-test-data)).
 
 ## 1. One-time setup
 
-You need the Owner or Editor role on the Firebase project, and Node 24 with pnpm on your computer. On Windows, use WSL until #73 (functions build on Windows) is merged.
+You need the Owner or Editor role on the Firebase project, and Node 24 with pnpm: on your computer, or in [Cloud Shell](https://shell.cloud.google.com) with nothing to install locally.
 
-### 1.1 Create the dashboard Hosting site
+### 1.1 Hosting site
 
-Firebase console → **Hosting** → **Advanced** → **Add another site** → site id `rdvia-dashboard` ([multiple sites](https://firebase.google.com/docs/hosting/multisites)). Or from the repo:
-
-```bash
-pnpm --filter @rdvia/infra exec firebase hosting:sites:create rdvia-dashboard --project rdvia-b824f
-```
-
-If the id is taken, pick another one and change it in `.firebaserc` (`targets.rdvia-b824f.hosting.dashboard`) and in this file.
+Nothing to create: the landing page's site (`rdvia-b824f`, the project's default site) serves the dashboard at `/app/`. The `rdvia-dashboard` site, made for the first version, only redirects to it; keep it so old links still work.
 
 ### 1.2 Turn on sign-in
 
@@ -36,7 +30,7 @@ Firebase console → **Authentication** → **Get started** → **Sign-in method
 1. enable **Email/Password** ([docs](https://firebase.google.com/docs/auth/web/password-auth));
 2. enable **Google** and pick a support email ([docs](https://firebase.google.com/docs/auth/web/google-signin)).
 
-Then **Settings** → **Authorized domains**: add `rdvia-dashboard.web.app` if it isn't listed. Google sign-in only works from the domains in this list.
+Then **Settings** → **Authorized domains**: check that `rdvia-b824f.web.app` is listed (Firebase lists the project's default domains), and add it if not. Google sign-in only works from the domains in this list.
 
 ### 1.3 Sign in to the Firebase CLI
 
@@ -108,15 +102,13 @@ The parameters come from `services/functions/.env.rdvia-b824f`. The first deploy
 Check it:
 
 ```bash
-pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rdvia-dashboard.web.app/
+pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rdvia-b824f.web.app/app/
 ```
-
-The dashboard line of the smoke test passes only once the dashboard is live (merge of the first PR that deploys it).
 
 ## 3. Test
 
-- **Live:** open `https://rdvia-dashboard.web.app`, create an account with a test email and set up a test business.
-- **A PR:** open the dashboard preview URL posted on the PR. The preview is that PR's dashboard against the backend deployed from `main`: a PR that also changes the functions shows the new screens against the old backend until it is merged and section 2 is run again.
+- **Live:** open `https://rdvia-b824f.web.app`, click **Log in**, create an account with a test email and set up a test business.
+- **A PR:** open the preview URL posted on the PR and add `/app/` for the dashboard. The preview is that PR's dashboard against the backend deployed from `main`: a PR that also changes the functions shows the new screens against the old backend until it is merged and section 2 is run again.
 - **Google sign-in on a preview URL** needs the preview domain in Authentication → Settings → Authorized domains. The preview deploy tries to add it; the deploy account is Hosting-only, so it can't, and the run logs a warning. Add the domain by hand for the PRs where you test Google sign-in, or test it on the live site.
 
 Bugs go in a `type:bug` issue, with ids and blurred screenshots, never client data (CONTRIBUTING.md).
@@ -128,10 +120,10 @@ Bugs go in a `type:bug` issue, with ids and blurred screenshots, never client da
 
 ## 5. If something fails
 
-| What you see                                                 | Likely cause and fix                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The dashboard preview step fails on a PR with a missing site | Step 1.1 isn't done, or the site id differs from `.firebaserc`.                                                                                                                                                                                              |
-| Sign-up shows the generic error                              | Step 1.2 isn't done, or the web API key is restricted: Google Cloud console → APIs & Services → Credentials → the browser key must allow the dashboard domain and the Identity Toolkit API ([API keys](https://firebase.google.com/docs/projects/api-keys)). |
-| "Something went wrong. Please try again." on a save          | The functions aren't deployed (section 2), or they are older than the dashboard.                                                                                                                                                                             |
-| The deploy can't make a function public                      | An organization policy restricts who can be granted access ([domain restricted sharing](https://cloud.google.com/resource-manager/docs/organization-policy/restricting-domains)). The organization admin has to allow it for this project.                   |
-| The deploy asks for a parameter                              | A new parameter was added to the code: add it to `services/functions/.env.rdvia-b824f` (see `.env.example`).                                                                                                                                                 |
+| What you see                                        | Likely cause and fix                                                                                                                                                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/app/` shows "Page Not Found"                      | The deploy went out without the dashboard: check the "Put the app in the site at /app/" step of the workflow run.                                                                                                                                            |
+| Sign-up shows the generic error                     | Step 1.2 isn't done, or the web API key is restricted: Google Cloud console → APIs & Services → Credentials → the browser key must allow the dashboard domain and the Identity Toolkit API ([API keys](https://firebase.google.com/docs/projects/api-keys)). |
+| "Something went wrong. Please try again." on a save | The functions aren't deployed (section 2), or they are older than the dashboard.                                                                                                                                                                             |
+| The deploy can't make a function public             | An organization policy restricts who can be granted access ([domain restricted sharing](https://cloud.google.com/resource-manager/docs/organization-policy/restricting-domains)). The organization admin has to allow it for this project.                   |
+| The deploy asks for a parameter                     | A new parameter was added to the code: add it to `services/functions/.env.rdvia-b824f` (see `.env.example`).                                                                                                                                                 |

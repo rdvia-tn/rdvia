@@ -9,6 +9,7 @@ import { LoginPage } from "./auth/LoginPage";
 import { BusinessProvider, useBusiness } from "./business/BusinessProvider";
 import { Alert, Button, Spinner } from "./components/ui";
 import { Layout } from "./Layout";
+import { basePath } from "./lib/base";
 import { firebase } from "./lib/firebase";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { paymentOutcome, PaymentResultPage } from "./payments/PaymentResultPage";
@@ -19,7 +20,7 @@ import { TeamPage } from "./team/TeamPage";
 
 export function App() {
   const { t } = useTranslation();
-  const outcome = paymentOutcome(window.location.pathname);
+  const outcome = paymentOutcome(window.location.pathname, basePath);
   if (outcome) return <PaymentResultPage outcome={outcome} />;
   if (!firebase) {
     return (
@@ -30,7 +31,7 @@ export function App() {
   }
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={basePath}>
         <AuthGate />
       </BrowserRouter>
     </AuthProvider>
