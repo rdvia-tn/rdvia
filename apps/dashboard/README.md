@@ -12,6 +12,7 @@ pnpm dev
 
 - Dashboard (Vite, hot reload): http://127.0.0.1:5173/app/
 - Emulator UI: http://127.0.0.1:4000 (accounts, Firestore data, function logs)
+- Demo data: `pnpm --filter @rdvia/infra billing-demo && pnpm --filter @rdvia/infra demo-data`, then sign in as `owner@example.test` / `secret123`. You get a clinic with 3 staff members, today's appointments and WhatsApp conversations in French, Arabic and English, with made-up names and numbers.
 - Built dashboard on the Hosting emulator, with the production CSP: `pnpm --filter @rdvia/dashboard build:emulator && pnpm --filter @rdvia/infra assemble-site`, then http://127.0.0.1:5000/app/
 - Deployed test site (ADR-0016): https://rdvia-b824f.web.app/app/ from `main`, and a preview URL on each pull request (add `/app/`). The app is served under `/app/` of the landing page's site (ADR-0018): `base` in `vite.config.ts`, read through `src/lib/base.ts`. Setup and backend deploys: [`docs/runbooks/test-environment.md`](../../docs/runbooks/test-environment.md)
 
