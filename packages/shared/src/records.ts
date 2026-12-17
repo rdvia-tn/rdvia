@@ -1,3 +1,4 @@
+import type { InvoicePaymentMethod, InvoiceStatus, PlanId } from "./billing.js";
 import type { AppointmentStatus, BusinessType, Channel, Language, ReasonCategory, Role } from "./constants.js";
 import type { ConversationMode, HandoffReason, MessageDirection, OutboundStatus } from "./messaging.js";
 import type { PaymentProviderName, PaymentStatus } from "./payments.js";
@@ -35,6 +36,7 @@ import type {
  *   businesses/{businessId}/reminders/{appointmentId}_{offsetMin} (members read, server writes)
  *   businesses/{businessId}/payments/{paymentId}                (members read, server writes)
  *   businesses/{businessId}/calls/{sha256(whatsapp:callId)}     (members read, server writes)
+ *   businesses/{businessId}/invoices/{invoiceId}                (owners read, server writes: subscription invoices)
  *   whatsappNumbers/{phoneNumberId}                             (server only: WhatsApp number → business)
  *   webhookEvents/{sha256(provider event id)}                   (server only: idempotency + task payload)
  *   providerMessages/{sha256(wamid)}                            (server only: outbound wamid → message)
@@ -46,6 +48,7 @@ import type {
  *   pushEvents/{sha256(trigger event id)}                       (server only: push idempotency + task payload)
  *   pushTickets/{expo ticket id}                                (server only: receipts to check)
  *   rateLimits/{uid}_{bucket}_{windowStartSec}                  (server only: api rate-limit counters)
+ *   platformAdmins/{uid}                                        (server only: Rdvia operators, ADR-0015)
  *   waitlist/{e164}                                             (landing page, create only)
  */
 export const COLLECTIONS = {
@@ -76,6 +79,8 @@ export const COLLECTIONS = {
   pushEvents: "pushEvents",
   pushTickets: "pushTickets",
   rateLimits: "rateLimits",
+  invoices: "invoices",
+  platformAdmins: "platformAdmins",
   waitlist: "waitlist",
 } as const;
 
@@ -92,8 +97,72 @@ export interface BusinessRecord<T> {
   ownerUid: string;
   /** WhatsApp number connected by Rdvia (`infra/scripts/link-whatsapp-number.mjs`), or absent. */
   whatsapp?: { phoneNumberId: string; displayPhone: string } | null;
+  /** Plan, trial and paid period (ADR-0015). Set at creation; written only by the server. */
+  subscription?: SubscriptionRecord<T>;
   createdAt: T;
   updatedAt: T;
+}
+
+/** `businesses/{businessId}.subscription`. Status is derived from the dates (`subscriptionStatus` in billing.ts). */
+export interface SubscriptionRecord<T> {
+  plan: PlanId;
+  trialEndsAt: T;
+  /** End of the last paid period; null before the first payment. */
+  paidThrough: T | null;
+  /** max(trialEndsAt, paidThrough), kept for the sweep's query of businesses that need an invoice. */
+  coveredUntil: T;
+  /** The invoice waiting for payment, or null. At most one is open. */
+  openInvoiceId: string | null;
+  /** Invoices issued so far; the next invoice number is this plus one. */
+  invoiceCount: number;
+  updatedAt: T;
+}
+
+/**
+ * A request for payment of one monthly period (ADR-0015). Issued by the sweep before the period starts, paid outside
+ * Rdvia and recorded by an operator. The period is fixed when the payment is recorded (`nextPeriod`).
+ */
+export interface InvoiceRecord<T> {
+  /** Sequence number in the business (1, 2, …), shown as the invoice number. */
+  number: number;
+  plan: PlanId;
+  amountMillimes: number;
+  currency: "TND";
+  periodStart: T;
+  periodEnd: T;
+  status: InvoiceStatus;
+  /** Pay by this date to avoid the grace period: the end of what the business has. */
+  dueAt: T;
+  issuedAt: T;
+  paidAt: T | null;
+  /**
+   * How the money was received. Reference: the bank transfer or cheque number, or the gateway payment id for `online`;
+   * never card data. `recordedBy`: the operator's uid, or null when the gateway's verified status recorded it.
+   */
+  payment: { method: InvoicePaymentMethod; reference: string | null; recordedBy: string | null } | null;
+  /**
+   * The latest online checkout started by the owner (`billing.payOnline`), reused while open. Cleared when the amount
+   * changes or the invoice is voided. Absent on invoices issued before online payment.
+   */
+  checkout?: InvoiceCheckout<T> | null;
+  voidedAt: T | null;
+  createdAt: T;
+  updatedAt: T;
+}
+
+/** A gateway checkout page for an invoice. */
+export interface InvoiceCheckout<T> {
+  provider: PaymentProviderName;
+  providerPaymentId: string;
+  link: string;
+  amountMillimes: number;
+  expiresAt: T;
+}
+
+/** A Rdvia operator allowed to run the billing operator commands. Granted with infra/scripts/platform-admin.mjs. */
+export interface PlatformAdminRecord<T> {
+  email: string | null;
+  createdAt: T;
 }
 
 export interface MemberRecord<T> {
@@ -200,6 +269,8 @@ export interface PaymentRecord<T> {
 /** Server-only index from a gateway payment id to the business payment. */
 export interface PaymentRefRecord<T> {
   businessId: string;
+  /** `deposit` (absent on older refs): `paymentId` is a `payments` document. `invoice`: it is an invoice id. */
+  kind?: "deposit" | "invoice";
   paymentId: string;
   createdAt: T;
 }
@@ -218,7 +289,7 @@ export interface PaymentEventRecord<T> {
 }
 
 export interface AuditLogRecord<T> {
-  actor: { type: "member"; uid: string } | { type: "ai" } | { type: "system" };
+  actor: { type: "member"; uid: string } | { type: "operator"; uid: string } | { type: "ai" } | { type: "system" };
   action: string;
   target: { type: string; id: string };
   correlationId: string;

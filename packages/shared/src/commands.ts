@@ -12,6 +12,13 @@ import {
   weeklyHoursSchema,
 } from "./schemas.js";
 import { CONVERSATION_MODES, MAX_TEXT_LENGTH } from "./messaging.js";
+import {
+  BILLING_PAYMENT_METHODS,
+  MAX_TRIAL_EXTENSION_DAYS,
+  PLAN_IDS,
+  type InvoicePaymentMethod,
+  type PlanId,
+} from "./billing.js";
 import { notificationPrefsSchema, PUSH_PLATFORMS, pushLanguageSchema, pushTokenSchema } from "./push.js";
 
 const emailSchema = z
@@ -151,6 +158,34 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("device.unregister"), token: pushTokenSchema }).strict(),
   /** The caller's own notification preferences in this business. */
   z.object({ type: z.literal("member.setNotifications"), ...tenant, notifications: notificationPrefsSchema }).strict(),
+
+  /** Billing (ADR-0015). The owner chooses the plan: it applies now and to the open invoice, if any. */
+  z.object({ type: z.literal("billing.selectPlan"), ...tenant, plan: z.enum(PLAN_IDS) }).strict(),
+  /** The owner pays an open invoice online: returns the gateway's checkout page (ADR-0015, online payment). */
+  z.object({ type: z.literal("billing.payOnline"), ...tenant, invoiceId: idSchema }).strict(),
+  /**
+   * Operator commands (PLATFORM_ADMIN_COMMANDS): run by a Rdvia operator listed in `platformAdmins`, who is not a
+   * member of the business. Payments are received outside Rdvia (bank transfer, cash, cheque) and recorded here.
+   */
+  z.object({ type: z.literal("billing.get"), ...tenant }).strict(),
+  z
+    .object({
+      type: z.literal("billing.recordPayment"),
+      ...tenant,
+      invoiceId: idSchema,
+      method: z.enum(BILLING_PAYMENT_METHODS),
+      /** Bank transfer or cheque number. Never card data. */
+      reference: z.string().trim().min(1).max(80).nullable(),
+    })
+    .strict(),
+  z.object({ type: z.literal("billing.voidInvoice"), ...tenant, invoiceId: idSchema }).strict(),
+  z
+    .object({
+      type: z.literal("billing.extendTrial"),
+      ...tenant,
+      days: z.number().int().min(1).max(MAX_TRIAL_EXTENSION_DAYS),
+    })
+    .strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -174,7 +209,44 @@ export const OWNER_ONLY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType
   "business.delete",
   "call.recordingUrl",
   "payment.markRefunded",
+  "billing.selectPlan",
+  "billing.payOnline",
 ]);
+
+/**
+ * Commands only Rdvia operators may run (a `platformAdmins/{uid}` document), on any business. They are checked
+ * instead of the member role, never in addition to it.
+ */
+export const PLATFORM_ADMIN_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
+  "billing.get",
+  "billing.recordPayment",
+  "billing.voidInvoice",
+  "billing.extendTrial",
+]);
+
+/** A subscription in API responses (ISO times). */
+export interface SubscriptionView {
+  plan: PlanId;
+  trialEndsAt: string;
+  paidThrough: string | null;
+  coveredUntil: string;
+  openInvoiceId: string | null;
+}
+
+/** An invoice in API responses (ISO times). */
+export interface InvoiceView {
+  invoiceId: string;
+  number: number;
+  plan: PlanId;
+  amountMillimes: number;
+  status: "open" | "paid" | "void";
+  periodStart: string;
+  periodEnd: string;
+  dueAt: string;
+  issuedAt: string;
+  paidAt: string | null;
+  payment: { method: InvoicePaymentMethod; reference: string | null } | null;
+}
 
 export interface Slot {
   staffId: string;
@@ -221,6 +293,18 @@ export interface CommandResults {
   "device.register": { ok: true };
   "device.unregister": { ok: true };
   "member.setNotifications": { ok: true };
+  "billing.selectPlan": { ok: true };
+  /** Checkout page of the gateway, open until `expiresAt` (ISO). */
+  "billing.payOnline": { link: string; expiresAt: string };
+  "billing.get": {
+    business: { name: string; ownerUid: string };
+    subscription: SubscriptionView;
+    /** Most recent first (at most 24). */
+    invoices: InvoiceView[];
+  };
+  "billing.recordPayment": { ok: true; paidThrough: string };
+  "billing.voidInvoice": { ok: true };
+  "billing.extendTrial": { ok: true; trialEndsAt: string };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
@@ -251,5 +335,9 @@ export const DOMAIN_ERROR_CODES = [
   "owner_of_business",
   "confirmation_mismatch",
   "cannot_transfer",
+  /** The plan does not allow it (more members than the plan includes). */
+  "plan_limit",
+  /** The business has no subscription record (created before billing). */
+  "no_subscription",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

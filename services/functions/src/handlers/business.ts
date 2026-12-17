@@ -10,6 +10,7 @@ import {
   type WeeklyHours,
 } from "@rdvia/shared";
 import { audit } from "../audit.js";
+import { initialSubscription } from "../domain/billing.js";
 import type { Ctx } from "../deps.js";
 import { paths } from "../paths.js";
 
@@ -73,6 +74,7 @@ export async function createBusiness(
     settings: DEFAULT_BUSINESS_SETTINGS,
     onboarded: false,
     ownerUid: ctx.caller.uid,
+    subscription: initialSubscription(ctx.now()),
     createdAt: now,
     updatedAt: now,
   };

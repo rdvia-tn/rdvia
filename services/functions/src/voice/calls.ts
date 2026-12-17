@@ -9,6 +9,7 @@ import {
 } from "@rdvia/shared";
 import type { CallEvent } from "@rdvia/channels";
 import type { CallTask, Deps, DomainCtx } from "../deps.js";
+import { businessEntitlements } from "../domain/billing.js";
 import type { Logger } from "../log.js";
 import { errorMessage, isLastAttempt, RetryableError, writeDeadLetter, type TaskAttempt } from "../tasks.js";
 import { loadBusiness } from "../domain/schedule.js";
@@ -149,7 +150,8 @@ export async function handleCallEvent(
 
 /**
  * `forwardCall` task: one call event for the voice worker. `connect`: forward the SDP offer to the worker, or reject
- * the call through the Calls API when voice is off, no worker is configured or the worker is full. A failing worker
+ * the call through the Calls API when the subscription is suspended or the plan has no voice (ADR-0015), voice is
+ * off, no worker is configured or the worker is full. A failing worker
  * is retried; on the last attempt the call is rejected and a dead letter written, so it is never left ringing.
  * Safe to run more than once: only a call still ringing is forwarded or rejected (the worker accepts a repeated
  * connect for a call it runs). `terminate`: tell the worker to hang up, best effort.
@@ -190,7 +192,10 @@ export async function forwardCall(
     const business = await loadBusiness(p);
     const worker = ctx.voiceWorker();
     let reason: CallRejectReason | null = null;
+    const plan = businessEntitlements(business, ctx.now());
     if (!business.whatsapp?.phoneNumberId) reason = "not_linked";
+    else if (!plan.aiEnabled) reason = "ai_paused";
+    else if (!plan.features.voice) reason = "plan_excludes_voice";
     else if (!effectiveSettings(business.settings).voice.enabled) reason = "voice_disabled";
     else if (!worker) reason = "no_worker";
     else {

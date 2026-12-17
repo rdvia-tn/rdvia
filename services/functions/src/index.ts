@@ -13,6 +13,7 @@ import { DEFAULT_TIMEZONE, FUNCTIONS_REGION, RATE_LIMITS, type AppointmentRecord
 import type { Timestamp } from "firebase-admin/firestore";
 import type { CallTask, Deps, InboundTask, PaymentTask, PushTask, ReminderTask } from "./deps.js";
 import { dispatch } from "./dispatch.js";
+import { issueDueInvoices } from "./domain/billing.js";
 import { expireHolds } from "./domain/deposits.js";
 import { dispatchReminders, REMINDER_QUEUE, sendReminder as handleReminder } from "./domain/reminders.js";
 import { checkHealth } from "./health.js";
@@ -353,7 +354,8 @@ export const sendReminder = onTaskDispatched<ReminderTask>(
 );
 
 /**
- * Every 5 minutes (one Cloud Scheduler job): queue the reminders due soon and release deposit holds that ran out.
+ * Every 5 minutes (one Cloud Scheduler job): queue the reminders due soon, release deposit holds that ran out and
+ * issue the subscription invoices that are due (ADR-0015).
  * Each part is idempotent, so an overlapping or retried run does no harm.
  */
 export const sweep = onSchedule(
@@ -368,6 +370,7 @@ export const sweep = onSchedule(
     const log = createLogger({ correlationId });
     await dispatchReminders(deps, log);
     await expireHolds(deps, log, correlationId);
+    await issueDueInvoices(deps, log, correlationId);
     await checkPushReceipts(deps, log);
   },
 );
