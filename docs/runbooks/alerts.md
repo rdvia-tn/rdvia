@@ -24,6 +24,7 @@ A task ran out of retries; the queue is in the alert labels.
    - `sendReminder`: the reminder was not sent. If the appointment is still ahead, tell the business so they can call the client.
    - `processPayment`: the deposit outcome is unknown. Check the payment in the Flouci dashboard before doing anything with the booking.
    - `sendPush`: a push was lost. Nothing to do for the client; check the push provider status if it repeats.
+   - `forwardCall`: the voice worker didn't answer, so the call was rejected and the conversation flagged as a missed call for the team. Check the worker VM (`/health`) if it repeats.
 3. Provider outage (WhatsApp, Flouci, Expo, Anthropic)? Check their status pages, then wait it out. A code bug? Fix it, deploy, and replay the payload ids by hand if needed.
 
 ## Functions error rate (WARNING)

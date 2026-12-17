@@ -13,7 +13,7 @@ How to run WhatsApp calls (ADR-0011) on a project, staging first. Nothing below 
 
 ## 2. Secrets and functions parameters
 
-- **Shared secret.** `VOICE_SHARED_SECRET` signs requests between the functions and the worker. Create it **before** the next functions deploy, because `whatsappWebhook` now declares it:
+- **Shared secret.** `VOICE_SHARED_SECRET` signs requests between the functions and the worker. Create it **before** the next functions deploy, because `forwardCall` and `voiceAgent` declare it:
   ```bash
   openssl rand -hex 32 | firebase functions:secrets:set VOICE_SHARED_SECRET --data-file=- --project <project>
   ```

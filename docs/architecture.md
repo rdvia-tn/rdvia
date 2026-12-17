@@ -79,21 +79,21 @@ flowchart LR
 
 ## Repository layout
 
-| Path                           | What                                                                                                                                                                                                                                                         | Status                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
-| `apps/landing`                 | Static waitlist page, EN/FR/AR, vanilla HTML/CSS/JS, no build step                                                                                                                                                                                           | **Live**              |
-| `apps/dashboard`               | Owner web app: React + Vite + TS + Tailwind (logical properties, RTL) + i18next                                                                                                                                                                              | **Built** (Phase 1)   |
-| `apps/mobile`                  | Owner and staff app: Expo SDK 58 + Expo Router; today's agenda, inbox, handoff replies, push notifications, en/fr/ar RTL (ADR-0012)                                                                                                                          | **Built** (Phase 5)   |
-| `services/functions`           | Cloud Functions 2nd gen, Node 24, `europe-west1`: `api`, `health`, `whatsappWebhook`, `processInbound`, `flouciWebhook`, `processPayment`, `sendReminder`, `sweep`, `voiceAgent`, `pushOnAttention`, `pushOnBooking`, `sendPush` (ADR-0005, 0007, 0009-0012) | **Built** (Phase 1-5) |
-| `services/voice`               | Voice worker: Python 3.13, Pipecat, FastAPI; WhatsApp calls over WebRTC, Google STT/TTS, recordings; on a GCE VM (ADR-0011)                                                                                                                                  | **Built** (Phase 4)   |
-| `packages/shared`              | Domain constants, zod schemas, record shapes, command API                                                                                                                                                                                                    | **Built** (Phase 1)   |
-| `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                                                                                                                                                                                                      | **Built** (Phase 1)   |
-| `packages/agent`               | Receptionist agent: prompt, 7 tool contracts, tool loop, `LlmProvider` + Claude adapter, evals (ADR-0008)                                                                                                                                                    | **Built** (Phase 2)   |
-| `packages/channels`            | `ChannelProvider` + WhatsApp Cloud API adapter (signature, webhook parsing incl. calls, send, call actions); `PushProvider` + Expo Push Service adapter                                                                                                      | **Built** (Phase 2)   |
-| `packages/payments`            | `PaymentProvider` + Flouci adapter (v2 API, signed webhooks) (ADR-0010)                                                                                                                                                                                      | **Built** (Phase 3)   |
-| `packages/i18n`                | Translations (en, fr, ar) for the dashboard and the mobile app                                                                                                                                                                                               | **Built** (Phase 1)   |
-| `infra`                        | Firestore rules + tests, indexes, emulator config script, waitlist export, WhatsApp number linking, smoke tests; `infra/terraform`: monitoring, SLOs, alerts, Firestore PITR, backups and TTL (ADR-0013)                                                     | **Live**              |
-| `firebase.json`, `.firebaserc` | Firebase CLI config (repo root, see ADR-0003)                                                                                                                                                                                                                | **Live**              |
+| Path                           | What                                                                                                                                                                                                                                                                        | Status                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `apps/landing`                 | Static waitlist page, EN/FR/AR, vanilla HTML/CSS/JS, no build step                                                                                                                                                                                                          | **Live**              |
+| `apps/dashboard`               | Owner web app: React + Vite + TS + Tailwind (logical properties, RTL) + i18next                                                                                                                                                                                             | **Built** (Phase 1)   |
+| `apps/mobile`                  | Owner and staff app: Expo SDK 58 + Expo Router; today's agenda, inbox, handoff replies, push notifications, en/fr/ar RTL (ADR-0012)                                                                                                                                         | **Built** (Phase 5)   |
+| `services/functions`           | Cloud Functions 2nd gen, Node 24, `europe-west1`: `api`, `health`, `whatsappWebhook`, `processInbound`, `flouciWebhook`, `processPayment`, `sendReminder`, `sweep`, `forwardCall`, `voiceAgent`, `pushOnAttention`, `pushOnBooking`, `sendPush` (ADR-0005, 0007, 0009-0012) | **Built** (Phase 1-5) |
+| `services/voice`               | Voice worker: Python 3.13, Pipecat, FastAPI; WhatsApp calls over WebRTC, Google STT/TTS, recordings; on a GCE VM (ADR-0011)                                                                                                                                                 | **Built** (Phase 4)   |
+| `packages/shared`              | Domain constants, zod schemas, record shapes, command API                                                                                                                                                                                                                   | **Built** (Phase 1)   |
+| `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                                                                                                                                                                                                                     | **Built** (Phase 1)   |
+| `packages/agent`               | Receptionist agent: prompt, 7 tool contracts, tool loop, `LlmProvider` + Claude adapter, evals (ADR-0008)                                                                                                                                                                   | **Built** (Phase 2)   |
+| `packages/channels`            | `ChannelProvider` + WhatsApp Cloud API adapter (signature, webhook parsing incl. calls, send, call actions); `PushProvider` + Expo Push Service adapter                                                                                                                     | **Built** (Phase 2)   |
+| `packages/payments`            | `PaymentProvider` + Flouci adapter (v2 API, signed webhooks) (ADR-0010)                                                                                                                                                                                                     | **Built** (Phase 3)   |
+| `packages/i18n`                | Translations (en, fr, ar) for the dashboard and the mobile app                                                                                                                                                                                                              | **Built** (Phase 1)   |
+| `infra`                        | Firestore rules + tests, indexes, emulator config script, waitlist export, WhatsApp number linking, smoke tests; `infra/terraform`: monitoring, SLOs, alerts, Firestore PITR, backups and TTL (ADR-0013)                                                                    | **Live**              |
+| `firebase.json`, `.firebaserc` | Firebase CLI config (repo root, see ADR-0003)                                                                                                                                                                                                                               | **Live**              |
 
 Dependency direction: `apps/*` and `services/*` depend on `packages/*`; `packages/scheduling`, `packages/agent` and `packages/shared` never import Firebase or vendor SDKs (ADR-0004). Vendor SDKs live only in adapter folders.
 
@@ -141,15 +141,17 @@ sequenceDiagram
   participant M as Meta Calling API
   participant W as whatsappWebhook
   participant F as Firestore
+  participant Q as forwardCall (Cloud Tasks)
   participant V as Voice worker (VM)
   participant A as voiceAgent
 
   M->>W: calls webhook "connect" (SDP offer, signed)
   W->>F: calls/{id} ringing, voiceCalls/{id} (once per event)
-  alt voice off, no worker, or worker full/down
-    W->>M: reject → call rejected, conversation flagged "missed call"
+  W->>Q: enqueue (SDP offer), then 200 to Meta
+  alt voice off, no worker, worker full, or down after 3 attempts
+    Q->>M: reject → call rejected, conversation flagged "missed call"
   else
-    W->>V: POST /v1/calls/connect (HMAC)
+    Q->>V: POST /v1/calls/connect (HMAC)
     V->>A: session (language, greeting, recording)
     V->>M: pre_accept (SDP answer), WebRTC connects, accept
     V->>A: answered → calls/{id} answered
