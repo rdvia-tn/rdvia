@@ -43,6 +43,7 @@ Before writing or changing any code, do a skill check:
 2. If one or more fit the task, say which and why in one line, load them, and follow them during the implementation.
 3. If none fit, say "Skill check: none relevant" in one line and continue. Don't hunt for skills on trivial edits such as a typo or a rename.
 4. If the task is non-trivial and no installed skill covers it:
+   - Before searching for new skills, read docs/skills-log.md and skip anything already rejected.
    - Search without asking: the skills.sh leaderboard, then `npx skills find <query>`, then the web (WebSearch).
    - Vet each candidate: installs (prefer 1K+), source reputation, repo stars, the skills.sh audits (Snyk, Socket, Agent Trust Hub). Read its SKILL.md and every bundled script.
    - Reject skills that run shell or network commands, ask for API keys, use `@latest`, or conflict with this repo's pinning rules.
