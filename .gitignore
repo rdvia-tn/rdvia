@@ -8,6 +8,8 @@ firebase.dev.json
 .turbo/
 dist/
 coverage/
+# The built owner app, copied in for Hosting (infra/scripts/assemble-site.mjs, ADR-0018)
+apps/landing/app/
 *.tsbuildinfo
 
 # Local env overrides (real project config, never committed)

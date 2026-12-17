@@ -47,6 +47,31 @@ describe("smoke checks", () => {
     expect(f.calls.some((c) => c.url.startsWith(`${BASE}/health`))).toBe(true);
   });
 
+  it("checks that the dashboard allows the project's Google sign-in iframe", async () => {
+    const csp = `${GOOD_CSP}; script-src 'self' https://apis.google.com; frame-src https://demo.firebaseapp.com/__/auth/`;
+    const page = () =>
+      new Response("<html></html>", {
+        status: 200,
+        headers: { "content-security-policy": csp, "x-content-type-options": "nosniff" },
+      });
+    const run = (authDomain) =>
+      runSmokeChecks({
+        functionsBase: BASE,
+        dashboardUrl: "https://demo.web.app/",
+        authDomain,
+        fetch: fakeFetch({ "GET /": page }),
+      });
+
+    const sameProject = await run("demo.firebaseapp.com");
+    expect(sameProject).toHaveLength(8);
+    expect(sameProject.filter((r) => !r.ok)).toEqual([]);
+
+    const otherProject = (await run("staging.firebaseapp.com")).filter((r) => !r.ok);
+    expect(otherProject).toHaveLength(1);
+    expect(otherProject[0].name).toContain("Google sign-in");
+    expect(otherProject[0].detail).toContain("https://staging.firebaseapp.com/__/auth/");
+  });
+
   it("skips the dashboard check without a dashboard URL", async () => {
     const results = await runSmokeChecks({ functionsBase: BASE, fetch: fakeFetch() });
     expect(results).toHaveLength(6);

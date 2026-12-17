@@ -222,11 +222,12 @@ export async function recordPayment(
 const CHECKOUT_REUSE_MIN_MS = 5 * 60_000;
 
 /**
- * Where the owner lands after the gateway's checkout: the billing page of the dashboard, on the same host as the
- * deposit pages (PAYMENT_SUCCESS_URL), so no extra parameter is needed.
+ * Where the owner lands after the gateway's checkout: the billing page of the dashboard, next to the deposit pages
+ * (PAYMENT_SUCCESS_URL), so no extra parameter is needed. Resolved relative to that page, so the dashboard's path
+ * is kept (`https://host/app/paid` gives `https://host/app/billing`, ADR-0018).
  */
 export function billingReturnUrls(paymentSuccessUrl: string): { successUrl: string; failUrl: string } {
-  const base = new URL("/billing", paymentSuccessUrl);
+  const base = new URL("billing", paymentSuccessUrl);
   return { successUrl: `${base.href}?payment=success`, failUrl: `${base.href}?payment=failed` };
 }
 

@@ -2,10 +2,10 @@ import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { Card } from "../components/ui";
 
-/** Public pages the payment gateway redirects clients to (no sign-in). */
-export function paymentOutcome(pathname: string): "paid" | "failed" | null {
-  if (pathname === "/paid") return "paid";
-  if (pathname === "/payment-failed") return "failed";
+/** Public pages the payment gateway redirects clients to (no sign-in): `<base>/paid` and `<base>/payment-failed`. */
+export function paymentOutcome(pathname: string, base: string): "paid" | "failed" | null {
+  if (pathname === `${base}/paid`) return "paid";
+  if (pathname === `${base}/payment-failed`) return "failed";
   return null;
 }
 

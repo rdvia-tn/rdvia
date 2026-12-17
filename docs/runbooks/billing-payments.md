@@ -7,7 +7,7 @@ How to configure Flouci for Rdvia and how to test both ways a business pays its 
 
 The same Flouci app also takes client deposits (ADR-0010). Setting it up once covers both.
 
-Use `<project>` for the Firebase project id (staging first, then prod). **Ask the tech lead first** where marked.
+Use `<project>` for the Firebase project id. Until the staging project exists, the test environment is `rdvia-b824f`, with the dashboard at `https://rdvia-dashboard.web.app` (ADR-0016). Its backend is deployed by hand: follow `docs/runbooks/test-environment.md`. Wherever this page says staging, use that environment. **Ask the tech lead first** where marked.
 
 ## 1. Test locally (no Flouci account, no money)
 
@@ -75,10 +75,11 @@ The API facts below are those the code relies on, from Flouci's developer docume
    - `FLOUCI_BASE_URL=https://developers.flouci.com`
    - `PAYMENT_WEBHOOK_URL=https://europe-west1-<project>.cloudfunctions.net/flouciWebhook`: sent with each payment, so there is nothing to configure in Flouci's dashboard for it.
    - `PAYMENT_SUCCESS_URL=https://<dashboard-host>/paid` and `PAYMENT_FAIL_URL=https://<dashboard-host>/payment-failed`: client deposits return there. Owners paying invoices return to `https://<dashboard-host>/billing?payment=success|failed`, on the same host.
+   - On the test environment, `<dashboard-host>` is `rdvia-dashboard.web.app`, set in `services/functions/.env.rdvia-b824f`.
 
    With `PAYMENT_WEBHOOK_URL` or `PAYMENT_SUCCESS_URL` empty, online payment is off: "Pay online" answers "Online payment is not available right now", and the manual path still works.
 
-5. **Deploy** (staging through the `deploy.yml` workflow; prod: ask first). Check the readiness of the deployment:
+5. **Deploy.** On the test environment, deploy the functions and indexes by hand (`docs/runbooks/test-environment.md`, section 2). Once staging exists, `deploy.yml` deploys them. Prod: ask first. Then check the deployment:
    ```bash
    pnpm --filter @rdvia/infra smoke -- --project <project>
    ```
