@@ -1,0 +1,108 @@
+# Grant, revoke or list the Rdvia operator role (ADR-0015) on a deployed project, without a service-account key on
+# anyone's machine. Runs infra/scripts/platform-admin.mjs, the same command as the runbook
+# (docs/runbooks/billing-payments.md, section 5). Manual only, from main only. Configure first (infra/README.md →
+# "Operators (billing)"):
+# - repository variable GCP_WIF_PROVIDER (shared with deploy.yml and terraform.yml);
+# - in each GitHub environment (`staging`, `production`): variables GCP_PROJECT_ID (shared with terraform.yml) and
+#   GCP_OPERATOR_ADMIN_SA (a service account of that project with Firebase Authentication Admin and Cloud Datastore
+#   User, and nothing else).
+# Give `production` required reviewers: an operator can approve accounts and record payments for every business.
+# Without "confirm", grant and revoke only show the account they would change, as the command does without --yes.
+name: Platform admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment
+        type: choice
+        options: [staging, production]
+        default: staging
+      action:
+        description: What to do
+        type: choice
+        options: [list, grant, revoke]
+        default: list
+      email:
+        description: Account email (grant and revoke; the person signs up in the dashboard first)
+        type: string
+        required: false
+      confirm:
+        description: Make the change (otherwise grant and revoke only show the account)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # workload identity federation: no service-account key
+
+concurrency:
+  group: platform-admin-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  platform-admin:
+    # The script runs with an account that can change every user: only the reviewed code on main.
+    if: github.ref == 'refs/heads/main' && vars.GCP_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ inputs.target }}
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      OPERATOR_SA: ${{ vars.GCP_OPERATOR_ADMIN_SA }}
+      ACTION: ${{ inputs.action }}
+      EMAIL: ${{ inputs.email }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      # Inputs reach the shell only through env, never through ${{ }} in a script.
+      - name: Check the inputs and the identity
+        run: |
+          if [ -n "$EMAIL" ]; then echo "::add-mask::$EMAIL"; fi
+          test -n "$PROJECT_ID" || { echo "::error::Missing the GCP_PROJECT_ID variable in this environment"; exit 1; }
+          test -n "$OPERATOR_SA" || { echo "::error::Missing the GCP_OPERATOR_ADMIN_SA variable in this environment"; exit 1; }
+          case "$OPERATOR_SA" in
+            *"@$PROJECT_ID.iam.gserviceaccount.com") ;;
+            *) echo "::error::GCP_OPERATOR_ADMIN_SA must be a service account of $PROJECT_ID"; exit 1 ;;
+          esac
+          case "$ACTION" in
+            list) test -z "$EMAIL" || { echo "::error::list takes no email"; exit 1; } ;;
+            grant | revoke)
+              [[ "$EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]{2,}$ ]] || {
+                echo "::error::$ACTION needs the account's email"
+                exit 1
+              }
+              ;;
+            *) echo "::error::Unknown action"; exit 1 ;;
+          esac
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @rdvia/infra
+      # Short-lived credentials through workload identity federation (ADR-0014). The Admin SDK reads the
+      # external_account file the action writes through GOOGLE_APPLICATION_CREDENTIALS.
+      # https://github.com/google-github-actions/auth
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_OPERATOR_ADMIN_SA }}
+      - name: Run platform-admin
+        run: |
+          args=("$ACTION")
+          if [ "$ACTION" != list ]; then args+=("$EMAIL"); fi
+          args+=(--project "$PROJECT_ID")
+          if [ "$CONFIRM" = "true" ]; then args+=(--yes); fi
+          set +e
+          node infra/scripts/platform-admin.mjs "${args[@]}" > out.txt 2>&1
+          code=$?
+          set -e
+          cat out.txt
+          { echo "### platform-admin $ACTION on \`$PROJECT_ID\`"; echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # 2 without confirm: a dry run that showed the account, as asked.
+          if [ "$code" = 2 ] && [ "$CONFIRM" != "true" ]; then
+            echo "::notice::Nothing was changed. Run again with \"confirm\" checked to $ACTION."
+            exit 0
+          fi
+          exit "$code"
