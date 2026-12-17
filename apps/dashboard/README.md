@@ -46,7 +46,7 @@ An account created with Google has no password. On the Account page it confirms 
 
 ## Design
 
-One look for every page, the landing page's: teal accent, navy ink, Poppins headings on Inter text (Cairo in Arabic). Fonts are self-hosted (`@fontsource`), so no request leaves the site.
+One look for every page of the dashboard: teal accent, navy ink, Poppins headings on Inter text (Cairo in Arabic). Fonts are self-hosted (`@fontsource`), so no request leaves the site. The landing page shares the teal accent but has its own look (warm paper neutrals, IBM Plex Sans and IBM Plex Sans Arabic, in `apps/landing/style.css`); changing one doesn't change the other.
 
 - **Tokens** (`src/app.css`, Tailwind `@theme`): `brand-50…900` (teal), `ink-50…950` (navy, used for text, borders and dark surfaces), shadows (`shadow-card`, `shadow-lift`, `shadow-pop`) and the animations (`animate-fade-up`, `animate-pop`, `animate-drawer`…). Use `ink-*`, not `slate-*`.
 - **Components** (`src/components/ui.tsx`): `Button`, `IconButton`, `Segmented`, `TextField`, `SelectField`, `Switch`, `Card`, `CardHeader`, `PageHeader`, `Alert`, `Badge`, `Avatar`, `EmptyState`, `Modal`, `Spinner`, `Skeleton`. Icons are in `src/components/icons.tsx`. A new page starts with `PageHeader` and puts its content in `Card`s.
