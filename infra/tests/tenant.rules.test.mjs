@@ -27,6 +27,7 @@ const SERVER_ONLY_TOP_LEVEL = [
   "paymentRefs",
   "paymentEvents",
   "voiceCalls",
+  "voiceNonces",
   "pushDevices",
   "pushEvents",
   "pushTickets",

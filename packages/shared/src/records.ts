@@ -44,6 +44,7 @@ import type {
  *   paymentRefs/{sha256(provider:providerPaymentId)}            (server only: gateway payment → business payment)
  *   paymentEvents/{sha256(provider:eventId)}                    (server only: gateway webhook idempotency + task payload)
  *   voiceCalls/{sha256(whatsapp:callId)}                        (server only: call → business, for the voice worker)
+ *   voiceNonces/{sha256(signature v1)}                          (server only: voiceAgent replay protection, 10 min TTL)
  *   pushDevices/{sha256(expo push token)}                       (server only: device → signed-in user)
  *   pushEvents/{sha256(trigger event id)}                       (server only: push idempotency + task payload)
  *   pushTickets/{expo ticket id}                                (server only: receipts to check)
@@ -76,6 +77,7 @@ export const COLLECTIONS = {
   paymentEvents: "paymentEvents",
   calls: "calls",
   voiceCalls: "voiceCalls",
+  voiceNonces: "voiceNonces",
   pushDevices: "pushDevices",
   pushEvents: "pushEvents",
   pushTickets: "pushTickets",

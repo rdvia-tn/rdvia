@@ -28,6 +28,8 @@ import {
 
 const APP_SECRET = "test-app-secret";
 const VOICE_SECRET = "test-voice-secret";
+/** The worker re-signs each retry at least a second later (agent_client backoff), so a retry is never a replay. */
+const RETRY_DELAY_MS = 1000;
 const MIN = 60_000;
 
 type Call = CallRecord<Timestamp>;
@@ -224,6 +226,33 @@ describe("voiceAgent endpoint", () => {
     expect((await voice(s.d, { action: "session", callId: s.callId, businessId: "x" })).status).toBe(400);
   });
 
+  it("rejects a replayed signed request, but accepts the same body signed again a second later", async () => {
+    const s = await setup();
+    await s.connect();
+    const raw = Buffer.from(JSON.stringify({ action: "session", callId: s.callId }));
+    const signed = {
+      method: "POST",
+      rawBody: raw,
+      headers: { "x-rdvia-signature": signVoiceRequest(VOICE_SECRET, VOICE_AGENT_PATH, raw, s.d.now()) },
+    };
+    expect((await handleVoiceAgent(s.d, signed, VOICE_SECRET, silent, "t")).status).toBe(200);
+    expect(await handleVoiceAgent(s.d, signed, VOICE_SECRET, silent, "t")).toEqual({
+      status: 401,
+      body: { error: "replayed" },
+    });
+    // Verification accepts upper-case hex: changing the case of the same MAC is still a replay.
+    const upper = signed.headers["x-rdvia-signature"].replace(
+      /v1=(\w+)/,
+      (_, mac: string) => `v1=${mac.toUpperCase()}`,
+    );
+    expect(
+      await handleVoiceAgent(s.d, { ...signed, headers: { "x-rdvia-signature": upper } }, VOICE_SECRET, silent, "t"),
+    ).toEqual({ status: 401, body: { error: "replayed" } });
+    // A worker retry re-signs with a later timestamp: a new signature, so it goes through.
+    s.d.setNow(s.d.now() + RETRY_DELAY_MS);
+    expect((await voice(s.d, { action: "session", callId: s.callId })).status).toBe(200);
+  });
+
   it("answers the session with speech settings, greeting and recording notice", async () => {
     const s = await setup({ record: true });
     await s.connect();
@@ -243,6 +272,7 @@ describe("voiceAgent endpoint", () => {
     // Answered only once the worker reports that Meta accepted its answer.
     expect(await s.callDoc()).toMatchObject({ status: "ringing", recorded: true, answeredAt: null });
     expect(await voice(s.d, { action: "answered", callId: s.callId })).toEqual({ status: 200, body: { ok: true } });
+    s.d.setNow(s.d.now() + RETRY_DELAY_MS);
     expect(await voice(s.d, { action: "answered", callId: s.callId })).toEqual({ status: 200, body: { ok: true } });
     expect(await s.callDoc()).toMatchObject({ status: "answered" });
   });
@@ -275,6 +305,7 @@ describe("voiceAgent endpoint", () => {
 
     const turn = { action: "turn", callId: s.callId, seq: 1, text: "Bonjour, je voudrais un rendez-vous" };
     expect(await voice(s.d, turn)).toEqual({ status: 200, body: { reply: "Bien sûr, pour quel jour ?", end: false } });
+    s.d.setNow(s.d.now() + RETRY_DELAY_MS);
     expect(await voice(s.d, turn)).toEqual({ status: 200, body: { reply: "Bien sûr, pour quel jour ?", end: false } });
     expect(provider.requests).toHaveLength(1);
     expect(provider.requests[0]?.turnContext).toContain("WhatsApp voice call");
@@ -308,6 +339,7 @@ describe("voiceAgent endpoint", () => {
     expect((await voice(s.d, { action: "turn", callId: s.callId, seq: 1, text: "Allô" })).status).toBe(409);
     await answer(s);
     await s.terminate();
+    s.d.setNow(s.d.now() + RETRY_DELAY_MS);
     expect((await voice(s.d, { action: "turn", callId: s.callId, seq: 1, text: "Allô" })).status).toBe(409);
   });
 
