@@ -44,6 +44,16 @@ An account created with Google has no password. On the Account page it confirms 
 - Inbox replies go through `conversation.reply`; the UI explains the 24-hour window (`src/inbox/logic.ts`) but the server decides.
 - Invitation links carry the secret token in the URL fragment (`/join#b=…&i=…&t=…`), which browsers never send to the server.
 
+## Design
+
+One look for every page, the landing page's: teal accent, navy ink, Poppins headings on Inter text (Cairo in Arabic). Fonts are self-hosted (`@fontsource`), so no request leaves the site.
+
+- **Tokens** (`src/app.css`, Tailwind `@theme`): `brand-50…900` (teal), `ink-50…950` (navy, used for text, borders and dark surfaces), shadows (`shadow-card`, `shadow-lift`, `shadow-pop`) and the animations (`animate-fade-up`, `animate-pop`, `animate-drawer`…). Use `ink-*`, not `slate-*`.
+- **Components** (`src/components/ui.tsx`): `Button`, `IconButton`, `Segmented`, `TextField`, `SelectField`, `Switch`, `Card`, `CardHeader`, `PageHeader`, `Alert`, `Badge`, `Avatar`, `EmptyState`, `Modal`, `Spinner`, `Skeleton`. Icons are in `src/components/icons.tsx`. A new page starts with `PageHeader` and puts its content in `Card`s.
+- **Shell** (`src/Layout.tsx`): a side menu on wide screens, the same menu in a drawer on small ones. To add a page to the menu, add one line to `GROUPS`.
+- **Motion**: always behind `motion-safe:`; people who ask for reduced motion get none.
+- **Empty lists** use `EmptyState`: what goes here, and how to start. Messages use `Alert` (`tone`: error, warning, success, info).
+
 ## Conventions
 
 - RTL: use logical utilities only (`ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`, `text-start`, `border-s`…). `src/rtl.test.ts` fails on physical `left`/`right` classes.
