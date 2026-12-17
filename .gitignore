@@ -12,7 +12,9 @@ coverage/
 apps/landing/app/
 *.tsbuildinfo
 
-# Local env overrides (real project config, never committed)
+# Local env files (real values, never committed). Matches .env in every folder;
+# committed per-mode/per-project files (.env.production, .env.rdvia-b824f, .env.example) are not matched.
+.env
 .env.local
 .env.*.local
 # Functions emulator secrets (services/functions/.secret.local.example has the dev placeholders)
