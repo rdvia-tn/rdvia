@@ -1,6 +1,7 @@
 import { getStorage } from "firebase-admin/storage";
 import { OfflineProvider, type LlmProvider } from "@rdvia/agent";
 import { ClaudeProvider } from "@rdvia/agent/anthropic";
+import { GeminiProvider } from "@rdvia/agent/gemini";
 import { ExpoPushClient, WhatsAppCloudClient, type ChannelProvider, type PushProvider } from "@rdvia/channels";
 import { FlouciClient, type PaymentProvider } from "@rdvia/payments";
 import type { RecordingStore } from "./deps.js";
@@ -11,6 +12,7 @@ export interface ProviderConfig {
   graphBaseUrl: string;
   llmProvider: string;
   anthropicApiKey: string;
+  geminiApiKey: string;
   llmModel: string;
   llmEffort: string;
   flouciPublicKey: string;
@@ -33,20 +35,35 @@ export function createChannel(
 }
 
 /**
- * `LLM_PROVIDER=claude` (default) needs ANTHROPIC_API_KEY; without a key, or with `offline`, every conversation
- * is handed to the team so the pipeline can run locally without calling a model.
+ * `LLM_PROVIDER=claude` (default) needs ANTHROPIC_API_KEY; `gemini` (test data only, ADR-0021) needs GEMINI_API_KEY.
+ * Without a real key, or with `offline`, every conversation is handed to the team, so the pipeline can run locally
+ * without calling a model. Any other value is a configuration error.
  */
 export function createLlm(
-  c: Pick<ProviderConfig, "llmProvider" | "anthropicApiKey" | "llmModel" | "llmEffort">,
+  c: Pick<ProviderConfig, "llmProvider" | "anthropicApiKey" | "geminiApiKey" | "llmModel" | "llmEffort">,
 ): LlmProvider {
-  if (c.llmProvider === "offline" || !c.anthropicApiKey || c.anthropicApiKey.startsWith("dev-")) {
-    return new OfflineProvider();
+  const real = (key: string) => Boolean(key) && !key.startsWith("dev-");
+  const model = c.llmModel ? { model: c.llmModel } : {};
+  switch (c.llmProvider) {
+    case "offline":
+      return new OfflineProvider();
+    case "claude":
+      if (!real(c.anthropicApiKey)) return new OfflineProvider();
+      return new ClaudeProvider({
+        apiKey: c.anthropicApiKey,
+        ...model,
+        ...(isEffort(c.llmEffort) ? { effort: c.llmEffort } : {}),
+      });
+    case "gemini":
+      if (!real(c.geminiApiKey)) return new OfflineProvider();
+      return new GeminiProvider({
+        apiKey: c.geminiApiKey,
+        ...model,
+        ...(isEffort(c.llmEffort) && c.llmEffort !== "max" ? { effort: c.llmEffort } : {}),
+      });
+    default:
+      throw new Error(`Unknown LLM_PROVIDER "${c.llmProvider}": use claude, gemini or offline`);
   }
-  return new ClaudeProvider({
-    apiKey: c.anthropicApiKey,
-    ...(c.llmModel ? { model: c.llmModel } : {}),
-    ...(isEffort(c.llmEffort) ? { effort: c.llmEffort } : {}),
-  });
 }
 
 /** Flouci with the app's keys (TEST APP keys in development; the same host serves both). */
