@@ -24,10 +24,11 @@
       "source": "github/awesome-copilot",
       "sourceType": "github"
     },
-    "security-review": {
+    "sentry-security-review": {
       "commit": "c6bfe453920f579a497019f3b03e8adbf182c32d",
-      "computedHash": "4af8c6b37142b46cbbca40d5f5e6c505699b8785486a7306faf1b79dcce7ff47",
+      "computedHash": "c7b174dc1de58d7afa55d85593689d9beb488bda4f691a5c9285431cc7af6d0f",
       "installMode": "copy",
+      "skillName": "security-review",
       "skillPath": "skills/security-review/SKILL.md",
       "source": "getsentry/skills",
       "sourceType": "github"
