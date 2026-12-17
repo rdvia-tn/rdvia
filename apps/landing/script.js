@@ -77,19 +77,20 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
     return DEFAULT_LANG;
   }
 
-  // ----- Icons (simple line icons) -----
+  // ----- Icons (line icons, 24px grid, stroke set in CSS) -----
   const ICONS = [
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 14.5 14.5 9.5"/><path d="M11 6.5 12.8 4.7a4 4 0 0 1 5.7 5.7L16.7 12.2"/><path d="M13 17.5 11.2 19.3a4 4 0 0 1-5.7-5.7L7.3 11.8"/></svg>',
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 20.5l1.6-5.5A8.4 8.4 0 1 1 21 11.5Z"/><path d="M8.5 11.5h7M8.5 8.5h4.5"/></svg>',
     '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="m9 15 2.2 2.2L15.5 13"/></svg>'
   ];
+  const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 
   // ----- Rendering -----
   function render() {
     const t = I18N[lang];
 
     $("#chat-list").innerHTML = t.chat
-      .map((m) => `<li class="msg msg--${m.from === "bot" ? "bot" : "client"}">${esc(m.text)}</li>`)
+      .map((m) => `<li class="msg msg--${m.from === "bot" ? "bot" : "client"}"><span>${esc(m.text)}</span><time class="msg__t">${esc(m.time)}</time></li>`)
       .join("");
 
     $("#stats-list").innerHTML = t.stats
@@ -97,7 +98,12 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
       .join("");
 
     $("#steps-list").innerHTML = t.steps
-      .map((s, i) => `<li class="step"><div class="step__icon">${ICONS[i] || ICONS[0]}</div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></li>`)
+      .map((s, i) => `<li class="step"><span class="step__icon">${ICONS[i] || ICONS[0]}</span><div><h3>${esc(s.title)}</h3><p>${esc(s.text)}</p></div></li>`)
+      .join("");
+
+    $("#trust-list").innerHTML = t.trust
+      .split(" · ")
+      .map((item) => `<li>${CHECK}<span>${esc(item)}</span></li>`)
       .join("");
   }
 
