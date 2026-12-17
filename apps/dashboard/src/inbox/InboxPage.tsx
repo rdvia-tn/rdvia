@@ -5,7 +5,27 @@ import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Card, cx, Spinner } from "../components/ui";
+import {
+  AlertTriangleIcon,
+  ChatIcon,
+  ChevronLeftIcon,
+  HeadsetIcon,
+  PhoneIcon,
+  SendIcon,
+  SparklesIcon,
+} from "../components/icons";
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  cx,
+  EmptyState,
+  inputClass,
+  PageHeader,
+  Segmented,
+  Spinner,
+} from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
@@ -46,43 +66,45 @@ export function InboxPage() {
   const list = useLiveQuery<ConversationRecord<Timestamp>>(listQuery);
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("inbox.title")}</h1>
-      {!business.whatsapp && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          {t("inbox.notLinked")}
-        </p>
-      )}
-      <div className="grid gap-4 md:grid-cols-[20rem_1fr]">
+    <div className="flex flex-col gap-5">
+      <PageHeader icon={<ChatIcon className="size-5" />} title={t("inbox.title")} description={t("inbox.intro")} />
+      {!business.whatsapp && <Alert tone="warning">{t("inbox.notLinked")}</Alert>}
+      <div className="grid items-start gap-4 md:grid-cols-[21rem_1fr]">
         <section
           aria-label={t("inbox.list")}
-          className={cx("flex flex-col gap-2", conversationId ? "hidden md:flex" : "flex")}
+          className={cx(
+            "flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card",
+            conversationId ? "hidden md:flex" : "flex",
+          )}
         >
-          <div className="flex gap-1" role="group" aria-label={t("inbox.list")}>
-            <Button
-              variant={onlyAttention ? "ghost" : "secondary"}
-              aria-pressed={!onlyAttention}
-              onClick={() => {
-                setOnlyAttention(false);
+          <div className="border-b border-ink-100 p-2.5">
+            <Segmented
+              label={t("inbox.filter")}
+              value={onlyAttention ? "attention" : "all"}
+              onChange={(value) => {
+                setOnlyAttention(value === "attention");
               }}
-            >
-              {t("inbox.filterAll")}
-            </Button>
-            <Button
-              variant={onlyAttention ? "secondary" : "ghost"}
-              aria-pressed={onlyAttention}
-              onClick={() => {
-                setOnlyAttention(true);
-              }}
-            >
-              {t("inbox.filterAttention")}
-            </Button>
+              options={[
+                { value: "all", label: t("inbox.filterAll") },
+                { value: "attention", label: t("inbox.filterAttention") },
+              ]}
+            />
           </div>
-          {list.error && <Alert>{t("errors.generic")}</Alert>}
+          {list.error && (
+            <div className="p-3">
+              <Alert>{t("errors.generic")}</Alert>
+            </div>
+          )}
           {list.data === undefined ? (
             <Spinner />
           ) : list.data.length === 0 ? (
-            <p className="text-sm text-slate-600">{t("inbox.empty")}</p>
+            <EmptyState
+              compact
+              icon={<ChatIcon className="size-6" />}
+              title={t(onlyAttention ? "inbox.emptyAttentionTitle" : "inbox.emptyTitle")}
+            >
+              {t(onlyAttention ? "inbox.emptyAttention" : "inbox.empty")}
+            </EmptyState>
           ) : (
             <ConversationList items={list.data} selected={conversationId ?? null} timezone={business.timezone} />
           )}
@@ -91,9 +113,11 @@ export function InboxPage() {
           {conversationId ? (
             <Thread key={conversationId} conversationId={conversationId} />
           ) : (
-            <Card>
-              <p className="text-sm text-slate-600">{t("inbox.select")}</p>
-            </Card>
+            <div className="rounded-2xl border border-dashed border-ink-200 bg-white/60">
+              <EmptyState icon={<ChatIcon className="size-6" />} title={t("inbox.selectTitle")}>
+                {t("inbox.select")}
+              </EmptyState>
+            </div>
           )}
         </section>
       </div>
@@ -113,40 +137,53 @@ function ConversationList({
   const { t } = useTranslation();
   const locale = formatLocale(currentLanguage());
   return (
-    <ul className="flex flex-col divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
-      {items.map((c) => (
-        <li key={c.id}>
-          <Link
-            to={`/inbox/${c.id}`}
-            aria-current={c.id === selected ? "page" : undefined}
-            className={cx("flex flex-col gap-1 px-3 py-2.5 hover:bg-slate-50", c.id === selected && "bg-brand-soft")}
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className={cx("truncate text-sm", c.unreadCount > 0 ? "font-bold" : "font-medium")}>
-                {conversationTitle(c) ?? t("inbox.unknownClient")}
-              </span>
-              <span className="shrink-0 text-xs text-slate-500">
-                {formatStamp(c.lastMessageAt.toMillis(), timezone, locale)}
-              </span>
-            </span>
-            <span className="truncate text-xs text-slate-600" dir="auto">
-              {c.lastMessagePreview}
-            </span>
-            <span className="flex flex-wrap gap-1">
-              {c.needsAttention && (
-                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900">
-                  {t("inbox.needsAttention")}
-                </span>
+    <ul className="flex max-h-[70vh] flex-col divide-y divide-ink-100 overflow-y-auto">
+      {items.map((c) => {
+        const title = conversationTitle(c) ?? t("inbox.unknownClient");
+        return (
+          <li key={c.id}>
+            <Link
+              to={`/inbox/${c.id}`}
+              aria-current={c.id === selected ? "page" : undefined}
+              className={cx(
+                "relative flex gap-3 px-3.5 py-3 transition duration-150 hover:bg-ink-50",
+                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
+                c.id === selected && "bg-brand-50 hover:bg-brand-50",
               )}
-              {c.unreadCount > 0 && (
-                <span className="rounded bg-brand px-1.5 py-0.5 text-xs font-medium text-white">
-                  {t("inbox.unread", { count: c.unreadCount })}
-                </span>
+            >
+              {c.id === selected && (
+                <span aria-hidden className="absolute inset-y-2 start-0 w-1 rounded-e-full bg-brand" />
               )}
-            </span>
-          </Link>
-        </li>
-      ))}
+              <Avatar name={title} />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex items-center justify-between gap-2">
+                  <span
+                    className={cx("truncate text-sm text-ink-900", c.unreadCount > 0 ? "font-bold" : "font-medium")}
+                  >
+                    {title}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-ink-400">
+                    {formatStamp(c.lastMessageAt.toMillis(), timezone, locale)}
+                  </span>
+                </span>
+                <span className="truncate text-xs text-ink-500" dir="auto">
+                  {c.lastMessagePreview}
+                </span>
+                {(c.needsAttention || c.unreadCount > 0) && (
+                  <span className="flex flex-wrap gap-1">
+                    {c.needsAttention && (
+                      <Badge tone="warning" dot>
+                        {t("inbox.needsAttention")}
+                      </Badge>
+                    )}
+                    {c.unreadCount > 0 && <Badge tone="brand">{t("inbox.unread", { count: c.unreadCount })}</Badge>}
+                  </span>
+                )}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -188,6 +225,7 @@ function Thread({ conversationId }: { conversationId: string }) {
   if (conv.data === undefined) return <Spinner />;
   if (conv.data === null) return <Alert>{t("errors.domain.not_found")}</Alert>;
   const c = conv.data;
+  const title = conversationTitle(c) ?? t("inbox.unknownClient");
 
   async function setMode(mode: "ai" | "human") {
     setBusy(true);
@@ -202,56 +240,81 @@ function Thread({ conversationId }: { conversationId: string }) {
   }
 
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <Button
-            variant="ghost"
-            className="self-start md:hidden"
-            onClick={() => {
-              void navigate("/inbox");
-            }}
-          >
-            {t("inbox.back")}
-          </Button>
-          <h2 className="text-lg font-semibold">{conversationTitle(c) ?? t("inbox.unknownClient")}</h2>
-          {c.clientPhone && (
-            <span className="text-sm text-slate-600" dir="ltr">
-              {c.clientPhone}
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card">
+      <div className="flex flex-col gap-3 border-b border-ink-100 p-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ms-2 self-start md:hidden"
+          icon={<ChevronLeftIcon className="size-4 rtl:-scale-x-100" />}
+          onClick={() => {
+            void navigate("/inbox");
+          }}
+        >
+          {t("inbox.back")}
+        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Avatar name={title} size="lg" />
+          <div className="me-auto flex min-w-0 flex-col gap-1">
+            <h2 className="truncate text-lg font-semibold text-ink-900">{title}</h2>
+            {c.clientPhone && (
+              <span className="text-sm text-ink-500" dir="ltr">
+                {c.clientPhone}
+              </span>
+            )}
+            <span
+              className={cx(
+                "inline-flex items-center gap-1.5 self-start rounded-full px-2 py-0.5 text-xs font-medium ring-1",
+                "ring-inset",
+                c.mode === "ai"
+                  ? "bg-brand-50 text-brand-700 ring-brand-200"
+                  : "bg-indigo-50 text-indigo-800 ring-indigo-200",
+              )}
+            >
+              {c.mode === "ai" ? <SparklesIcon className="size-3.5" /> : <HeadsetIcon className="size-3.5" />}
+              {t(c.mode === "ai" ? "inbox.modeAi" : "inbox.modeHuman")}
             </span>
-          )}
-          <span className="text-xs text-slate-600">{t(c.mode === "ai" ? "inbox.modeAi" : "inbox.modeHuman")}</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
+          </div>
           {c.mode === "ai" ? (
-            <Button disabled={busy} onClick={() => void setMode("human")}>
+            <Button disabled={busy} icon={<HeadsetIcon className="size-4" />} onClick={() => void setMode("human")}>
               {t("inbox.takeOver")}
             </Button>
           ) : (
-            <Button disabled={busy} onClick={() => void setMode("ai")}>
+            <Button disabled={busy} icon={<SparklesIcon className="size-4" />} onClick={() => void setMode("ai")}>
               {t("inbox.handBack")}
             </Button>
           )}
         </div>
+        {c.needsAttention && (
+          <p
+            role="status"
+            className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+          >
+            <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
+            <span className="font-medium">
+              {t("inbox.needsAttention")}
+              {c.handoffReason ? ` · ${t(`inbox.reasons.${c.handoffReason}`)}` : ""}
+            </span>
+          </p>
+        )}
+        {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
+        {calls.data && calls.data.length > 0 && <CallList calls={calls.data} timezone={business.timezone} />}
       </div>
-      {c.needsAttention && (
-        <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          {t("inbox.needsAttention")}
-          {c.handoffReason ? ` · ${t(`inbox.reasons.${c.handoffReason}`)}` : ""}
-        </p>
-      )}
-      {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
-      {calls.data && calls.data.length > 0 && <CallList calls={calls.data} timezone={business.timezone} />}
-      <ol className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto rounded-lg bg-slate-50 p-3" aria-live="polite">
+      <ol
+        className="texture-chat flex max-h-[56vh] min-h-48 flex-col gap-2.5 overflow-y-auto bg-ink-50 p-4"
+        aria-live="polite"
+      >
         {messages.data === undefined && <Spinner />}
-        {messages.data?.length === 0 && <li className="text-sm text-slate-600">{t("inbox.noMessages")}</li>}
+        {messages.data?.length === 0 && <li className="m-auto text-sm text-ink-500">{t("inbox.noMessages")}</li>}
         {messages.data?.map((m) => (
           <MessageBubble key={m.id} message={m} timezone={business.timezone} locale={locale} />
         ))}
         <div ref={endRef} />
       </ol>
-      <ReplyBox conversation={c} />
-    </Card>
+      <div className="border-t border-ink-100 p-3">
+        <ReplyBox conversation={c} />
+      </div>
+    </div>
   );
 }
 
@@ -259,9 +322,12 @@ function CallList({ calls, timezone }: { calls: Call[]; timezone: string }) {
   const { t } = useTranslation();
   const locale = formatLocale(currentLanguage());
   return (
-    <section aria-label={t("inbox.calls.title")} className="flex flex-col gap-1">
-      <h3 className="text-sm font-semibold">{t("inbox.calls.title")}</h3>
-      <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200">
+    <section aria-label={t("inbox.calls.title")} className="flex flex-col gap-1.5">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-700">
+        <PhoneIcon className="size-4 text-ink-400" />
+        {t("inbox.calls.title")}
+      </h3>
+      <ul className="flex flex-col divide-y divide-ink-100 rounded-xl border border-ink-100 bg-ink-50/60">
         {calls.map((call) => (
           <CallRow key={call.id} call={call} timezone={timezone} locale={locale} />
         ))}
@@ -306,10 +372,10 @@ function CallRow({ call, timezone, locale }: { call: Call; timezone: string; loc
           <span className="font-medium">
             {t("inbox.calls.at", { time: formatStamp(call.startedAt.toMillis(), timezone, locale) })}
           </span>
-          <span className="text-slate-600"> · {details.join(" · ")}</span>
+          <span className="text-ink-500"> · {details.join(" · ")}</span>
         </span>
         {role === "owner" && call.recordingPath && url === null && (
-          <Button variant="ghost" disabled={busy} onClick={() => void play()}>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void play()}>
             {busy ? t("inbox.calls.loading") : t("inbox.calls.play")}
           </Button>
         )}
@@ -330,22 +396,32 @@ function MessageBubble({ message: m, timezone, locale }: { message: Message; tim
         ? `[${m.template?.name ?? ""}]`
         : (m.text ?? "");
   return (
-    <li className={cx("flex", inbound ? "justify-start" : "justify-end")}>
+    <li className={cx("flex motion-safe:animate-fade-in", inbound ? "justify-start" : "justify-end")}>
       <div
         className={cx(
-          "max-w-[85%] rounded-xl px-3 py-2 text-sm shadow-xs",
-          inbound ? "bg-white" : m.sender.type === "ai" ? "bg-brand-soft" : "bg-emerald-50",
-          m.status === "failed" && "border border-red-300",
+          "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-xs",
+          inbound
+            ? "rounded-ss-md bg-white text-ink-900 ring-1 ring-ink-100"
+            : m.sender.type === "ai"
+              ? "rounded-se-md bg-brand-100 text-brand-900"
+              : "rounded-se-md bg-indigo-100 text-indigo-950",
+          m.status === "failed" && "ring-2 ring-red-400",
         )}
       >
-        <p className="text-xs font-medium text-slate-600">
+        <p className="flex items-center gap-1 text-[11px] font-semibold tracking-wide uppercase opacity-70">
+          {m.sender.type === "ai" && <SparklesIcon className="size-3" />}
           {t(`inbox.senders.${m.sender.type}`)}
           {m.kind === "voice" && ` · ${t("inbox.voiceMessage")}`}
         </p>
         <p className={cx("break-words whitespace-pre-wrap", m.kind === "unsupported" && "italic")} dir="auto">
           {text}
         </p>
-        <p className="mt-1 text-end text-xs text-slate-500">
+        <p
+          className={cx(
+            "mt-1 text-end text-[11px]",
+            m.status === "failed" ? "font-semibold text-red-700" : "opacity-70",
+          )}
+        >
           {formatStamp(m.createdAt.toMillis(), timezone, locale)}
           {!inbound && ` · ${t(`inbox.messageStatus.${m.status}`)}`}
         </p>
@@ -387,8 +463,8 @@ function ReplyBox({ conversation }: { conversation: Conversation }) {
     }
   }
 
-  if (state.kind === "noRecipient") return <p className="text-sm text-slate-600">{t("errors.domain.no_recipient")}</p>;
-  if (state.kind === "closed") return <p className="text-sm text-slate-600">{t("inbox.windowClosed")}</p>;
+  if (state.kind === "noRecipient") return <Alert tone="info">{t("errors.domain.no_recipient")}</Alert>;
+  if (state.kind === "closed") return <Alert tone="info">{t("inbox.windowClosed")}</Alert>;
   return (
     <form className="flex flex-col gap-2" onSubmit={(e) => void send(e)}>
       <label htmlFor="reply" className="sr-only">
@@ -404,14 +480,19 @@ function ReplyBox({ conversation }: { conversation: Conversation }) {
         onChange={(e) => {
           setText(e.target.value);
         }}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-2 focus:outline-brand/30"
+        className={cx(inputClass(), "resize-y")}
       />
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-slate-600">
+        <span className="text-xs text-ink-500">
           {t("inbox.windowOpen", { time: formatStamp(state.closesAt, business.timezone, locale) })}
         </span>
-        <Button type="submit" variant="primary" disabled={busy || !text.trim()}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={busy || !text.trim()}
+          icon={<SendIcon className="size-4 rtl:-scale-x-100" />}
+        >
           {busy ? t("inbox.sending") : t("inbox.send")}
         </Button>
       </div>
