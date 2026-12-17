@@ -31,6 +31,8 @@ export const RATE_LIMITS: RateLimitPolicy = {
   "business.transferOwnership": { limit: 5, windowSec: 3600 },
   "business.delete": { limit: 5, windowSec: 3600 },
   "account.delete": { limit: 5, windowSec: 3600 },
+  /** Each new checkout is a gateway call (reused while open, so people rarely need more than one). */
+  "billing.payOnline": { limit: 20, windowSec: 3600 },
 };
 
 /**

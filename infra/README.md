@@ -172,6 +172,20 @@ pnpm --filter @rdvia/infra exec firebase deploy --only firestore:rules,hosting:l
 
 A manual deploy skips the `__VERSION__` stamping; prefer CI.
 
+## Operators (billing)
+
+Rdvia operators record subscription payments received outside Rdvia, cancel invoices and extend trials from the dashboard's `/operator` page (ADR-0015). Grant or revoke the role; it writes `platformAdmins/{uid}` and the `pa` claim:
+
+```bash
+# emulator
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-rdvia \
+  pnpm --filter @rdvia/infra platform-admin -- grant ops@example.test
+# real project (ask first)
+GOOGLE_APPLICATION_CREDENTIALS=… FIREBASE_PROJECT_ID=<project> pnpm --filter @rdvia/infra platform-admin -- grant <email> --yes
+```
+
+Deploy `infra/firestore.indexes.json` before the sweep runs: invoice issuing queries `businesses` on `subscription.openInvoiceId` + `subscription.coveredUntil`.
+
 ## Export sign-ups
 
 ```bash
@@ -229,7 +243,8 @@ Nothing below is automated: each step creates resources, costs money or touches 
 3. **Indexes and TTL.** `firebase deploy --only firestore:indexes` creates the collection-group indexes the sweep needs (`reminders: status, dueAt`; `appointments: status, deposit.holdUntil`). The TTL policy on `expireAt` for `paymentEvents` comes from Terraform (`infra/terraform`).
 4. **Cloud Scheduler.** Deploying `sweep` creates one Cloud Scheduler job (billed per job beyond the free allowance: [pricing](https://cloud.google.com/scheduler/pricing)).
 5. **App Check (dashboard).** Register the dashboard web app with the reCAPTCHA Enterprise provider ([guide](https://firebase.google.com/docs/app-check/web/recaptcha-enterprise-provider)), set `VITE_APPCHECK_SITE_KEY` for its build, watch the App Check metrics, then set `APPCHECK_ENFORCE=true` in `services/functions/.env.<project>` and redeploy.
-6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed` and on `deadLetters` from `sendReminder` / `processPayment`.
+6. **Monitoring**: alert on log entries `reminder failed`, `payment amount mismatch`, `payment task failed`, `invoice payment not applied` and on `deadLetters` from `sendReminder` / `processPayment`.
+7. **Billing online.** The same Flouci app takes owners' invoice payments (ADR-0015); they return to `/billing` on the `PAYMENT_SUCCESS_URL` host. Step by step, with tests: [billing payments runbook](../docs/runbooks/billing-payments.md).
 
 ## Voice calls setup (manual steps)
 

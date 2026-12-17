@@ -17,6 +17,7 @@ import { audit } from "../audit.js";
 import type { DomainCtx } from "../deps.js";
 import { DomainError } from "../errors.js";
 import { paths, type TenantPaths } from "../paths.js";
+import { businessEntitlements } from "./billing.js";
 import { cancelReminders, scheduleRemindersSafely } from "./reminders.js";
 import { isActive, loadBusiness, loadSchedule, loadService, policyFor } from "./schedule.js";
 
@@ -76,7 +77,10 @@ export async function book(ctx: DomainCtx, businessId: string, input: BookInput)
   const appointmentRef = p.appointments.doc(ctx.newId());
   const now = Timestamp.fromMillis(ctx.now());
   const settings = effectiveSettings(business.settings);
-  const amount = depositAmount(service.record.deposit, service.record.priceMillimes);
+  // Deposits are a plan feature (ADR-0015): on a plan without them, AI bookings are confirmed directly.
+  const amount = businessEntitlements(business, ctx.now()).features.deposits
+    ? depositAmount(service.record.deposit, service.record.priceMillimes)
+    : 0;
   const hold = needsDepositHold(input.createdBy, amount)
     ? { amountMillimes: amount, holdUntil: ctx.now() + settings.depositHoldMin * 60_000 }
     : null;

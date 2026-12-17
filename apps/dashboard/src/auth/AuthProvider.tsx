@@ -19,7 +19,13 @@ import { services } from "../lib/firebase";
 export type AuthState =
   | { status: "loading" }
   | { status: "signedOut" }
-  | { status: "signedIn"; user: User; roles: Readonly<Record<string, Role>> };
+  | {
+      status: "signedIn";
+      user: User;
+      roles: Readonly<Record<string, Role>>;
+      /** Rdvia operator (`pa` claim, ADR-0015): may open the operator billing page. The server checks again. */
+      platformAdmin: boolean;
+    };
 
 interface AuthContextValue {
   state: AuthState;
@@ -96,7 +102,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         void user.getIdTokenResult().then((token) => {
-          setState({ status: "signedIn", user, roles: rolesFromClaims(token.claims) });
+          setState({
+            status: "signedIn",
+            user,
+            roles: rolesFromClaims(token.claims),
+            platformAdmin: token.claims.pa === true,
+          });
         });
       }),
     [auth],

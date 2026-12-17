@@ -29,7 +29,8 @@ export function Button({
     <button
       type={type}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors",
+        "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition",
+        "enabled:active:scale-[0.98]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed",
         VARIANTS[variant],
         className,
@@ -172,7 +173,7 @@ export function Modal({ title, onClose, children }: { title: ReactNode; onClose:
       ref={ref}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="m-auto w-[min(36rem,calc(100%-2rem))] rounded-xl bg-white p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(36rem,calc(100%-2rem))] rounded-xl bg-white p-0 shadow-xl backdrop:bg-slate-900/40 motion-safe:animate-pop motion-safe:backdrop:animate-fade-in"
     >
       <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3">
         <h2 id={titleId} className="text-base font-semibold">
