@@ -25,7 +25,7 @@ Use `<project>` for the Firebase project id. Until the staging project exists, t
    pnpm --filter @rdvia/infra billing-demo
    ```
    It creates `owner@example.test` (owner of "Demo clinic", past due, invoice #2 open) and `ops@example.test` (a Rdvia operator), both with the password `secret123`.
-3. To try with your own business instead: sign up at http://127.0.0.1:5173 and create one. It starts on a 14-day trial with no invoice; the sweep issues one 7 days before the trial ends. The integration tests cover the sweep with a controlled clock (`services/functions/test/billing.test.ts`).
+3. To try with your own business instead: sign up at http://127.0.0.1:5173/app/, have the demo operator approve the account (step 8), and create one. It starts on a 14-day trial with no invoice; the sweep issues one 7 days before the trial ends. The integration tests cover the sweep with a controlled clock (`services/functions/test/billing.test.ts`).
 
 ### 1a. Online payment (mock Flouci)
 
@@ -43,7 +43,7 @@ What happened on the server: `billing.payOnline` → Flouci Generate Payment →
    FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 pnpm --filter @rdvia/infra platform-admin -- grant you@example.test --project demo-rdvia
    ```
    Then sign out and in again so the `pa` claim reaches the dashboard.
-9. An operator with no business lands on the Operator page; with a business, **Operator** is in the menu (or open http://127.0.0.1:5173/operator). Enter the business id (`billingDemo`) and click **Open**.
+9. An operator with no business lands on the Operator page; with a business, **Operator** is in the menu (or open http://127.0.0.1:5173/app/operator). Enter the business id (`billingDemo`) and click **Open**.
 10. On the open invoice, choose the method (bank transfer, cash, cheque or other), enter the reference (transfer or cheque number, never a card number), then click **Record payment** and confirm. The owner's page shows the invoice paid with that method.
 11. Also try **Extend** the trial, and **Cancel invoice**: the next `sweep` run issues a new one at the current plan.
 
