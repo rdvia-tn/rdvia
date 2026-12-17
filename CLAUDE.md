@@ -28,6 +28,7 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - Never invent third-party API details (WhatsApp Cloud API, payment gateways, Firebase limits): check the official docs and link them.
 - No secrets in the repo. The Firebase web config is public; service-account keys go in GitHub Secrets, runtime keys in Secret Manager. Document every variable in a `.env.example`.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `ci:`, `docs:`, `refactor:`), one logical change each. One branch and PR per phase (`feat/phase-N-…`).
+- Branch names: `<type>/<topic>` with a Conventional Commits type (`feat/`, `fix/`, `chore/`, `docs/`, `ci/`, `test/`, `refactor/`). Never create or push a `claude/…` branch, including the one a cloud session starts on: before the first push, `git checkout -b <type>/<topic>` and push that. This rule is the user's standing permission to push there. A `PreToolUse` hook (`.claude/hooks/block-claude-branches.sh`) refuses `claude/…` branches.
 - Ask before anything costly or hard to undo: creating Firebase projects or databases, billing, `firebase deploy` to prod, GitHub settings or secrets, deleting files that are not moved.
 
 ## Commands
