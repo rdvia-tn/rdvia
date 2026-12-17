@@ -2,6 +2,7 @@ import { formatLocale } from "@rdvia/i18n";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useLoadedBusiness } from "../business/BusinessProvider";
+import { AlertTriangleIcon, ClockIcon } from "../components/icons";
 import { cx } from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { bannerFor, businessEntitlements, formatDate } from "./logic";
@@ -28,17 +29,28 @@ export function BillingBanner() {
     <div
       role="status"
       className={cx(
-        "border-b px-4 py-2 text-sm motion-safe:animate-slide-down",
+        "border-b px-4 py-2.5 text-sm motion-safe:animate-slide-down",
         banner.kind === "suspended"
           ? "border-red-200 bg-red-50 text-red-900"
           : "border-amber-200 bg-amber-50 text-amber-900",
       )}
     >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1">
-        <span>{text}</span>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1.5 sm:px-2 lg:px-4">
+        {banner.kind === "trialEnding" ? (
+          <ClockIcon className="size-4.5 shrink-0" />
+        ) : (
+          <AlertTriangleIcon className="size-4.5 shrink-0" />
+        )}
+        <span className="me-auto font-medium">{text}</span>
         <Link
           to="/billing"
-          className="rounded-md font-semibold underline underline-offset-2 transition-colors hover:no-underline"
+          className={cx(
+            "rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs transition duration-200",
+            "hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2",
+            banner.kind === "suspended"
+              ? "bg-red-700 hover:bg-red-800 focus-visible:outline-red-700"
+              : "bg-amber-700 hover:bg-amber-800 focus-visible:outline-amber-700",
+          )}
         >
           {/* Something to pay: say so; otherwise point to the page. */}
           {banner.kind !== "trialEnding" && business.subscription?.openInvoiceId

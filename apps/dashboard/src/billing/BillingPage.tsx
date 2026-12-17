@@ -13,7 +13,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Card, cx, Modal } from "../components/ui";
+import { Alert, Button, Card, cx, Modal, PageHeader } from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
@@ -71,10 +71,7 @@ export function BillingPage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("billing.title")}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t("billing.intro")}</p>
-      </header>
+      <PageHeader icon={<CardIcon className="size-5" />} title={t("billing.title")} description={t("billing.intro")} />
       <PaymentResult />
       {!e || !sub ? (
         <Alert>{t("errors.domain.no_subscription")}</Alert>
@@ -191,7 +188,7 @@ function StatusCard({
       className={cx(
         "relative flex flex-col justify-between gap-6 overflow-hidden rounded-2xl p-6 text-white shadow-lg motion-safe:animate-fade-up",
         urgent
-          ? "bg-linear-to-br from-slate-800 via-slate-800 to-red-900"
+          ? "bg-linear-to-br from-ink-800 via-ink-800 to-red-900"
           : "bg-linear-to-br from-brand-dark via-brand to-teal-500",
         className,
       )}
@@ -267,16 +264,16 @@ function AmountDue({ invoice, urgent, pay, fmt }: { invoice: Invoice; urgent: bo
       style={stagger(1)}
       className={cx(
         "stagger flex flex-col gap-4 rounded-2xl border bg-white p-6 shadow-sm motion-safe:animate-fade-up lg:col-span-2",
-        urgent ? "border-amber-300 ring-4 ring-amber-100" : "border-slate-200",
+        urgent ? "border-amber-300 ring-4 ring-amber-100" : "border-ink-100",
       )}
     >
       <div>
-        <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{t("billing.due.title")}</p>
+        <p className="text-xs font-medium tracking-wide text-ink-400 uppercase">{t("billing.due.title")}</p>
         <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{amount}</p>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-500">
           {t("billing.due.invoice", { number: invoice.number, plan: t(`billing.plans.${invoice.plan}`) })}
         </p>
-        <p className={cx("text-sm font-medium", urgent ? "text-amber-800" : "text-slate-700")}>
+        <p className={cx("text-sm font-medium", urgent ? "text-amber-800" : "text-ink-600")}>
           {t("billing.due.dueOn", { date: fmt.date(invoice.dueAt.toMillis()) })}
         </p>
       </div>
@@ -301,8 +298,8 @@ function AmountDue({ invoice, urgent, pay, fmt }: { invoice: Invoice; urgent: bo
           </>
         )}
       </Button>
-      <p className="text-xs text-slate-500">{t("billing.due.secure")}</p>
-      <p className="text-xs text-slate-500">{t("billing.due.otherWays")}</p>
+      <p className="text-xs text-ink-400">{t("billing.due.secure")}</p>
+      <p className="text-xs text-ink-400">{t("billing.due.otherWays")}</p>
     </section>
   );
 }
@@ -344,7 +341,7 @@ function Plans({
     <section className="flex flex-col gap-4">
       <div>
         <h2 className="text-lg font-semibold">{t("billing.plansTitle")}</h2>
-        <p className="text-sm text-slate-600">{t("billing.plansIntro")}</p>
+        <p className="text-sm text-ink-500">{t("billing.plansIntro")}</p>
       </div>
       {changed && (
         <p
@@ -367,7 +364,7 @@ function Plans({
               className={cx(
                 "stagger relative flex flex-col gap-4 rounded-2xl border bg-white p-5 transition duration-200 motion-safe:animate-fade-up",
                 "hover:shadow-lg motion-safe:hover:-translate-y-1",
-                isCurrent ? "border-brand shadow-md ring-2 ring-brand/30" : "border-slate-200 shadow-sm",
+                isCurrent ? "border-brand shadow-md ring-2 ring-brand/30" : "border-ink-100 shadow-sm",
               )}
             >
               {popular && (
@@ -422,10 +419,10 @@ function Plans({
           }}
         >
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-ink-600">
               {t("billing.switchBody", { price: fmt.money(PLANS[asking].priceMillimes) })}
             </p>
-            {hasOpenInvoice && <p className="text-sm text-slate-700">{t("billing.switchOpenInvoice")}</p>}
+            {hasOpenInvoice && <p className="text-sm text-ink-600">{t("billing.switchOpenInvoice")}</p>}
             {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button
@@ -449,11 +446,11 @@ function Plans({
 
 function Feature({ on, children }: { on: boolean; children: ReactNode }) {
   return (
-    <li className={cx("flex items-start gap-2", on ? "text-slate-700" : "text-slate-400")}>
+    <li className={cx("flex items-start gap-2", on ? "text-ink-600" : "text-ink-300")}>
       <span
         className={cx(
           "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full",
-          on ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400",
+          on ? "bg-emerald-100 text-emerald-700" : "bg-ink-100 text-ink-300",
         )}
       >
         {on ? <CheckIcon className="size-3" /> : <XIcon className="size-3" />}
@@ -477,14 +474,14 @@ function WaysToPay() {
           <li
             key={w.title}
             style={stagger(i)}
-            className="stagger flex gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm motion-safe:animate-fade-up"
+            className="stagger flex gap-4 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm motion-safe:animate-fade-up"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark">
               {w.icon}
             </span>
             <div>
               <h3 className="font-semibold">{t(w.title)}</h3>
-              <p className="mt-1 text-sm text-slate-600">{t(w.body)}</p>
+              <p className="mt-1 text-sm text-ink-500">{t(w.body)}</p>
             </div>
           </li>
         ))}
@@ -496,7 +493,7 @@ function WaysToPay() {
 const INVOICE_STATUS_STYLE: Record<Invoice["status"], string> = {
   open: "bg-amber-100 text-amber-900 ring-amber-200",
   paid: "bg-emerald-100 text-emerald-900 ring-emerald-200",
-  void: "bg-slate-100 text-slate-600 ring-slate-200",
+  void: "bg-ink-100 text-ink-500 ring-ink-200",
 };
 
 function Invoices({ invoices, pay, fmt }: { invoices: Live<Invoice[]>; pay: Pay; fmt: Format }) {
@@ -509,26 +506,26 @@ function Invoices({ invoices, pay, fmt }: { invoices: Live<Invoice[]>; pay: Pay;
     body = (
       <div role="status" aria-label={t("app.loading")} className="flex flex-col gap-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />
+          <div key={i} className="h-10 animate-pulse rounded-lg bg-ink-100" />
         ))}
       </div>
     );
   } else if (list.length === 0) {
     body = (
       <div className="flex flex-col items-center gap-2 py-10 text-center motion-safe:animate-fade-in">
-        <span className="grid size-12 place-items-center rounded-full bg-slate-100 text-slate-500">
+        <span className="grid size-12 place-items-center rounded-full bg-ink-100 text-ink-400">
           <ReceiptIcon className="size-6" />
         </span>
         <p className="font-semibold">{t("billing.noInvoicesTitle")}</p>
-        <p className="max-w-sm text-sm text-slate-600">{t("billing.noInvoices", { days: INVOICE_LEAD_DAYS })}</p>
+        <p className="max-w-sm text-sm text-ink-500">{t("billing.noInvoices", { days: INVOICE_LEAD_DAYS })}</p>
       </div>
     );
   } else {
     body = (
       <div className="-mx-4 overflow-x-auto sm:mx-0">
         <table className="w-full min-w-xl text-start text-sm">
-          <thead className="text-xs text-slate-500">
-            <tr className="border-b border-slate-200">
+          <thead className="text-xs text-ink-400">
+            <tr className="border-b border-ink-100">
               <th className="px-4 py-2 text-start font-medium sm:ps-0">{t("billing.invoice.number")}</th>
               <th className="px-4 py-2 text-start font-medium">{t("billing.invoice.period")}</th>
               <th className="px-4 py-2 text-start font-medium">{t("billing.invoice.amount")}</th>
@@ -541,15 +538,15 @@ function Invoices({ invoices, pay, fmt }: { invoices: Live<Invoice[]>; pay: Pay;
               <tr
                 key={inv.id}
                 style={stagger(i)}
-                className="stagger border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50 motion-safe:animate-fade-in"
+                className="stagger border-b border-ink-100 transition-colors last:border-0 hover:bg-ink-50 motion-safe:animate-fade-in"
               >
                 <td className="px-4 py-3 font-semibold sm:ps-0">#{inv.number}</td>
-                <td className="px-4 py-3 text-slate-700">
+                <td className="px-4 py-3 text-ink-600">
                   {fmt.date(inv.periodStart.toMillis())} – {fmt.date(inv.periodEnd.toMillis())}
                 </td>
                 <td className="px-4 py-3">
                   <span className="font-medium tabular-nums">{fmt.money(inv.amountMillimes)}</span>
-                  <span className="text-slate-500"> · {t(`billing.plans.${inv.plan}`)}</span>
+                  <span className="text-ink-400"> · {t(`billing.plans.${inv.plan}`)}</span>
                 </td>
                 <td className="px-4 py-3">
                   <span
@@ -560,7 +557,7 @@ function Invoices({ invoices, pay, fmt }: { invoices: Live<Invoice[]>; pay: Pay;
                   >
                     {t(`billing.invoiceStatus.${inv.status}`)}
                   </span>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-ink-400">
                     {inv.status === "open" && t("billing.invoice.due", { date: fmt.date(inv.dueAt.toMillis()) })}
                     {inv.status === "paid" &&
                       inv.paidAt &&

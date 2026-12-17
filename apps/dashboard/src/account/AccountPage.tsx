@@ -4,7 +4,8 @@ import { useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Card, SelectField, Spinner, TextField } from "../components/ui";
+import { RefreshIcon, StoreIcon, TrashIcon, UserIcon } from "../components/icons";
+import { Alert, Button, Card, PageHeader, SelectField, Spinner, TextField, cx } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery } from "../lib/live";
@@ -25,9 +26,12 @@ export function AccountPage() {
   const isOwner = Boolean(businessId && business && role === "owner");
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("account.title")}</h1>
-      {email && <p className="text-sm text-slate-600">{t("account.signedInAs", { email })}</p>}
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <PageHeader
+        icon={<UserIcon className="size-5" />}
+        title={t("account.title")}
+        description={email ? t("account.signedInAs", { email }) : undefined}
+      />
       {isOwner && businessId && business && (
         <>
           <TransferCard businessId={businessId} businessName={business.name} />
@@ -83,7 +87,7 @@ function ErrorAlert({ error }: { error: Shown | null }) {
 function PasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useTranslation();
   const needsPassword = useNeedsPassword();
-  if (!needsPassword) return <p className="text-sm text-slate-600">{t("account.googleConfirm")}</p>;
+  if (!needsPassword) return <p className="text-sm text-ink-500">{t("account.googleConfirm")}</p>;
   return (
     <TextField
       label={t("account.password")}
@@ -99,11 +103,36 @@ function PasswordField({ value, onChange }: { value: string; onChange: (v: strin
   );
 }
 
-function ActionCard({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
+function ActionCard({
+  icon,
+  title,
+  intro,
+  danger = false,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  intro: ReactNode;
+  danger?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <Card>
-      <h2 className="mb-1 font-semibold">{title}</h2>
-      <p className="mb-4 text-sm text-slate-600">{intro}</p>
+    <Card tone={danger ? "danger" : "default"}>
+      <div className="mb-4 flex items-start gap-3">
+        <span
+          aria-hidden
+          className={cx(
+            "grid size-10 shrink-0 place-items-center rounded-xl",
+            danger ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand",
+          )}
+        >
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-ink-900">{title}</h2>
+          <p className="mt-0.5 text-sm text-ink-500">{intro}</p>
+        </div>
+      </div>
       {children}
     </Card>
   );
@@ -136,11 +165,15 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
   }
 
   return (
-    <ActionCard title={t("account.transferTitle")} intro={t("account.transferIntro")}>
+    <ActionCard
+      icon={<RefreshIcon className="size-5" />}
+      title={t("account.transferTitle")}
+      intro={t("account.transferIntro")}
+    >
       {members.data === undefined ? (
         <Spinner />
       ) : staff.length === 0 ? (
-        <p className="text-sm text-slate-600">{t("account.transferNone")}</p>
+        <Alert tone="info">{t("account.transferNone")}</Alert>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <ErrorAlert error={error} />
@@ -188,6 +221,8 @@ function DeleteBusinessCard({ businessId, businessName }: { businessId: string; 
 
   return (
     <ActionCard
+      danger
+      icon={<StoreIcon className="size-5" />}
       title={t("account.deleteBusinessTitle")}
       intro={t("account.deleteBusinessIntro", { business: businessName })}
     >
@@ -235,9 +270,14 @@ function DeleteAccountCard({ ownsBusiness }: { ownsBusiness: boolean }) {
   }
 
   return (
-    <ActionCard title={t("account.deleteAccountTitle")} intro={t("account.deleteAccountIntro")}>
+    <ActionCard
+      danger
+      icon={<TrashIcon className="size-5" />}
+      title={t("account.deleteAccountTitle")}
+      intro={t("account.deleteAccountIntro")}
+    >
       {ownsBusiness ? (
-        <p className="text-sm font-medium text-slate-800">{t("account.deleteAccountOwner")}</p>
+        <Alert tone="info">{t("account.deleteAccountOwner")}</Alert>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <ErrorAlert error={error} />

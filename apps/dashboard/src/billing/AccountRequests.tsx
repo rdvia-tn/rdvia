@@ -2,7 +2,8 @@ import { formatLocale } from "@rdvia/i18n";
 import { DEFAULT_TIMEZONE, type AccountRequestView } from "@rdvia/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Card, Spinner } from "../components/ui";
+import { CheckIcon, RefreshIcon, UserIcon } from "../components/icons";
+import { Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, Spinner } from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { formatDate } from "./logic";
@@ -59,39 +60,46 @@ export function AccountRequests() {
 
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">{t("accountRequests.title")}</h2>
-          <p className="text-sm text-slate-600">{t("accountRequests.intro")}</p>
-        </div>
-        <Button
-          disabled={busy}
-          onClick={() => {
-            void act(() => Promise.resolve(null));
-          }}
-        >
-          {t("accountRequests.refresh")}
-        </Button>
-      </div>
+      <CardHeader
+        icon={<UserIcon className="size-4.5" />}
+        title={
+          <span className="inline-flex items-center gap-2">
+            {t("accountRequests.title")}
+            {requests !== null && requests.length > 0 && <Badge tone="warning">{requests.length}</Badge>}
+          </span>
+        }
+        hint={t("accountRequests.intro")}
+        actions={
+          <Button
+            size="sm"
+            icon={<RefreshIcon className="size-4" />}
+            disabled={busy}
+            onClick={() => {
+              void act(() => Promise.resolve(null));
+            }}
+          >
+            {t("accountRequests.refresh")}
+          </Button>
+        }
+      />
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
-      {notice && (
-        <p role="status" className="text-sm text-emerald-800">
-          {notice}
-        </p>
-      )}
+      {notice && <Alert tone="success">{notice}</Alert>}
       {requests === null ? (
         !error && <Spinner />
       ) : requests.length === 0 ? (
-        <p className="text-sm text-slate-600">{t("accountRequests.empty")}</p>
+        <EmptyState compact icon={<CheckIcon className="size-6" />} title={t("accountRequests.emptyTitle")}>
+          {t("accountRequests.empty")}
+        </EmptyState>
       ) : (
-        <ul className="divide-y divide-slate-200">
+        <ul className="divide-y divide-ink-100">
           {requests.map((r) => (
-            <li key={r.uid} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <p className="truncate font-medium" dir="ltr">
-                  {r.email ?? t("accountRequests.noEmail")}
+            <li key={r.uid} className="flex flex-wrap items-center gap-3 py-3 last:pb-0">
+              <Avatar name={r.email ?? "?"} />
+              <div className="me-auto min-w-0">
+                <p className="truncate font-medium text-ink-900">
+                  <bdi dir={r.email ? "ltr" : undefined}>{r.email ?? t("accountRequests.noEmail")}</bdi>
                 </p>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-ink-500">
                   {r.providers.map((p) => providerLabel(p, t)).join(" · ")}
                   {r.providers.length > 0 && " · "}
                   {t("accountRequests.requestedAt", {
@@ -102,6 +110,8 @@ export function AccountRequests() {
               <div className="flex gap-2">
                 <Button
                   variant="primary"
+                  size="sm"
+                  icon={<CheckIcon className="size-4" />}
                   disabled={busy}
                   onClick={() => {
                     decide(r, "approve");
@@ -110,6 +120,8 @@ export function AccountRequests() {
                   {t("accountRequests.approve")}
                 </Button>
                 <Button
+                  variant="danger"
+                  size="sm"
                   disabled={busy}
                   onClick={() => {
                     decide(r, "reject");
