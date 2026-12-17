@@ -51,18 +51,20 @@ jobs:
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       OPERATOR_SA: ${{ vars.GCP_OPERATOR_ADMIN_SA }}
       ACTION: ${{ inputs.action }}
-      EMAIL: ${{ inputs.email }}
       CONFIRM: ${{ inputs.confirm }}
     steps:
-      # Inputs reach the shell only through env, never through ${{ }} in a script.
+      # Inputs reach the shell only through env or the event file, never through ${{ }} in a script.
+      # The email is not in `env:`: the runner prints a step's env in the log before any ::add-mask:: in it runs.
+      # Read it from the event file, mask it, then hand it to later steps, whose env is printed masked.
       - name: Check the inputs and the identity
         run: |
+          EMAIL=$(jq -r '.inputs.email // ""' "$GITHUB_EVENT_PATH")
           if [ -n "$EMAIL" ]; then echo "::add-mask::$EMAIL"; fi
           test -n "$PROJECT_ID" || { echo "::error::Missing the GCP_PROJECT_ID variable in this environment"; exit 1; }
           test -n "$OPERATOR_SA" || { echo "::error::Missing the GCP_OPERATOR_ADMIN_SA variable in this environment"; exit 1; }
           case "$OPERATOR_SA" in
             *"@$PROJECT_ID.iam.gserviceaccount.com") ;;
-            *) echo "::error::GCP_OPERATOR_ADMIN_SA must be a service account of $PROJECT_ID"; exit 1 ;;
+            *) echo "::error::GCP_OPERATOR_ADMIN_SA must be exactly a service account email of $PROJECT_ID (no space or extra line)"; exit 1 ;;
           esac
           case "$ACTION" in
             list) test -z "$EMAIL" || { echo "::error::list takes no email"; exit 1; } ;;
@@ -74,6 +76,8 @@ jobs:
               ;;
             *) echo "::error::Unknown action"; exit 1 ;;
           esac
+          # Validated above: no whitespace or newline, so it cannot add another variable.
+          if [ -n "$EMAIL" ]; then echo "EMAIL=$EMAIL" >> "$GITHUB_ENV"; fi
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
       - uses: actions/setup-node@v7
