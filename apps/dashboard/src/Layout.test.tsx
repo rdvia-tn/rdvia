@@ -5,12 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "./Layout";
 
 const mocks = vi.hoisted(() => ({
-  auth: { platformAdmin: false, signOut: vi.fn(() => Promise.resolve()) },
+  auth: { platformAdmin: false, displayName: null as string | null, signOut: vi.fn(() => Promise.resolve()) },
   role: "owner",
 }));
 vi.mock("./auth/AuthProvider", () => ({
   useAuth: () => ({
-    state: { status: "signedIn", user: { email: "amina@example.tn" }, platformAdmin: mocks.auth.platformAdmin },
+    state: {
+      status: "signedIn",
+      user: { email: "amina@example.tn", displayName: mocks.auth.displayName },
+      platformAdmin: mocks.auth.platformAdmin,
+    },
     signOut: mocks.auth.signOut,
   }),
 }));
@@ -26,6 +30,7 @@ function open(path = "/agenda") {
         <Route element={<Layout />}>
           <Route path="/agenda" element={<h1>agenda page</h1>} />
           <Route path="/inbox" element={<h1>inbox page</h1>} />
+          <Route path="/profile" element={<h1>profile page</h1>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -41,6 +46,7 @@ describe("Layout", () => {
   beforeEach(() => {
     mocks.role = "owner";
     mocks.auth.platformAdmin = false;
+    mocks.auth.displayName = null;
     mocks.auth.signOut.mockClear();
   });
 
@@ -56,6 +62,7 @@ describe("Layout", () => {
       "Calls",
       "Users",
       "Plan & billing",
+      "Profile",
       "Account",
     ]);
     for (const group of ["Every day", "Settings", "Management"]) {
@@ -64,10 +71,10 @@ describe("Layout", () => {
     expect(within(menu()).getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("gives a staff member the daily pages and the account only", () => {
+  it("gives a staff member the daily pages, the profile and the account only", () => {
     mocks.role = "staff";
     open();
-    expect(linkNames()).toEqual(["Agenda", "Inbox", "Account"]);
+    expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account"]);
     expect(within(menu()).queryByText("Settings")).not.toBeInTheDocument();
   });
 
@@ -75,7 +82,7 @@ describe("Layout", () => {
     mocks.role = "staff";
     mocks.auth.platformAdmin = true;
     open();
-    expect(linkNames()).toEqual(["Agenda", "Inbox", "Account", "Operator"]);
+    expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account", "Operator"]);
   });
 
   it("says which business and which account are open, and signs out", async () => {
@@ -86,6 +93,14 @@ describe("Layout", () => {
     expect(screen.getByText("Owner")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(mocks.auth.signOut).toHaveBeenCalledOnce();
+  });
+
+  it("shows the person's name once they gave one, and opens the profile from it", async () => {
+    mocks.auth.displayName = "Amina Trabelsi";
+    open();
+    expect(screen.queryByText("amina@example.tn")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Profile: Amina Trabelsi" }));
+    expect(screen.getByRole("heading", { name: "profile page" })).toBeInTheDocument();
   });
 
   it("keeps the language list inside a header, where it is on every screen size", () => {

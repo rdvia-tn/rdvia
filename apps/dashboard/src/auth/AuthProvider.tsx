@@ -9,6 +9,8 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut as firebaseSignOut,
+  updatePassword,
+  updateProfile,
   type Auth,
   type User,
 } from "firebase/auth";
@@ -49,6 +51,18 @@ interface AuthContextValue {
    * window; rejects with `auth/user-mismatch` when they picked another Google account.
    */
   confirmWithGoogle: () => Promise<boolean>;
+  /**
+   * Change the name Firebase Auth keeps with the account (profile page). The member sees it; team lists show emails.
+   * An empty name removes it. https://firebase.google.com/docs/auth/web/manage-users#update_a_users_profile
+   */
+  updateName: (name: string) => Promise<void>;
+  /**
+   * Change the password. Signs in again with the current one first, because Firebase only sets a password after a
+   * recent sign-in. Rejects like `confirmPassword`, or with `auth/weak-password`. Other devices are signed out:
+   * a password change ends their sessions (https://firebase.google.com/docs/auth/admin/manage-sessions).
+   * https://firebase.google.com/docs/auth/web/manage-users#set_a_users_password
+   */
+  changePassword: (current: string, next: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -150,6 +164,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return done;
   }, [auth]);
 
+  const updateName = useCallback(
+    async (name: string) => {
+      const user = auth.currentUser;
+      if (!user) throw new Error("not signed in");
+      await updateProfile(user, { displayName: name });
+      // The user object is changed in place: a new state object makes the screens that show the name render again.
+      setState((prev) => (prev.status === "signedIn" ? { ...prev } : prev));
+    },
+    [auth],
+  );
+
+  const changePassword = useCallback(
+    async (current: string, next: string) => {
+      const user = auth.currentUser;
+      if (!user?.email) throw new Error("not signed in with a password");
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+      await updatePassword(user, next);
+    },
+    [auth],
+  );
+
   const value = useMemo(
     () => ({
       state,
@@ -160,8 +195,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshRoles,
       confirmPassword,
       confirmWithGoogle,
+      updateName,
+      changePassword,
     }),
-    [state, signIn, signUp, signInWithGoogle, signOut, refreshRoles, confirmPassword, confirmWithGoogle],
+    [
+      state,
+      signIn,
+      signUp,
+      signInWithGoogle,
+      signOut,
+      refreshRoles,
+      confirmPassword,
+      confirmWithGoogle,
+      updateName,
+      changePassword,
+    ],
   );
   return <AuthContext value={value}>{children}</AuthContext>;
 }

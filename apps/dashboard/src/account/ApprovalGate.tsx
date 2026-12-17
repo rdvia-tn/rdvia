@@ -38,7 +38,12 @@ export function ApprovalGate({ children }: { children: ReactNode }) {
   const declined = request?.status === "rejected";
   return (
     <div className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-8 px-4 py-6 sm:py-8">
-      <OutsideHeader links={[{ to: "/account", label: t("nav.account") }]} />
+      <OutsideHeader
+        links={[
+          { to: "/profile", label: t("nav.profile") },
+          { to: "/account", label: t("nav.account") },
+        ]}
+      />
       <Card className="flex flex-col items-center gap-3 text-center motion-safe:animate-fade-up sm:px-10 sm:py-12">
         <span
           aria-hidden
