@@ -11,9 +11,10 @@ export function GoogleButton({ children, ...props }: Omit<ButtonHTMLAttributes<H
     <button
       type="button"
       className={
-        "inline-flex w-full items-center justify-center gap-2.5 rounded-lg border border-[#747775] bg-white px-3 py-2 " +
-        "text-sm font-medium text-[#1F1F1F] transition-shadow hover:shadow-sm focus-visible:outline-2 " +
-        "focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+        "inline-flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#747775] bg-white px-4 py-3 " +
+        "text-[15px] font-medium text-[#1F1F1F] transition duration-200 hover:bg-ink-50 hover:shadow-sm " +
+        "enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 " +
+        "focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
       }
       {...props}
     >

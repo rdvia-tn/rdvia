@@ -3,8 +3,9 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { useBusiness, useLoadedBusiness, type Service, type Staff } from "../business/BusinessProvider";
+import { CheckIcon, ClockIcon, StaffIcon, StoreIcon, TagIcon } from "../components/icons";
 import { OutsideHeader } from "../components/OutsideHeader";
-import { Alert, Button, Card } from "../components/ui";
+import { Alert, Button, Card, cx } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 import { HoursForm } from "../settings/HoursForm";
 import { ServicesEditor } from "../settings/ServicesEditor";
@@ -13,6 +14,7 @@ import { ProfileForm } from "./ProfileForm";
 
 const STEPS = ["profile", "services", "staff", "hours"] as const;
 type Step = (typeof STEPS)[number];
+const STEP_ICONS = { profile: StoreIcon, services: TagIcon, staff: StaffIcon, hours: ClockIcon } as const;
 
 /** True when an active staff member offers an active service: the minimum to take a booking. */
 export function canBook(services: readonly Service[], staff: readonly Staff[]): boolean {
@@ -44,8 +46,9 @@ export function OnboardingPage() {
     setParams({ step: next });
   };
 
+  const StepIcon = STEP_ICONS[step];
   return (
-    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-8">
+    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-7 px-4 py-6 sm:py-8">
       <OutsideHeader
         links={[
           ...(operator ? [{ to: "/operator", label: t("nav.operator") }] : []),
@@ -53,23 +56,59 @@ export function OnboardingPage() {
         ]}
       />
       <div>
-        <p className="text-sm text-slate-600">{t("onboarding.stepOf", { current: index + 1, total: STEPS.length })}</p>
-        <h1 className="text-2xl font-semibold">{t("onboarding.title")}</h1>
+        <p className="text-sm font-semibold text-brand">
+          {t("onboarding.stepOf", { current: index + 1, total: STEPS.length })}
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold text-ink-900 sm:text-3xl">{t("onboarding.title")}</h1>
       </div>
-      <ol className="grid grid-cols-4 gap-2" aria-label={t("onboarding.title")}>
+      {/* Steps: a numbered point each, joined by a line that fills as the set-up moves on. */}
+      <ol className="grid grid-cols-4" aria-label={t("onboarding.title")}>
         {STEPS.map((s, i) => (
           <li
             key={s}
             aria-current={s === step ? "step" : undefined}
-            className={`border-t-4 pt-2 text-xs font-medium sm:text-sm ${i <= index ? "border-brand text-slate-900" : "border-slate-200 text-slate-500"}`}
+            className="relative flex flex-col items-center gap-2 text-center"
           >
-            {t(`onboarding.steps.${s}`)}
+            {i > 0 && (
+              <span aria-hidden className="absolute end-1/2 top-4 h-0.5 w-full -translate-y-1/2 bg-ink-100">
+                <span
+                  className={cx(
+                    "block h-full origin-left bg-brand transition-transform duration-500 ease-out rtl:origin-right",
+                    i <= index ? "scale-x-100" : "scale-x-0",
+                  )}
+                />
+              </span>
+            )}
+            <span
+              aria-hidden
+              className={cx(
+                "relative z-10 grid size-8 place-items-center rounded-full text-sm font-semibold transition duration-300",
+                i < index && "bg-brand text-white",
+                i === index && "bg-brand text-white shadow-brand ring-4 ring-brand/20",
+                i > index && "bg-white text-ink-400 ring-1 ring-ink-200",
+              )}
+            >
+              {i < index ? <CheckIcon className="size-4" /> : i + 1}
+            </span>
+            <span className={cx("px-1 text-xs font-medium sm:text-sm", i <= index ? "text-ink-900" : "text-ink-400")}>
+              {t(`onboarding.steps.${s}`)}
+            </span>
           </li>
         ))}
       </ol>
-      <Card>
-        <h2 className="mb-1 text-lg font-semibold">{t(`onboarding.steps.${step}`)}</h2>
-        <p className="mb-5 text-sm text-slate-600">{t(`onboarding.${step}Intro`)}</p>
+      <Card key={step} className="motion-safe:animate-fade-up">
+        <div className="mb-5 flex items-start gap-3.5">
+          <span
+            aria-hidden
+            className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand ring-1 ring-brand/15"
+          >
+            <StepIcon />
+          </span>
+          <div>
+            <h2 className="text-lg font-semibold text-ink-900">{t(`onboarding.steps.${step}`)}</h2>
+            <p className="mt-0.5 text-sm text-ink-500">{t(`onboarding.${step}Intro`)}</p>
+          </div>
+        </div>
         {step === "profile" && (
           <ProfileForm
             onSaved={() => {
@@ -92,7 +131,7 @@ function StepWithNav({ step, go }: { step: "services" | "staff"; go: (s: Step) =
   return (
     <div className="flex flex-col gap-6">
       {step === "services" ? <ServicesEditor /> : <StaffEditor />}
-      <div className="flex justify-between gap-3 border-t border-slate-200 pt-4">
+      <div className="flex justify-between gap-3 border-t border-ink-100 pt-5">
         <Button
           onClick={() => {
             go(step === "services" ? "profile" : "services");
