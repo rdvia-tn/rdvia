@@ -1,6 +1,6 @@
 # @rdvia/dashboard
 
-Owner dashboard: sign-in with email and password or with Google, onboarding (business profile → services → staff → opening hours), the agenda (day view per staff member, week view per day), the WhatsApp inbox with handoff (`/inbox`), team invitations (`/team`, owner; accepted at `/join`) and closures / special hours on the hours page. React 19 + Vite + Tailwind 4, translations from `@rdvia/i18n` (en, fr, ar with right-to-left layout).
+Owner dashboard: sign-in with email and password or with Google, onboarding (business profile → services → staff → opening hours), the agenda (day view per staff member, week view per day), the WhatsApp inbox with handoff (`/inbox`), team invitations (`/team`, owner; accepted at `/join`), closures / special hours on the hours page and the profile page (`/profile`: name, password, language; the name and the password are changed in Firebase Auth from the browser). React 19 + Vite + Tailwind 4, translations from `@rdvia/i18n` (en, fr, ar with right-to-left layout).
 
 ## Run
 

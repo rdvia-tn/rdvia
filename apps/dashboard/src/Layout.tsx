@@ -9,8 +9,10 @@ import {
   CalendarIcon,
   CardIcon,
   ChatIcon,
+  ChevronRightIcon,
   ClockIcon,
   CloseIcon,
+  LockIcon,
   MenuIcon,
   PhoneIcon,
   ShieldIcon,
@@ -23,6 +25,7 @@ import {
 } from "./components/icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { Avatar, IconButton, Logo, cx } from "./components/ui";
+import { shownName } from "./profile/logic";
 
 type Icon = (p: IconProps) => ReactNode;
 interface MenuLink {
@@ -38,6 +41,7 @@ interface MenuLink {
     | "nav.team"
     | "nav.billing"
     | "nav.account"
+    | "nav.profile"
     | "nav.operator";
   icon: Icon;
 }
@@ -67,7 +71,8 @@ const GROUPS: readonly { key: "shell.daily" | "shell.setup" | "shell.business" |
       links: [
         { to: "/team", key: "nav.team", icon: TeamIcon },
         { to: "/billing", key: "nav.billing", icon: CardIcon },
-        { to: "/account", key: "nav.account", icon: UserIcon },
+        { to: "/profile", key: "nav.profile", icon: UserIcon },
+        { to: "/account", key: "nav.account", icon: LockIcon },
       ],
     },
     // Rdvia operators only (ADR-0015), whatever their role in this business.
@@ -75,7 +80,7 @@ const GROUPS: readonly { key: "shell.daily" | "shell.setup" | "shell.business" |
   ];
 
 /** Pages every member sees; the others are owner-only. */
-const MEMBER_LINKS = new Set<string>(["/agenda", "/inbox", "/account"]);
+const MEMBER_LINKS = new Set<string>(["/agenda", "/inbox", "/profile", "/account"]);
 
 /** Dashboard frame: the side menu (a drawer on small screens), the billing reminder and the page. */
 export function Layout() {
@@ -154,7 +159,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
   const { signOut, state } = useAuth();
   const { business, role } = useLoadedBusiness();
   const operator = state.status === "signedIn" && state.platformAdmin;
-  const email = state.status === "signedIn" ? (state.user.email ?? "") : "";
+  const name = state.status === "signedIn" ? shownName(state.user) : "";
   const groups = GROUPS.map((group) => ({
     ...group,
     links: group.links.filter((l) => (l.to === "/operator" ? operator : role === "owner" || MEMBER_LINKS.has(l.to))),
@@ -227,15 +232,28 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
       </nav>
 
       <div className="border-t border-white/10 p-3">
-        <div className="flex items-center gap-3 px-2 py-1.5">
-          <Avatar name={email || "?"} size="sm" className="ring-white/20" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-white" dir="ltr">
-              {email}
-            </p>
-            <p className="text-xs text-ink-300">{t(role === "owner" ? "team.owner" : "team.staffRole")}</p>
-          </div>
-        </div>
+        {/* The person signed in: opens their profile. */}
+        <NavLink
+          to="/profile"
+          aria-label={`${t("nav.profile")}: ${name}`}
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            cx(
+              "group flex items-center gap-3 rounded-xl px-2 py-1.5 transition duration-200",
+              "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-300",
+              isActive ? "bg-white/10" : "hover:bg-white/6",
+            )
+          }
+        >
+          <Avatar name={name || "?"} size="sm" className="ring-white/20" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-white" dir="auto">
+              {name}
+            </span>
+            <span className="block text-xs text-ink-300">{t(role === "owner" ? "team.owner" : "team.staffRole")}</span>
+          </span>
+          <ChevronRightIcon className="size-4 shrink-0 text-ink-400 transition group-hover:text-white rtl:-scale-x-100" />
+        </NavLink>
         <button
           type="button"
           onClick={() => void signOut()}

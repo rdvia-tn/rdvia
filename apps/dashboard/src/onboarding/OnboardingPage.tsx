@@ -52,6 +52,7 @@ export function OnboardingPage() {
       <OutsideHeader
         links={[
           ...(operator ? [{ to: "/operator", label: t("nav.operator") }] : []),
+          { to: "/profile", label: t("nav.profile") },
           { to: "/account", label: t("nav.account") },
         ]}
       />

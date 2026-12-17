@@ -17,6 +17,7 @@ import { basePath } from "./lib/base";
 import { firebase } from "./lib/firebase";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
 import { paymentOutcome, PaymentResultPage } from "./payments/PaymentResultPage";
+import { ProfilePage } from "./profile/ProfilePage";
 import { CallsPage, HoursPage, RemindersPage, ServicesPage, StaffPage } from "./settings/pages";
 import { InboxPage } from "./inbox/InboxPage";
 import { JoinPage } from "./team/JoinPage";
@@ -117,14 +118,19 @@ function AppRoutes() {
         <Route path="/join" element={<JoinPage />} />
         {operator && <Route path="/operator" element={<OperatorOutside settingUp={Boolean(business)} />} />}
         <Route
+          path="/profile"
+          element={
+            <BeforeSetup other={{ to: "/account", label: t("nav.account") }}>
+              <ProfilePage />
+            </BeforeSetup>
+          }
+        />
+        <Route
           path="/account"
           element={
-            <div className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-8">
-              <OutsideHeader links={[{ to: "/onboarding", label: t("onboarding.title") }]} />
-              <main>
-                <AccountPage />
-              </main>
-            </div>
+            <BeforeSetup other={{ to: "/profile", label: t("nav.profile") }}>
+              <AccountPage />
+            </BeforeSetup>
           }
         />
         {/* An operator with no business comes for the operator page; everyone else starts by setting one up. */}
@@ -140,6 +146,7 @@ function AppRoutes() {
         <Route path="/inbox/:conversationId" element={<InboxPage />} />
         <Route path="/join" element={<JoinPage />} />
         <Route path="/account" element={<AccountPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
         {operator && <Route path="/operator" element={<OperatorPage />} />}
         {role === "owner" && (
           <>
@@ -158,6 +165,17 @@ function AppRoutes() {
   );
 }
 
+/** Profile or account before the business is set up: the way back to set-up, and the link to the other page. */
+function BeforeSetup({ other, children }: { other: { to: string; label: string }; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-8">
+      <OutsideHeader links={[{ to: "/onboarding", label: t("onboarding.title") }, other]} />
+      <main>{children}</main>
+    </div>
+  );
+}
+
 /** The operator page for an operator whose dashboard is not there (no business, or one still being set up). */
 function OperatorOutside({ settingUp }: { settingUp: boolean }) {
   const { t } = useTranslation();
@@ -166,6 +184,7 @@ function OperatorOutside({ settingUp }: { settingUp: boolean }) {
       <OutsideHeader
         links={[
           ...(settingUp ? [{ to: "/onboarding", label: t("onboarding.title") }] : []),
+          { to: "/profile", label: t("nav.profile") },
           { to: "/account", label: t("nav.account") },
         ]}
       />
