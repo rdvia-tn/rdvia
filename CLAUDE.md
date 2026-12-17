@@ -33,6 +33,25 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - Agent skills (`.claude/skills/`, pinned in `skills-lock.json`, vendored as-is): `terraform-test` is used with `command = plan` and mock providers only, never `apply`. The repo uses pnpm, not npm: run `systematic-debugging`'s `find-polluter.sh` only after swapping its `npm test` for `pnpm --filter <pkg> exec vitest run`, and don't edit the vendored copy.
 - `ui-ux-pro-max` is for discovery only: never pass `--persist` or `--output-dir` with a path outside `docs/design/`; the `@theme` tokens in `apps/dashboard/src/app.css` and the components in `components/ui.tsx` win over its generated palettes, fonts and styles; never run `npx shadcn` or install a dependency from its output.
 
+## Workflow
+
+### Skill-first workflow (applies to every task: feature, fix, refactor, docs, CI, infra, review)
+
+Before writing or changing any code, do a skill check:
+
+1. List the project skills in .claude/skills/ plus the plugin skills and built-in commands available in the session.
+2. If one or more fit the task, say which and why in one line, load them, and follow them during the implementation.
+3. If none fit, say "Skill check: none relevant" in one line and continue. Don't hunt for skills on trivial edits such as a typo or a rename.
+4. If the task is non-trivial and no installed skill covers it:
+   - Search without asking: the skills.sh leaderboard, then `npx skills find <query>`, then the web (WebSearch).
+   - Vet each candidate: installs (prefer 1K+), source reputation, repo stars, the skills.sh audits (Snyk, Socket, Agent Trust Hub). Read its SKILL.md and every bundled script.
+   - Reject skills that run shell or network commands, ask for API keys, use `@latest`, or conflict with this repo's pinning rules.
+   - Present a short shortlist: name, source, installs, stars, audits, what it does, risk notes, and the install command. Then STOP and wait for my explicit approval. Don't install, run or follow a new skill before I approve it.
+5. After approval, install project-scoped on a branch (`npx skills add <owner/repo> -p -a claude-code -s <skill> --copy -y`), never with -g. If the skill doesn't load in the current session, read its SKILL.md directly and follow it. Commit it with skills-lock.json in its own PR.
+6. Never execute a script bundled with a third-party skill unless I approve it separately.
+
+Start every task reply with the skill-check line (which skills will be used, or "none relevant").
+
 ## Commands
 
 - `pnpm install`
