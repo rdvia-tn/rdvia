@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cleanName, formatAccountDate, passwordProblem, shownName, signInMethods } from "./logic";
+import {
+  authErrorKey,
+  cleanName,
+  formatAccountDate,
+  isWeakPassword,
+  passwordProblem,
+  shownName,
+  signInMethods,
+} from "./logic";
 
 describe("cleanName", () => {
   it("trims and keeps single spaces", () => {
@@ -53,5 +61,25 @@ describe("formatAccountDate", () => {
   it("is null without a date", () => {
     expect(formatAccountDate(undefined, "en")).toBeNull();
     expect(formatAccountDate("not a date", "en")).toBeNull();
+  });
+});
+
+describe("authErrorKey", () => {
+  it("names what the person can act on", () => {
+    expect(authErrorKey({ code: "auth/network-request-failed" })).toBe("errors.network");
+    expect(authErrorKey({ code: "auth/too-many-requests" })).toBe("errors.rateLimited");
+  });
+  it("is the general message for anything else", () => {
+    expect(authErrorKey({ code: "auth/internal-error" })).toBe("errors.generic");
+    expect(authErrorKey(new Error("boom"))).toBe("errors.generic");
+    expect(authErrorKey(null)).toBe("errors.generic");
+  });
+});
+
+describe("isWeakPassword", () => {
+  it("is true only for Firebase's weak-password refusal", () => {
+    expect(isWeakPassword({ code: "auth/weak-password" })).toBe(true);
+    expect(isWeakPassword({ code: "auth/wrong-password" })).toBe(false);
+    expect(isWeakPassword(undefined)).toBe(false);
   });
 });
