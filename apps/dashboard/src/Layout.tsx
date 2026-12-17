@@ -98,12 +98,12 @@ export function Layout() {
       </a>
 
       {/* Wide screens: the menu stays on the side. */}
-      <aside className="surface-ink fixed inset-y-0 start-0 z-30 hidden w-64 lg:block">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/80 bg-white lg:block">
         <SideMenu />
       </aside>
 
       {/* Small screens: a top bar, and the same menu in a drawer. */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-100 bg-white/85 px-3 py-2 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/80 bg-white px-3 py-2 lg:hidden">
         <IconButton
           aria-label={t("shell.openMenu")}
           aria-expanded={menuOpen}
@@ -128,7 +128,6 @@ export function Layout() {
             }}
             closeButton={
               <IconButton
-                tone="dark"
                 data-autofocus
                 aria-label={t("shell.closeMenu")}
                 onClick={() => {
@@ -166,27 +165,25 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
   })).filter((group) => group.links.length > 0);
 
   return (
-    <div className="texture-dots flex h-full flex-col text-ink-200">
+    <div className="flex h-full flex-col text-ink-700">
       {/* A <header>: the language is changed here on every screen size. */}
       <header className="flex items-center gap-2 px-5 pt-5 pb-4">
-        <Logo tone="dark" className="me-auto text-2xl" />
-        <LanguageSwitcher tone="dark" />
+        <Logo className="me-auto" />
+        <LanguageSwitcher />
         {closeButton}
       </header>
-      <div className="mx-3 flex items-center gap-3 rounded-2xl bg-white/6 p-3 ring-1 ring-white/10">
-        <Avatar name={business.name} size="sm" className="ring-white/20" />
+      <div className="mx-3 flex items-center gap-3 rounded-xl border border-ink-200/80 bg-ink-50 p-2.5">
+        <Avatar name={business.name} size="sm" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-white">{business.name}</p>
-          <p className="truncate text-xs text-ink-300">{t(`business.types.${business.type}`)}</p>
+          <p className="truncate text-sm font-medium text-ink-900">{business.name}</p>
+          <p className="truncate text-xs text-ink-400">{t(`business.types.${business.type}`)}</p>
         </div>
       </div>
 
       <nav aria-label={t("nav.main")} className="mt-4 flex-1 overflow-y-auto px-3 pb-4">
         {groups.map((group) => (
-          <div key={group.key} className="mb-4">
-            <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wider text-ink-400 uppercase">
-              {t(group.key)}
-            </p>
+          <div key={group.key} className="mt-6 first:mt-0">
+            <p className="px-3 pb-2 text-xs font-medium text-ink-400">{t(group.key)}</p>
             <ul className="flex flex-col gap-0.5">
               {group.links.map((link) => (
                 <li key={link.to}>
@@ -195,30 +192,21 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cx(
-                        "group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition duration-200",
-                        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-300",
-                        isActive
-                          ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]"
-                          : "text-ink-200 hover:bg-white/6 hover:text-white",
+                        "group flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150",
+                        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
+                        isActive ? "bg-ink-100 text-ink-900" : "text-ink-500 hover:bg-ink-50 hover:text-ink-900",
                       )
                     }
                   >
                     {({ isActive }) => (
                       <>
                         <span
-                          aria-hidden
                           className={cx(
-                            "absolute inset-y-2 start-0 w-1 rounded-full bg-brand-300 transition-opacity duration-200",
-                            isActive ? "opacity-100" : "opacity-0",
-                          )}
-                        />
-                        <span
-                          className={cx(
-                            "transition-colors duration-200",
-                            isActive ? "text-brand-300" : "text-ink-300 group-hover:text-brand-300",
+                            "transition-colors duration-150",
+                            isActive ? "text-brand" : "text-ink-400 group-hover:text-ink-600",
                           )}
                         >
-                          <link.icon className="size-[1.15rem]" />
+                          <link.icon className="size-[1.125rem]" />
                         </span>
                         {t(link.key)}
                       </>
@@ -231,7 +219,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
         ))}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
+      <div className="border-t border-ink-200/80 p-3">
         {/* The person signed in: opens their profile. */}
         <NavLink
           to="/profile"
@@ -239,31 +227,31 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
           onClick={onNavigate}
           className={({ isActive }) =>
             cx(
-              "group flex items-center gap-3 rounded-xl px-2 py-1.5 transition duration-200",
-              "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-300",
-              isActive ? "bg-white/10" : "hover:bg-white/6",
+              "group flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150",
+              "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
+              isActive ? "bg-ink-100" : "hover:bg-ink-50",
             )
           }
         >
-          <Avatar name={name || "?"} size="sm" className="ring-white/20" />
+          <Avatar name={name || "?"} size="sm" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-white" dir="auto">
+            <span className="block truncate text-sm font-medium text-ink-900" dir="auto">
               {name}
             </span>
-            <span className="block text-xs text-ink-300">{t(role === "owner" ? "team.owner" : "team.staffRole")}</span>
+            <span className="block text-xs text-ink-400">{t(role === "owner" ? "team.owner" : "team.staffRole")}</span>
           </span>
-          <ChevronRightIcon className="size-4 shrink-0 text-ink-400 transition group-hover:text-white rtl:-scale-x-100" />
+          <ChevronRightIcon className="size-4 shrink-0 text-ink-300 transition-colors group-hover:text-ink-600 rtl:-scale-x-100" />
         </NavLink>
         <button
           type="button"
           onClick={() => void signOut()}
           className={cx(
-            "mt-1.5 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-ink-200 transition",
-            "hover:bg-white/8 hover:text-white",
-            "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-300",
+            "mt-1 flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink-500 transition-colors",
+            "hover:bg-ink-50 hover:text-ink-900",
+            "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
           )}
         >
-          <SignOutIcon className="size-[1.15rem] text-ink-300 rtl:-scale-x-100" />
+          <SignOutIcon className="size-[1.125rem] text-ink-400 rtl:-scale-x-100" />
           {t("nav.signOut")}
         </button>
       </div>
@@ -293,8 +281,8 @@ function Drawer({ label, onClose, children }: { label: string; onClose: () => vo
         if (e.target === e.currentTarget) onClose();
       }}
       className={cx(
-        "surface-ink m-0 h-dvh max-h-none w-72 max-w-[86vw] p-0 shadow-pop",
-        "backdrop:bg-ink-950/55 backdrop:backdrop-blur-[2px]",
+        "m-0 h-dvh max-h-none w-72 max-w-[86vw] bg-white p-0 shadow-pop",
+        "backdrop:bg-ink-950/50",
         "motion-safe:animate-drawer motion-safe:backdrop:animate-fade-in",
       )}
     >

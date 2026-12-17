@@ -45,8 +45,8 @@ export function BillingBanner() {
         <Link
           to="/billing"
           className={cx(
-            "rounded-full px-3 py-1 text-xs font-semibold text-white shadow-xs transition duration-200",
-            "hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2",
+            "rounded-lg px-3 py-1 text-xs font-medium text-white transition-colors duration-150",
+            "focus-visible:outline-2 focus-visible:outline-offset-2",
             banner.kind === "suspended"
               ? "bg-red-700 hover:bg-red-800 focus-visible:outline-red-700"
               : "bg-amber-700 hover:bg-amber-800 focus-visible:outline-amber-700",

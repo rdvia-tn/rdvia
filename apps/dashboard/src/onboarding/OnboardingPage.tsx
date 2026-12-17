@@ -60,7 +60,7 @@ export function OnboardingPage() {
         <p className="text-sm font-semibold text-brand">
           {t("onboarding.stepOf", { current: index + 1, total: STEPS.length })}
         </p>
-        <h1 className="mt-1 text-2xl font-semibold text-ink-900 sm:text-3xl">{t("onboarding.title")}</h1>
+        <h1 className="mt-1 text-2xl font-medium text-ink-900 sm:text-3xl">{t("onboarding.title")}</h1>
       </div>
       {/* Steps: a numbered point each, joined by a line that fills as the set-up moves on. */}
       <ol className="grid grid-cols-4" aria-label={t("onboarding.title")}>
@@ -85,7 +85,7 @@ export function OnboardingPage() {
               className={cx(
                 "relative z-10 grid size-8 place-items-center rounded-full text-sm font-semibold transition duration-300",
                 i < index && "bg-brand text-white",
-                i === index && "bg-brand text-white shadow-brand ring-4 ring-brand/20",
+                i === index && "bg-brand text-white",
                 i > index && "bg-white text-ink-400 ring-1 ring-ink-200",
               )}
             >
@@ -99,14 +99,11 @@ export function OnboardingPage() {
       </ol>
       <Card key={step} className="motion-safe:animate-fade-up">
         <div className="mb-5 flex items-start gap-3.5">
-          <span
-            aria-hidden
-            className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand ring-1 ring-brand/15"
-          >
+          <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand">
             <StepIcon />
           </span>
           <div>
-            <h2 className="text-lg font-semibold text-ink-900">{t(`onboarding.steps.${step}`)}</h2>
+            <h2 className="text-lg font-medium text-ink-900">{t(`onboarding.steps.${step}`)}</h2>
             <p className="mt-0.5 text-sm text-ink-500">{t(`onboarding.${step}Intro`)}</p>
           </div>
         </div>

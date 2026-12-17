@@ -5,15 +5,7 @@ import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import {
-  AlertTriangleIcon,
-  ChatIcon,
-  ChevronLeftIcon,
-  HeadsetIcon,
-  PhoneIcon,
-  SendIcon,
-  SparklesIcon,
-} from "../components/icons";
+import { AlertTriangleIcon, ChatIcon, ChevronLeftIcon, HeadsetIcon, PhoneIcon, SendIcon } from "../components/icons";
 import {
   Alert,
   Avatar,
@@ -67,13 +59,13 @@ export function InboxPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader icon={<ChatIcon className="size-5" />} title={t("inbox.title")} description={t("inbox.intro")} />
+      <PageHeader title={t("inbox.title")} description={t("inbox.intro")} />
       {!business.whatsapp && <Alert tone="warning">{t("inbox.notLinked")}</Alert>}
       <div className="grid items-start gap-4 md:grid-cols-[21rem_1fr]">
         <section
           aria-label={t("inbox.list")}
           className={cx(
-            "flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card",
+            "flex-col overflow-hidden rounded-xl border border-ink-200/80 bg-white shadow-card",
             conversationId ? "hidden md:flex" : "flex",
           )}
         >
@@ -113,7 +105,7 @@ export function InboxPage() {
           {conversationId ? (
             <Thread key={conversationId} conversationId={conversationId} />
           ) : (
-            <div className="rounded-2xl border border-dashed border-ink-200 bg-white/60">
+            <div className="rounded-xl border border-dashed border-ink-200 bg-white">
               <EmptyState icon={<ChatIcon className="size-6" />} title={t("inbox.selectTitle")}>
                 {t("inbox.select")}
               </EmptyState>
@@ -158,11 +150,11 @@ function ConversationList({
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-center justify-between gap-2">
                   <span
-                    className={cx("truncate text-sm text-ink-900", c.unreadCount > 0 ? "font-bold" : "font-medium")}
+                    className={cx("truncate text-sm text-ink-900", c.unreadCount > 0 ? "font-semibold" : "font-medium")}
                   >
                     {title}
                   </span>
-                  <span className="shrink-0 text-[11px] text-ink-400">
+                  <span className="shrink-0 text-xs text-ink-400 tabular-nums">
                     {formatStamp(c.lastMessageAt.toMillis(), timezone, locale)}
                   </span>
                 </span>
@@ -240,7 +232,7 @@ function Thread({ conversationId }: { conversationId: string }) {
   }
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-ink-200/80 bg-white shadow-card">
       <div className="flex flex-col gap-3 border-b border-ink-100 p-4">
         <Button
           variant="ghost"
@@ -256,7 +248,7 @@ function Thread({ conversationId }: { conversationId: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <Avatar name={title} size="lg" />
           <div className="me-auto flex min-w-0 flex-col gap-1">
-            <h2 className="truncate text-lg font-semibold text-ink-900">{title}</h2>
+            <h2 className="truncate text-lg font-medium text-ink-900">{title}</h2>
             {c.clientPhone && (
               <span className="text-sm text-ink-500" dir="ltr">
                 {c.clientPhone}
@@ -264,14 +256,12 @@ function Thread({ conversationId }: { conversationId: string }) {
             )}
             <span
               className={cx(
-                "inline-flex items-center gap-1.5 self-start rounded-full px-2 py-0.5 text-xs font-medium ring-1",
+                "inline-flex items-center gap-1.5 self-start rounded-md px-2 py-0.5 text-xs font-medium ring-1",
                 "ring-inset",
-                c.mode === "ai"
-                  ? "bg-brand-50 text-brand-700 ring-brand-200"
-                  : "bg-indigo-50 text-indigo-800 ring-indigo-200",
+                c.mode === "ai" ? "bg-brand-50 text-brand-700 ring-brand-200" : "bg-ink-50 text-ink-700 ring-ink-200",
               )}
             >
-              {c.mode === "ai" ? <SparklesIcon className="size-3.5" /> : <HeadsetIcon className="size-3.5" />}
+              {c.mode === "ai" ? <ChatIcon className="size-3.5" /> : <HeadsetIcon className="size-3.5" />}
               {t(c.mode === "ai" ? "inbox.modeAi" : "inbox.modeHuman")}
             </span>
           </div>
@@ -280,7 +270,7 @@ function Thread({ conversationId }: { conversationId: string }) {
               {t("inbox.takeOver")}
             </Button>
           ) : (
-            <Button disabled={busy} icon={<SparklesIcon className="size-4" />} onClick={() => void setMode("ai")}>
+            <Button disabled={busy} icon={<ChatIcon className="size-4" />} onClick={() => void setMode("ai")}>
               {t("inbox.handBack")}
             </Button>
           )}
@@ -288,7 +278,7 @@ function Thread({ conversationId }: { conversationId: string }) {
         {c.needsAttention && (
           <p
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+            className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
           >
             <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
             <span className="font-medium">
@@ -300,10 +290,7 @@ function Thread({ conversationId }: { conversationId: string }) {
         {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
         {calls.data && calls.data.length > 0 && <CallList calls={calls.data} timezone={business.timezone} />}
       </div>
-      <ol
-        className="texture-chat flex max-h-[56vh] min-h-48 flex-col gap-2.5 overflow-y-auto bg-ink-50 p-4"
-        aria-live="polite"
-      >
+      <ol className="flex max-h-[56vh] min-h-48 flex-col gap-2.5 overflow-y-auto bg-ink-50 p-4" aria-live="polite">
         {messages.data === undefined && <Spinner />}
         {messages.data?.length === 0 && <li className="m-auto text-sm text-ink-500">{t("inbox.noMessages")}</li>}
         {messages.data?.map((m) => (
@@ -323,11 +310,11 @@ function CallList({ calls, timezone }: { calls: Call[]; timezone: string }) {
   const locale = formatLocale(currentLanguage());
   return (
     <section aria-label={t("inbox.calls.title")} className="flex flex-col gap-1.5">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-700">
+      <h3 className="flex items-center gap-1.5 text-sm font-medium text-ink-700">
         <PhoneIcon className="size-4 text-ink-400" />
         {t("inbox.calls.title")}
       </h3>
-      <ul className="flex flex-col divide-y divide-ink-100 rounded-xl border border-ink-100 bg-ink-50/60">
+      <ul className="flex flex-col divide-y divide-ink-100 rounded-lg border border-ink-200/80 bg-ink-50">
         {calls.map((call) => (
           <CallRow key={call.id} call={call} timezone={timezone} locale={locale} />
         ))}
@@ -399,17 +386,16 @@ function MessageBubble({ message: m, timezone, locale }: { message: Message; tim
     <li className={cx("flex motion-safe:animate-fade-in", inbound ? "justify-start" : "justify-end")}>
       <div
         className={cx(
-          "max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-xs",
+          "max-w-[85%] rounded-xl px-3.5 py-2 text-sm text-ink-900",
           inbound
-            ? "rounded-ss-md bg-white text-ink-900 ring-1 ring-ink-100"
+            ? "rounded-ss-sm bg-white ring-1 ring-ink-200/80"
             : m.sender.type === "ai"
-              ? "rounded-se-md bg-brand-100 text-brand-900"
-              : "rounded-se-md bg-indigo-100 text-indigo-950",
+              ? "rounded-se-sm bg-brand-50 ring-1 ring-brand-100"
+              : "rounded-se-sm bg-ink-100",
           m.status === "failed" && "ring-2 ring-red-400",
         )}
       >
-        <p className="flex items-center gap-1 text-[11px] font-semibold tracking-wide uppercase opacity-70">
-          {m.sender.type === "ai" && <SparklesIcon className="size-3" />}
+        <p className="text-xs font-medium text-ink-500">
           {t(`inbox.senders.${m.sender.type}`)}
           {m.kind === "voice" && ` · ${t("inbox.voiceMessage")}`}
         </p>
@@ -418,8 +404,8 @@ function MessageBubble({ message: m, timezone, locale }: { message: Message; tim
         </p>
         <p
           className={cx(
-            "mt-1 text-end text-[11px]",
-            m.status === "failed" ? "font-semibold text-red-700" : "opacity-70",
+            "mt-1 text-end text-xs tabular-nums",
+            m.status === "failed" ? "font-medium text-red-700" : "text-ink-500",
           )}
         >
           {formatStamp(m.createdAt.toMillis(), timezone, locale)}

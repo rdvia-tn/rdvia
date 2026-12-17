@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { localized, useLoadedBusiness, type Staff } from "../business/BusinessProvider";
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, StaffIcon } from "../components/icons";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, StaffIcon } from "../components/icons";
 import {
   Alert,
   Avatar,
@@ -187,7 +187,6 @@ export function AgendaPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        icon={<CalendarIcon className="size-5" />}
         title={t("agenda.title")}
         description={<span aria-live="polite">{heading}</span>}
         actions={
@@ -203,7 +202,7 @@ export function AgendaPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-ink-100 bg-white p-2 shadow-card">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-ink-200/80 bg-white p-2 shadow-card">
         <Segmented
           label={t("agenda.view")}
           value={view}
@@ -277,7 +276,7 @@ export function AgendaPage() {
           </EmptyState>
         </Card>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card">
+        <div className="overflow-hidden rounded-xl border border-ink-200/80 bg-white shadow-card">
           <div className="overflow-x-auto">
             <div
               className="grid min-w-max"
@@ -300,9 +299,7 @@ export function AgendaPage() {
                         <span className="truncate">{col.label}</span>
                       </>
                     ) : (
-                      <span className={cx(isToday && "rounded-full bg-brand px-2.5 py-0.5 text-white shadow-brand")}>
-                        {col.label}
-                      </span>
+                      <span className={cx(isToday && "rounded-md bg-brand px-2 py-0.5 text-white")}>{col.label}</span>
                     )}
                   </div>
                 );
@@ -312,7 +309,7 @@ export function AgendaPage() {
                 {hours.map((m) => (
                   <span
                     key={m}
-                    className="absolute end-2 -translate-y-1/2 text-[11px] font-medium text-ink-400 tabular-nums"
+                    className="absolute end-2 -translate-y-1/2 font-mono text-xs text-ink-400 tabular-nums"
                     style={{ insetBlockStart: y(m) }}
                     dir="ltr"
                   >
@@ -358,10 +355,7 @@ export function AgendaPage() {
                         className="pointer-events-none absolute inset-x-0 z-10 flex -translate-y-1/2 items-center"
                         style={{ insetBlockStart: y(now.minutes) }}
                       >
-                        <span className="relative -ms-1 grid size-2 place-items-center">
-                          <span className="absolute size-2 rounded-full bg-rose-500 motion-safe:animate-ring" />
-                          <span className="size-2 rounded-full bg-rose-500" />
-                        </span>
+                        <span className="-ms-1 size-2 rounded-full bg-rose-500" />
                         <span className="h-px flex-1 bg-rose-500/70" />
                       </div>
                     )}
@@ -376,7 +370,7 @@ export function AgendaPage() {
                             setSelectedId(a.id);
                           }}
                           className={cx(
-                            "absolute overflow-hidden rounded-lg border-s-[3px] px-2 py-1 text-start text-xs shadow-xs",
+                            "absolute overflow-hidden rounded-md border-s-[3px] px-2 py-1 text-start text-xs",
                             "transition duration-150 hover:z-10 hover:shadow-lift motion-safe:animate-fade-in",
                             "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand",
                             STATUS_STYLE[a.status],

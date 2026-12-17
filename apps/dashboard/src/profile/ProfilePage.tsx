@@ -19,7 +19,6 @@ import {
   PencilIcon,
   ShieldIcon,
   SignOutIcon,
-  UserIcon,
 } from "../components/icons";
 import {
   Alert,
@@ -61,7 +60,7 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <PageHeader icon={<UserIcon className="size-5" />} title={t("profile.title")} description={t("profile.intro")} />
+      <PageHeader title={t("profile.title")} description={t("profile.intro")} />
       {[
         <IdentityCard key="identity" user={user} operator={state.platformAdmin} />,
         <NameCard key="name" current={cleanName(user.displayName ?? "")} />,
@@ -93,16 +92,13 @@ function IdentityCard({ user, operator }: { user: ProfileUser; operator: boolean
   return (
     <section
       aria-label={t("profile.identity")}
-      className="overflow-hidden rounded-2xl border border-ink-100 bg-white shadow-card"
+      className="overflow-hidden rounded-xl border border-ink-200/80 bg-white shadow-card"
     >
-      <div aria-hidden className="surface-ink h-24 sm:h-28">
-        <div className="texture-dots h-full" />
-      </div>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3 px-5 pb-5 sm:px-6">
-        <Avatar name={name || "?"} size="xl" className="-mt-10 ring-4 motion-safe:animate-pop" />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5 sm:p-6">
+        <Avatar name={name || "?"} size="xl" />
         <div className="min-w-0 flex-1 basis-48">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <p className="truncate font-display text-xl font-semibold text-ink-900">{name}</p>
+            <p className="truncate text-xl font-medium text-ink-900">{name}</p>
             {business && role && (
               <Badge tone={role === "owner" ? "brand" : "neutral"}>
                 {t(role === "owner" ? "team.owner" : "team.staffRole")}
@@ -375,7 +371,7 @@ function LanguageCard() {
                   "flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition duration-200",
                   "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
                   selected
-                    ? "border-brand bg-brand-50 text-brand-800 shadow-xs"
+                    ? "border-brand bg-brand-50 text-brand-800"
                     : "border-ink-200 bg-white text-ink-700 hover:border-ink-300 hover:bg-ink-50",
                 )}
               >

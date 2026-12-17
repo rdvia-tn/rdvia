@@ -31,11 +31,11 @@ export function LanguageSwitcher({ tone = "light" }: { tone?: "light" | "dark" }
           if (isLanguage(e.target.value)) void setLanguage(e.target.value);
         }}
         className={cx(
-          "cursor-pointer rounded-xl border py-2 ps-8 pe-2 text-sm font-medium transition",
+          "cursor-pointer rounded-lg border py-1.5 ps-8 pe-2 text-sm font-medium transition-colors",
           "focus-visible:outline-2 focus-visible:outline-offset-1",
           tone === "dark"
             ? "border-white/10 bg-white/6 text-ink-100 hover:bg-white/10 focus-visible:outline-brand-300"
-            : "border-ink-200 bg-white text-ink-700 shadow-xs hover:border-ink-300 focus-visible:outline-brand",
+            : "border-ink-200 bg-white text-ink-700 hover:border-ink-300 focus-visible:outline-brand",
         )}
       >
         {LANGUAGES.map((lang) => (

@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
-import { RefreshIcon, StoreIcon, TrashIcon, UserIcon } from "../components/icons";
+import { RefreshIcon, StoreIcon, TrashIcon } from "../components/icons";
 import { Alert, Button, Card, PageHeader, SelectField, Spinner, TextField, cx } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
@@ -27,11 +27,7 @@ export function AccountPage() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <PageHeader
-        icon={<UserIcon className="size-5" />}
-        title={t("account.title")}
-        description={email ? t("account.signedInAs", { email }) : undefined}
-      />
+      <PageHeader title={t("account.title")} description={email ? t("account.signedInAs", { email }) : undefined} />
       {isOwner && businessId && business && (
         <>
           <TransferCard businessId={businessId} businessName={business.name} />
@@ -129,7 +125,7 @@ function ActionCard({
           {icon}
         </span>
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-ink-900">{title}</h2>
+          <h2 className="text-base font-medium text-ink-900">{title}</h2>
           <p className="mt-0.5 text-sm text-ink-500">{intro}</p>
         </div>
       </div>

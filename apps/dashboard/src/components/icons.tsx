@@ -176,13 +176,6 @@ export const InfoIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const SparklesIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M10 3.5 11.7 8l4.5 1.7-4.5 1.7L10 16l-1.7-4.6L3.8 9.7 8.3 8 10 3.5Z" />
-    <path d="M18 14.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3Z" />
-  </Svg>
-);
-
 export const HourglassIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M6.5 3h11M6.5 21h11" />
