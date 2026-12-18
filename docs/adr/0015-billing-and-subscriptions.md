@@ -6,6 +6,8 @@ decision-makers: [Rdvia tech lead]
 
 # Billing: plans, free trial, prepaid monthly invoices paid manually, AI paused when unpaid
 
+> Amended by [ADR-0022](0022-support-access.md): operators list every business and account, and can open a business for an hour to read it and run its commands (support access). Without an open support access, the rules still close tenant data to them.
+
 ## Context and problem statement
 
 Phases 1 to 7 built the product, but Rdvia can't charge businesses: there is no plan, no trial and no invoice. The data model said "Plan arrives later". Before charging the first pilot businesses we need:
