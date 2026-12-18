@@ -24,7 +24,7 @@ flowchart LR
     meta["Meta WhatsApp<br/>Cloud API"]
     voice["Meta WhatsApp<br/>Calling API (WebRTC)"]
     pay["Flouci<br/>(payment gateway)"]
-    llm["LLM API<br/>(Claude by default)"]
+    llm["LLM API<br/>(Gemini, ADR-0021)"]
     expo["Expo Push Service<br/>(→ FCM / APNs)"]
   end
 
@@ -88,7 +88,7 @@ flowchart LR
 | `services/voice`               | Voice worker: Python 3.13, Pipecat, FastAPI; WhatsApp calls over WebRTC, Google STT/TTS, recordings; on a GCE VM (ADR-0011)                                                                                                                                                                            | **Built** (Phase 4)   |
 | `packages/shared`              | Domain constants, zod schemas, record shapes, command API                                                                                                                                                                                                                                              | **Built** (Phase 1)   |
 | `packages/scheduling`          | Pure TS availability and booking engine, `Africa/Tunis`                                                                                                                                                                                                                                                | **Built** (Phase 1)   |
-| `packages/agent`               | Receptionist agent: prompt, 7 tool contracts, tool loop, `LlmProvider` + Claude adapter, evals (ADR-0008)                                                                                                                                                                                              | **Built** (Phase 2)   |
+| `packages/agent`               | Receptionist agent: prompt, 7 tool contracts, tool loop, `LlmProvider` + Gemini adapter, evals (ADR-0008, ADR-0021)                                                                                                                                                                                    | **Built** (Phase 2)   |
 | `packages/channels`            | `ChannelProvider` + WhatsApp Cloud API adapter (signature, webhook parsing incl. calls, send, call actions); `PushProvider` + Expo Push Service adapter                                                                                                                                                | **Built** (Phase 2)   |
 | `packages/payments`            | `PaymentProvider` + Flouci adapter (v2 API, signed webhooks) (ADR-0010)                                                                                                                                                                                                                                | **Built** (Phase 3)   |
 | `packages/i18n`                | Translations (en, fr, ar) for the dashboard and the mobile app                                                                                                                                                                                                                                         | **Built** (Phase 1)   |
@@ -107,7 +107,7 @@ sequenceDiagram
   participant F as Firestore
   participant Q as Cloud Tasks
   participant P as processInbound
-  participant L as LLM (Claude)
+  participant L as LLM (Gemini)
   participant D as Booking domain
 
   M->>W: POST webhook (X-Hub-Signature-256)

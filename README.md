@@ -15,7 +15,7 @@ services/voice/       voice worker: Python 3.13 + Pipecat, WhatsApp calls (WebRT
 packages/shared/      domain constants, zod schemas, record shapes, command API
 packages/scheduling/  pure availability and booking engine (timezone-aware)
 packages/channels/    ChannelProvider + WhatsApp Cloud API adapter, PushProvider + Expo Push adapter → packages/channels/README.md
-packages/agent/       receptionist agent: prompt, tools, loop, Claude adapter, evals → packages/agent/README.md
+packages/agent/       receptionist agent: prompt, tools, loop, Gemini adapter, evals → packages/agent/README.md
 packages/payments/    PaymentProvider + Flouci adapter
 packages/i18n/        dashboard and mobile translations (en, fr, ar)
 infra/                Firestore rules + tests, indexes, emulator, export and smoke-test scripts → infra/README.md

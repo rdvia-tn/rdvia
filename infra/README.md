@@ -219,7 +219,7 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_PROJECT_ID=demo-rdvia pnpm --fil
 pnpm --filter @rdvia/functions simulate -- --number 1234567890 "Bonjour, un détartrage lundi matin ?"
 ```
 
-Without an Anthropic key the assistant hands every conversation to the team (offline provider) and the reply appears in the mock Graph output and in `/inbox`. To try the real model locally, put `ANTHROPIC_API_KEY=…` in `services/functions/.secret.local` (git-ignored); each message then costs API usage.
+Without a Gemini key the assistant hands every conversation to the team (offline provider) and the reply appears in the mock Graph output and in `/inbox`. To try the real model locally, put `GEMINI_API_KEY=…` in `services/functions/.secret.local` (git-ignored). On the free tier, test data only (ADR-0021).
 
 **Deposits locally.** Give a service a deposit in the dashboard and book it through the assistant (real model needed, see above). The link in the reply opens the mock Flouci checkout; **Pay** or **Fail** sends a signed v2 webhook to the emulated `flouciWebhook`, and the appointment turns confirmed (or stays held) in the agenda. The mock signs with `dev-flouci-private`, the dev placeholder of `FLOUCI_PRIVATE_KEY`.
 
@@ -236,8 +236,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
    firebase functions:secrets:set WHATSAPP_APP_SECRET --project <project>
    firebase functions:secrets:set WHATSAPP_VERIFY_TOKEN --project <project>   # any long random string
    firebase functions:secrets:set WHATSAPP_ACCESS_TOKEN --project <project>
-   firebase functions:secrets:set ANTHROPIC_API_KEY --project <project>
-   firebase functions:secrets:set GEMINI_API_KEY --project <project>      # dev-not-configured unless LLM_PROVIDER=gemini (test only, ADR-0021)
+   firebase functions:secrets:set GEMINI_API_KEY --project <project>   # free tier: test data only; paid tier before real clients (ADR-0021)
    ```
 4. **Parameters**: copy `services/functions/.env.example` to `services/functions/.env.<project>`; check `WHATSAPP_GRAPH_VERSION` against the [Graph API changelog](https://developers.facebook.com/docs/graph-api/changelog/versions).
 5. **Deploy the functions and indexes** (prod only with approval): `firebase deploy --only functions,firestore:indexes --project <project>`. The first deploy of a task queue function creates the Cloud Tasks queue. The deploy service account then also needs the Functions, Cloud Tasks and Secret Manager roles listed in the [Firebase docs](https://firebase.google.com/docs/functions/task-functions).

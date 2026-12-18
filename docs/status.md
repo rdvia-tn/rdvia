@@ -160,7 +160,7 @@ No bugs found in the code paths reviewed (webhooks, payments, rules, deletion, r
 | #   | Severity                         | Where                                                                                      | Problem                                                                                                                                                                                                                                               |
 | --- | -------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Privacy / pilot blocker          | `docs/runbooks/pilot-onboarding.md:105`, `services/functions/src/dispatch.ts:40-41`        | The runbook says the business exports or deletes a client "from the dashboard", but no UI calls `client.export` or `client.delete`. Today a data-subject request needs a developer to call the API                                                    |
-| 2   | Privacy / legal                  | `docs/privacy/processing-register.md:1`, `:66-69`; ADR-0003                                | The processing register is a draft. Cross-border transfers (EU hosting; Anthropic, Meta and Expo in the US) and the INPDP declaration are open questions. Both must be settled before real client data is processed                                   |
+| 2   | Privacy / legal                  | `docs/privacy/processing-register.md:1`, `:66-69`; ADR-0003                                | The processing register is a draft. Cross-border transfers (EU hosting; Google's Gemini API, Meta and Expo in the US) and the INPDP declaration are open questions. Both must be settled before real client data is processed                         |
 | 3   | Security (config)                | `services/functions/src/index.ts:55`, `:155`                                               | `APPCHECK_ENFORCE` defaults to `false`, so the `api` callable accepts requests without App Check until someone turns it on per project. It is documented, but easy to forget at go-live                                                               |
 | 4   | CI                               | `.github/workflows/firebase-hosting-pr.yml:21`                                             | Dependabot PRs can't read repo secrets, so the preview job fails on every Dependabot PR (PR #15: CI green, `preview` failed with "Input required and not supplied: firebaseServiceAccount"). The condition doesn't exclude `dependabot[bot]`          |
 | 5   | Security (deviation, documented) | `.github/workflows/firebase-hosting-merge.yml:41-53`; ADR-0014:48, :100                    | The landing deploy still uses the long-lived `FIREBASE_SERVICE_ACCOUNT` JSON key. Platform deploys use WIF. This is an open ADR-0014 follow-up, and the key needs manual rotation until then                                                          |
@@ -207,7 +207,7 @@ In order, each tagged `[phase][package]`. They are ready to become GitHub issues
   - Enable Cloud Tasks, Cloud Scheduler, Secret Manager, App Check (reCAPTCHA Enterprise site key) and the dashboard Hosting site.
   - Create the Terraform state bucket and run `terraform apply` for staging, then prod.
   - Set up the WIF pool, provider and deploy service accounts.
-- **Secrets (Secret Manager, per project):** `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`.
+- **Secrets (Secret Manager, per project):** `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `GEMINI_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`.
 - **GitHub settings:**
   - Repository variables `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `HOSTING_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`.
   - Secrets `TFVARS` and `EXPO_TOKEN`.
@@ -220,7 +220,7 @@ In order, each tagged `[phase][package]`. They are ready to become GitHub issues
   - `appointment_reminder` template approval in fr, ar and en.
   - Calling API enablement for voice.
 - **Flouci:** merchant account, sandbox keys, then production keys; set `PAYMENT_WEBHOOK_URL` and the success/fail URLs.
-- **Anthropic:** API key and billing for production, and approval to run the paid agent evals (`pnpm --filter @rdvia/agent eval`).
+- **Gemini (ADR-0021):** a paid-tier API key before real clients (the free tier is for test data only).
 - **Voice:** a GCE VM and image registry per `docs/voice-deploy.md`, plus `VOICE_WORKER_URL` and `RECORDINGS_BUCKET`.
 - **Expo / stores:** EAS project, Apple Developer and Google Play accounts. EAS builds beyond the free quota cost money.
 - **Legal:** counsel review of `docs/privacy/processing-register.md` and the INPDP declaration or authorisations.

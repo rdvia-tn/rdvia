@@ -2,10 +2,10 @@
 
 The AI receptionist, provider-neutral and without database access.
 
-- `LlmProvider` (`src/llm.ts`): the interface the loop speaks. Adapters: `ClaudeProvider` (`@rdvia/agent/anthropic`,
-  default model `claude-opus-5-5`, adaptive thinking, explicit `medium` effort, server-side refusal fallback,
-  prompt cache breakpoint after the business context), `ScriptedProvider` (tests), `OfflineProvider` (local dev
-  without a key: hands everything to the team).
+- `LlmProvider` (`src/llm.ts`): the interface the loop speaks. Adapters: `GeminiProvider` (`@rdvia/agent/gemini`,
+  ADR-0021: `generateContent` over `fetch`, default model `gemini-4-hydrogen`, `low` thinking, model parts replayed
+  with their thought signatures), `ScriptedProvider` (tests), `OfflineProvider` (local dev without a key: hands
+  everything to the team).
 - Tools (`src/tools.ts`): `get_business_info`, `check_availability`, `create_booking`, `reschedule_booking`,
   `cancel_booking`, `request_deposit`, `handoff_to_human`. Contracts only (zod input schemas, descriptions); the
   server implements `AgentToolHandlers` with domain functions. No tool takes a business or client id: both come
@@ -19,17 +19,18 @@ The AI receptionist, provider-neutral and without database access.
 
 ## Evals
 
-`evals/cases.ts` holds 17 scripted conversations (Derja in both scripts, MSA, French, English; booking, reschedule,
+`evals/cases.ts` holds 16 scripted conversations (Derja in both scripts, MSA, French, English; booking, reschedule,
 cancel, deposit, prices, hours, handoff, complaint, health details, prompt injection, missing phone number), graded
 by deterministic checks on tool calls, handoff, reply script and content. The tools run against a fake schedule.
 
 ```bash
-ant auth login   # or set ANTHROPIC_API_KEY
-pnpm --filter @rdvia/agent eval                 # all cases
-pnpm --filter @rdvia/agent eval fr-cancel msa   # some cases
-LLM_EFFORT=low pnpm --filter @rdvia/agent eval  # compare effort levels
-LLM_PROVIDER=gemini pnpm --filter @rdvia/agent eval fr-cancel   # free test run on Gemini (GEMINI_API_KEY, EVAL_RPM=5 by default)
+export GEMINI_API_KEY                             # set in your own terminal, never in a file
+pnpm --filter @rdvia/agent eval                    # all cases (about 15-30 min at the default pace)
+pnpm --filter @rdvia/agent eval fr-cancel msa      # some cases
+LLM_EFFORT=medium pnpm --filter @rdvia/agent eval  # compare thinking levels (default low)
+EVAL_RPM=3 pnpm --filter @rdvia/agent eval         # slower pace if the free tier answers 429
 ```
 
-The eval calls the real model (a few requests per case) and costs money, so it is not part of `pnpm test` or CI.
+The eval calls the real model (a few requests per case), paced to `EVAL_RPM` calls per minute (default 5) for the
+free tier's limits, so it is not part of `pnpm test` or CI.
 Results go to `evals/results/` (git-ignored).

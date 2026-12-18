@@ -46,7 +46,7 @@ pnpm --filter @rdvia/infra exec firebase login
 
 ### 1.4 Save the secrets
 
-The functions declare nine secrets and won't deploy until each one exists in Secret Manager ([docs](https://firebase.google.com/docs/functions/config-env#secret-manager)). None of the outside services is connected yet, so save placeholders now and replace each one when its account exists.
+The functions declare eight secrets and won't deploy until each one exists in Secret Manager ([docs](https://firebase.google.com/docs/functions/config-env#secret-manager)). None of the outside services is connected yet, so save placeholders now and replace each one when its account exists.
 
 Run this once per name. It asks for the value:
 
@@ -62,8 +62,7 @@ pnpm --filter @rdvia/infra exec firebase functions:secrets:set WHATSAPP_APP_SECR
 | `VOICE_SHARED_SECRET`   | a new random value   | signs requests between the functions and the voice worker        |
 | `WHATSAPP_ACCESS_TOKEN` | `dev-not-configured` | no number is linked, so nothing is sent                          |
 | `FLOUCI_PUBLIC_KEY`     | `dev-not-configured` | deposits are off (`PAYMENT_WEBHOOK_URL` is empty)                |
-| `ANTHROPIC_API_KEY`     | `dev-not-configured` | `LLM_PROVIDER=offline`: no model call                            |
-| `GEMINI_API_KEY`        | `dev-not-configured` | only used with `LLM_PROVIDER=gemini` (test data only, ADR-0021)  |
+| `GEMINI_API_KEY`        | the Gemini API key   | `LLM_PROVIDER=gemini`; free tier: test data only (ADR-0021)      |
 | `EXPO_ACCESS_TOKEN`     | `dev-not-configured` | a value starting with `dev-` sends no token (`src/providers.ts`) |
 
 Print a random value (a different one for each of the four):
