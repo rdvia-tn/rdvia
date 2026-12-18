@@ -163,6 +163,6 @@ Lets the team message the assistant from their own phones before a real WhatsApp
    It prints `linked <phone number id> to business <businessId>`.
 9. **Check both directions.** Send a message from a team phone to the test number: it shows up in the dashboard inbox. Then answer it from the inbox: the reply reaches the phone and isn't marked as not delivered.
 
-**Assistant replies.** `services/functions/.env.rdvia-b824f` has `LLM_PROVIDER=offline`, so the assistant hands every conversation to the team instead of answering with the model. Once the lead approves the budget and a real `ANTHROPIC_API_KEY` is saved (section 1.4), set `LLM_PROVIDER=claude` in that file in a PR, merge it and deploy again (section 2).
+**Assistant replies.** The model is chosen by `LLM_PROVIDER` in `services/functions/.env.rdvia-b824f` (`offline` hands every conversation to the team; `gemini` needs the `GEMINI_API_KEY` secret, ADR-0021). After changing it, deploy again (section 2).
 
 **Old secret versions.** After a deploy, versions that no deployed function uses can be removed with `pnpm --filter @rdvia/infra exec firebase functions:secrets:prune --project rdvia-b824f`. It lists them and asks before destroying; destroying can't be undone.
