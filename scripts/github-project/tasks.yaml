@@ -191,7 +191,7 @@ issues:
     type: external
     milestone: M2
     size: S
-    blocked: true # waits on the Meta, Flouci and Anthropic accounts
+    blocked: true # waits on the Meta, Flouci and Gemini accounts
     goal: Give the staging functions the credentials they need to talk to WhatsApp, the model, Flouci, the voice worker and Expo.
     doneWhen:
       - Every secret below exists in Secret Manager for staging and the functions start without missing-secret errors.
@@ -199,7 +199,7 @@ issues:
       - "`WHATSAPP_APP_SECRET`"
       - "`WHATSAPP_VERIFY_TOKEN`"
       - "`WHATSAPP_ACCESS_TOKEN`"
-      - "`ANTHROPIC_API_KEY`"
+      - "`GEMINI_API_KEY`"
       - "`FLOUCI_PUBLIC_KEY`"
       - "`FLOUCI_PRIVATE_KEY`"
       - "`VOICE_SHARED_SECRET`"
@@ -770,7 +770,7 @@ issues:
     checklist:
       - Counsel review of the processing register
       - INPDP declaration or authorisations
-      - Cross-border transfers (EU hosting; Anthropic, Meta, Expo in the US)
+      - Cross-border transfers (EU hosting; Google's Gemini API, Meta, Expo in the US)
       - Client consent text in fr and ar
     refs:
       - "`docs/status.md` §5 #2, §6 step 3, §7 Legal"

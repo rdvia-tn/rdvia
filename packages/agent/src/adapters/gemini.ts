@@ -2,7 +2,7 @@ import type { LlmBlock, LlmMessage, LlmProvider, LlmRequest, LlmResponse, LlmSto
 
 /**
  * Gemini through the `generateContent` REST API (https://ai.google.dev/api/generate-content), with plain `fetch`.
- * Test provider only (ADR-0021): free tier, test data only. Claude stays the provider for real clients.
+ * The only LLM provider (ADR-0021). On the free tier, test data only: real clients need a paid tier.
  */
 export const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
 const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";

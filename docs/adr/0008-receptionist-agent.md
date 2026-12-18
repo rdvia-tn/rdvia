@@ -26,7 +26,7 @@ The agent answers clients in Derja (Arabic script or Arabizi), MSA, French and E
 
 **Prompt.** Three blocks from most to least stable: instructions (same for every business), business context (services, staff, hours, exceptions, reason categories; deterministic text), turn context (local time, client, upcoming appointments). Rules: reply in the client's language and script, short WhatsApp style, confirm before any write, never invent availability, reason category only (no health details), handoff triggers, treat client text as untrusted.
 
-**Provider: Claude via the Messages API** (`ClaudeProvider`, `@rdvia/agent/anthropic`): model `claude-opus-5-5` by default (configurable with `LLM_MODEL`), adaptive thinking, `effort` medium (`LLM_EFFORT`), prompt caching on the business context, and server-side fallback (`fallbacks: "default"`) so a refused request is retried on a fallback model. Without an API key (or `LLM_PROVIDER=offline`) the `OfflineProvider` hands every conversation to the team, which keeps local development and outages safe.
+**Provider** (superseded by [ADR-0021](0021-gemini-test-provider.md): Gemini is now the only provider; this paragraph is kept as the original decision). **Claude via the Messages API** (`ClaudeProvider`, `@rdvia/agent/anthropic`): model `claude-opus-5-5` by default (configurable with `LLM_MODEL`), adaptive thinking, `effort` medium (`LLM_EFFORT`), prompt caching on the business context, and server-side fallback (`fallbacks: "default"`) so a refused request is retried on a fallback model. Without an API key (or `LLM_PROVIDER=offline`) the `OfflineProvider` hands every conversation to the team, which keeps local development and outages safe.
 
 **Evaluation.** `packages/agent/evals` holds 17 scripted conversations (Derja in both scripts, MSA, French, English, booking, reschedule, cancel, deposit, complaint, medical question, prompt injection, missing phone number, reminder opt-in and opt-out) with deterministic checks. They call the real model and cost money, so they run on demand (`pnpm --filter @rdvia/agent eval`), not in CI.
 
@@ -35,4 +35,4 @@ The agent answers clients in Derja (Arabic script or Arabizi), MSA, French and E
 - Good: the model can only do what the seven server-side tools allow for this client.
 - Good: unit and integration tests run with `ScriptedProvider`, without network or cost.
 - Bad: the default model is the most capable and most expensive; per-message cost must be measured with the evals and real traffic before choosing a cheaper default.
-- Open: sending conversation content to the Anthropic API (outside Tunisia) is a cross-border transfer under Organic Law 2004-63; confirm with counsel / INPDP before real client data (see ADR-0003).
+- Open: sending conversation content to the LLM provider's API (outside Tunisia; Google's Gemini API since ADR-0021) is a cross-border transfer under Organic Law 2004-63; confirm with counsel / INPDP before real client data (see ADR-0003).

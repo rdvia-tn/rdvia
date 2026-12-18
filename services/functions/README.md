@@ -33,7 +33,7 @@ Task failures on the last retry write `deadLetters/{id}` (30-day TTL) and log `d
 ## Configuration
 
 - Parameters: `.env.example` (Graph API version and base URL, LLM provider, model, effort, Flouci base URL, payment URLs, reminder template, App Check enforcement, voice worker URL, recordings bucket, `voiceAgent` min instances, Expo Push base URL).
-- Secrets (Secret Manager): `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`. Locally the build copies `.secret.local` (git-ignored) or the dev placeholders in `.secret.local.example` into `dist/`. With a placeholder Anthropic key the agent runs offline (hands every conversation to the team).
+- Secrets (Secret Manager): `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `GEMINI_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`. Locally the build copies `.secret.local` (git-ignored) or the dev placeholders in `.secret.local.example` into `dist/`. With a placeholder Anthropic key the agent runs offline (hands every conversation to the team).
 - `.env.local.example` points the emulated functions at the local voice worker (`pnpm --filter @rdvia/voice dev`, port 8790), the mock Graph API (`pnpm mock:graph`, which also answers call actions) the mock Flouci (`pnpm mock:flouci`) and the mock Expo Push Service (`pnpm mock:push`).
 
 ## Scripts
