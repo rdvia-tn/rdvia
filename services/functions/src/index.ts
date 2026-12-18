@@ -234,9 +234,10 @@ export const processInbound = onTaskDispatched<InboundTask>(
 
 /**
  * One call event for the voice worker (ADR-0011), queued by the webhook: forward a connect (signed with
- * VOICE_SHARED_SECRET) or reject it through the Calls API (WhatsApp token); pass on a hang-up. A few quick retries
- * fit Meta's 30 to 60 seconds to answer (worst case about 27 s with the worker's 8 s timeout); the last attempt
- * rejects the call and writes a dead letter.
+ * VOICE_SHARED_SECRET) or reject it through the Calls API (WhatsApp token); pass on a hang-up. Two attempts fit
+ * Meta's 30 to 60 seconds to answer: worst case about 20 s of worker timeouts and backoff (2 × 8 s + up to 4 s),
+ * plus what this budget leaves out: the webhook's own time, Cloud Tasks dispatch latency and cold starts (no
+ * minInstances). The last attempt rejects the call and writes a dead letter. Not measured yet on staging (#37).
  */
 export const forwardCall = onTaskDispatched<CallTask>(
   {

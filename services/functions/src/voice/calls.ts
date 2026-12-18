@@ -27,8 +27,11 @@ export type CallOutcome = "queued" | "ended" | "duplicate" | "ignored";
 
 /** Cloud Tasks queue (function name) that forwards call events to the voice worker. */
 export const CALL_QUEUE = "forwardCall";
-/** Meta gives the business 30 to 60 seconds to answer a connect: few, quick retries (backoff in index.ts). */
-export const CALL_MAX_ATTEMPTS = 3;
+/**
+ * Meta gives the business 30 to 60 seconds to answer a connect: two quick attempts (backoff in index.ts), so a
+ * worker that times out twice (8 s each) still leaves room for dispatch latency and cold starts before the reject.
+ */
+export const CALL_MAX_ATTEMPTS = 2;
 
 /**
  * Apply one call webhook event (ADR-0011) for a business already resolved from the phone number id. Each event is
@@ -136,12 +139,16 @@ export async function handleCallEvent(
   try {
     await ctx.enqueueCall({ callId: id, event: "connect", sdpOffer: event.sdpOffer });
   } catch (err) {
+    ctx.log.error("call queueing failed", { callId: id, error: errorMessage(err) });
     // Without a task nobody would answer: remove the call so Meta's retry creates and queues it again.
     const undo = ctx.db.batch();
     undo.delete(indexRef);
     undo.delete(p.calls.doc(id));
-    await undo.commit();
-    ctx.log.error("call queueing failed", { callId: id, error: errorMessage(err) });
+    // If the undo fails too, Meta's retry sees a duplicate and the call rings until Meta ends it: log it, and keep
+    // the original error.
+    await undo.commit().catch((undoErr: unknown) => {
+      ctx.log.error("call queueing undo failed", { callId: id, error: errorMessage(undoErr) });
+    });
     throw err;
   }
   ctx.log.info("call queued", { callId: id, conversationId, recorded });
@@ -210,8 +217,11 @@ export async function forwardCall(
     await rejectCall(ctx, index, call, reason);
   } catch (err) {
     const error = errorMessage(err);
+    if (!isLastAttempt(attempt)) {
+      ctx.log.warn("voice forward retry", { callId: task.callId, attempt: attempt.retryCount, error });
+      throw err;
+    }
     ctx.log.error("voice forward failed", { callId: task.callId, attempt: attempt.retryCount, error });
-    if (!isLastAttempt(attempt)) throw err;
     await writeDeadLetter(ctx, CALL_QUEUE, { callId: task.callId, event: task.event }, error, attempt);
     if (await ringing()) await rejectCall(ctx, index, call, "worker_unavailable");
   }

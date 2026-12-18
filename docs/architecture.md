@@ -148,7 +148,7 @@ sequenceDiagram
   M->>W: calls webhook "connect" (SDP offer, signed)
   W->>F: calls/{id} ringing, voiceCalls/{id} (once per event)
   W->>Q: enqueue (SDP offer), then 200 to Meta
-  alt voice off, no worker, worker full, or down after 3 attempts
+  alt voice off, no worker, worker full, or down after 2 attempts
     Q->>M: reject → call rejected, conversation flagged "missed call"
   else
     Q->>V: POST /v1/calls/connect (HMAC)

@@ -21,6 +21,7 @@ import {
   linkWhatsApp,
   makeDeps,
   NOW,
+  recordingLogger,
   setupBusiness,
   silent,
   type TestDeps,
@@ -297,6 +298,134 @@ describe("forwardCall task", () => {
     off.d.callTasks.push(...queued);
     await runCallTasks(off.d);
     expect(off.d.fake.callActions).toHaveLength(1);
+  });
+
+  it("logs a retry on early attempts and 'voice forward failed' only on the last one", async () => {
+    const s = await setup();
+    s.d.worker.outcome = "failed";
+    await s.connectWebhook();
+    const [task] = s.d.callTasks;
+    if (!task) throw new Error("no task");
+    const log = recordingLogger();
+    await expect(
+      forwardCall(s.d, task, { retryCount: 0, maxAttempts: CALL_MAX_ATTEMPTS }, "test", log),
+    ).rejects.toThrow();
+    await forwardCall(s.d, task, { retryCount: CALL_MAX_ATTEMPTS - 1, maxAttempts: CALL_MAX_ATTEMPTS }, "test", log);
+    expect(log.entries.filter((e) => e.message.startsWith("voice forward")).map((e) => [e.level, e.message])).toEqual([
+      ["warn", "voice forward retry"],
+      ["error", "voice forward failed"],
+    ]);
+  });
+
+  it("ignores a task for an unknown call", async () => {
+    const d = makeDeps();
+    const task = { callId: "nope", event: "connect", sdpOffer: "v=0" } as const;
+    await forwardCall(d, task, { retryCount: 0, maxAttempts: CALL_MAX_ATTEMPTS }, "test", silent);
+    expect(d.worker.connects).toHaveLength(0);
+    expect(d.fake.callActions).toHaveLength(0);
+    const dead = await globalPaths(db).deadLetters.where("payload.callId", "==", "nope").get();
+    expect(dead.empty).toBe(true);
+  });
+
+  it("forwards a connect task delivered twice to the worker both times, without rejecting the call", async () => {
+    const s = await setup();
+    await s.connectWebhook();
+    const queued = [...s.d.callTasks];
+    await runCallTasks(s.d);
+    s.d.callTasks.push(...queued);
+    await runCallTasks(s.d);
+    expect(s.d.worker.connects).toHaveLength(2); // the worker accepts a repeated connect for a call it runs
+    expect(s.d.fake.callActions).toHaveLength(0);
+    expect(await s.callDoc()).toMatchObject({ status: "ringing" });
+    expect((await s.conversation()).conv).toMatchObject({ needsAttention: false });
+  });
+
+  it("on the last attempt, a failing reject still leaves one dead letter and the call to Meta's terminate", async () => {
+    const s = await setup({ enabled: false });
+    await s.connectWebhook();
+    const [task] = s.d.callTasks;
+    if (!task) throw new Error("no task");
+    s.d.fake.callAction = () => Promise.reject(new Error("graph down"));
+    await expect(
+      forwardCall(s.d, task, { retryCount: CALL_MAX_ATTEMPTS - 1, maxAttempts: CALL_MAX_ATTEMPTS }, "test", silent),
+    ).rejects.toThrow("graph down");
+    const dead = await globalPaths(db)
+      .deadLetters.where("queue", "==", CALL_QUEUE)
+      .where("payload.callId", "==", s.callId)
+      .get();
+    expect(dead.size).toBe(1);
+    expect(await s.callDoc()).toMatchObject({ status: "ringing" });
+    await s.terminateWebhook(); // Meta ends the unanswered call: recorded as missed, team flagged
+    expect(await s.callDoc()).toMatchObject({ status: "missed" });
+    expect((await s.conversation()).conv).toMatchObject({ needsAttention: true, handoffReason: "missed_call" });
+  });
+
+  it("keeps the hang-up when it can't be queued: the terminate fails and Meta's retry records it", async () => {
+    const s = await setup();
+    await s.connect();
+    await answer(s);
+    const enqueue = s.d.enqueueCall;
+    s.d.enqueueCall = () => Promise.reject(new Error("queue down"));
+    const raw = Buffer.from(
+      JSON.stringify(callPayload(s.phoneNumberId, { id: s.providerCallId, event: "terminate", phone: s.phone })),
+    );
+    await expect(
+      handleWhatsAppWebhook(
+        s.d,
+        { method: "POST", query: {}, rawBody: raw, headers: { "x-hub-signature-256": signPayload(raw, APP_SECRET) } },
+        { appSecret: APP_SECRET, verifyToken: "v" },
+        silent,
+        "test",
+      ),
+    ).rejects.toThrow("queue down");
+    expect(await s.callDoc()).toMatchObject({ status: "answered" });
+
+    s.d.enqueueCall = enqueue;
+    await s.terminate();
+    expect(await s.callDoc()).toMatchObject({ status: "completed" });
+    expect(s.d.worker.terminates).toHaveLength(1);
+  });
+
+  it("logs the queueing failure and keeps the original error when removing the call fails too", async () => {
+    const s = await setup();
+    // A db whose batches fail to commit once the enqueue has failed: that is the undo.
+    let enqueueFailed = false;
+    const flakyDb = new Proxy(s.d.db, {
+      get(target, key) {
+        if (key === "batch")
+          return () => {
+            const b = target.batch();
+            if (enqueueFailed) b.commit = () => Promise.reject(new Error("firestore down"));
+            return b;
+          };
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    const d: TestDeps = {
+      ...s.d,
+      db: flakyDb,
+      enqueueCall: () => {
+        enqueueFailed = true;
+        return Promise.reject(new Error("queue down"));
+      },
+    };
+    const log = recordingLogger();
+    const raw = Buffer.from(
+      JSON.stringify(callPayload(s.phoneNumberId, { id: s.providerCallId, event: "connect", phone: s.phone })),
+    );
+    await expect(
+      handleWhatsAppWebhook(
+        d,
+        { method: "POST", query: {}, rawBody: raw, headers: { "x-hub-signature-256": signPayload(raw, APP_SECRET) } },
+        { appSecret: APP_SECRET, verifyToken: "v" },
+        log,
+        "test",
+      ),
+    ).rejects.toThrow("queue down");
+    expect(log.entries.map((e) => e.message)).toEqual(
+      expect.arrayContaining(["call queueing failed", "call queueing undo failed"]),
+    );
   });
 
   it("answers 500 when the task can't be queued, so Meta's retry forwards the call", async () => {

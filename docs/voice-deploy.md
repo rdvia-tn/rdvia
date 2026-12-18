@@ -181,12 +181,12 @@ Check that `severity` and `message` arrive as fields ([Ops Agent logging](https:
 
 **Log-based alerts.** In the Logs Explorer, enter a query, then **Create alert**:
 
-| Alert                                                     | Query                                                                             |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Worker failed a call                                      | `jsonPayload.message="voice call failed"`                                         |
-| Functions could not hand a call to the worker (down/full) | `resource.type="cloud_run_revision" jsonPayload.message="voice forward failed"`   |
-| voiceAgent request failed                                 | `resource.type="cloud_run_revision" jsonPayload.message="voice call failed"`      |
-| Worker refused calls because it was full                  | `jsonPayload.message="call refused: worker full"` (raise `MAX_CALLS` or add a VM) |
+| Alert                                                                              | Query                                                                             |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Worker failed a call                                                               | `jsonPayload.message="voice call failed"`                                         |
+| Functions could not hand a call to the worker (down after retries; full: next row) | `resource.type="cloud_run_revision" jsonPayload.message="voice forward failed"`   |
+| voiceAgent request failed                                                          | `resource.type="cloud_run_revision" jsonPayload.message="voice call failed"`      |
+| Worker refused calls because it was full                                           | `jsonPayload.message="call refused: worker full"` (raise `MAX_CALLS` or add a VM) |
 
 **Missed calls.** The dashboard shows them as "Needs attention" with the "missed call" reason.
 
