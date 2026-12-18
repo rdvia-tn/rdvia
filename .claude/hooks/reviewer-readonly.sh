@@ -23,11 +23,14 @@ if grep -Eq "\bgit${git_opts}[[:space:]]+branch[[:space:]]+(-[dDmMcCfu]\b|--(del
   deny "git branch change"
 fi
 
-# GitHub writes: porcelain write subcommands, and gh api with a method other than GET or with fields (POST).
-if grep -Eq '\bgh[[:space:]]+(pr|issue|release|repo|label|secret|variable|workflow|run)[[:space:]]+(comment|review|merge|close|reopen|edit|create|delete|ready|lock|unlock|checkout|set|enable|disable|cancel|rerun)\b' <<<"$cmd"; then
+# GitHub writes: write subcommands (also after global -R/--repo), and gh api with a method other than GET or with
+# fields (fields make it a POST).
+gh_opts='([[:space:]]+(-R|--repo)([[:space:]]+|=)[^[:space:]]+)*'
+if grep -Eq "\bgh${gh_opts}[[:space:]]+(pr|issue|release|repo|label|secret|variable|workflow|run|gist|cache|ruleset|project)[[:space:]]+(comment|review|merge|close|reopen|edit|create|delete|ready|lock|unlock|checkout|set|enable|disable|cancel|rerun|run|upload|fork|sync|archive|unarchive|rename|transfer|pin|unpin|develop)([[:space:]]|$)" <<<"$cmd"; then
   deny "GitHub write"
 fi
-if grep -Eq '\bgh[[:space:]]+api\b[^;&|]*([[:space:]](-X|--method)[[:space:]]*(POST|PATCH|PUT|DELETE)|[[:space:]](-f|-F|--field|--raw-field|--input)([[:space:]]|=))' <<<"$cmd"; then
+if grep -Eiq "\bgh${gh_opts}[[:space:]]+api\b[^;&|]*[[:space:]](-X|--method)([[:space:]]*|=)['\"]?(POST|PATCH|PUT|DELETE)" <<<"$cmd" ||
+  grep -Eq "\bgh${gh_opts}[[:space:]]+api\b[^;&|]*[[:space:]](-[fF]|--field|--raw-field|--input)" <<<"$cmd"; then
   deny "GitHub API write"
 fi
 
