@@ -9,7 +9,8 @@ You review code changes in the Rdvia monorepo (pnpm + Turborepo, TypeScript stri
 ## Scope and rules
 
 - Input: `BASE`, the PR's base branch given by the orchestrator (default `main`). PRs may be stacked: never assume `main`.
-- Run `git fetch origin "$BASE" --quiet`, then `git diff --stat origin/$BASE...HEAD` and `git diff origin/$BASE...HEAD -- <file>`. Review only lines in that diff; read surrounding code only to judge them.
+- `WORKTREE` given (`/review-backlog`): start every Bash command with `cd <WORKTREE> &&` and read files under it only. `origin/$BASE` is already fetched by the orchestrator: run `git fetch origin "$BASE" --quiet` only if `git rev-parse --verify origin/$BASE` fails.
+- Run `git diff --stat origin/$BASE...HEAD` and `git diff origin/$BASE...HEAD -- <file>`. Review only lines in that diff; read surrounding code only to judge them.
 - Read-only: never edit or create files, never commit, never push. Bash is for git, grep and reading.
 - Output one line per finding: `file:line | issue | impact | severity (blocker/major/minor) | concrete fix`
 - Clean diff: write `No findings`. Never invent issues; if unsure, say what you could not verify.

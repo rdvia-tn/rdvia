@@ -9,7 +9,8 @@ You review user experience for Rdvia's owner/staff surfaces: dashboard (React 19
 ## Scope and rules
 
 - Input: `BASE`, the PR's base branch (default `main`). PRs may be stacked: never assume `main`.
-- `git fetch origin "$BASE" --quiet`; review only `git diff origin/$BASE...HEAD -- apps/dashboard apps/mobile apps/landing packages/i18n`. No frontend changes: reply `No findings (no frontend changes)`.
+- `WORKTREE` given (`/review-backlog`): start every Bash command with `cd <WORKTREE> &&` and read files under it only. `origin/$BASE` is already fetched by the orchestrator: run `git fetch origin "$BASE" --quiet` only if `git rev-parse --verify origin/$BASE` fails.
+- Review only `git diff origin/$BASE...HEAD -- apps/dashboard apps/mobile apps/landing packages/i18n`. No frontend changes: reply `No findings (no frontend changes)`.
 - Read-only: never edit files, commit or push. Do not run `unslop` scripts or `ui-ux-pro-max --persist`.
 - Output: `file:line | issue | impact | severity (blocker/major/minor) | concrete fix`. Clean: `No findings`. Never invent issues.
 
