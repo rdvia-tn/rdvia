@@ -1,6 +1,5 @@
 import { getStorage } from "firebase-admin/storage";
 import { OfflineProvider, type LlmProvider } from "@rdvia/agent";
-import { ClaudeProvider } from "@rdvia/agent/anthropic";
 import { GeminiProvider } from "@rdvia/agent/gemini";
 import { ExpoPushClient, WhatsAppCloudClient, type ChannelProvider, type PushProvider } from "@rdvia/channels";
 import { FlouciClient, type PaymentProvider } from "@rdvia/payments";
@@ -11,7 +10,6 @@ export interface ProviderConfig {
   graphVersion: string;
   graphBaseUrl: string;
   llmProvider: string;
-  anthropicApiKey: string;
   geminiApiKey: string;
   llmModel: string;
   llmEffort: string;
@@ -20,7 +18,7 @@ export interface ProviderConfig {
   flouciBaseUrl: string;
 }
 
-const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+const EFFORTS = ["low", "medium", "high", "xhigh"] as const;
 type Effort = (typeof EFFORTS)[number];
 const isEffort = (v: string): v is Effort => (EFFORTS as readonly string[]).includes(v);
 
@@ -35,34 +33,25 @@ export function createChannel(
 }
 
 /**
- * `LLM_PROVIDER=claude` (default) needs ANTHROPIC_API_KEY; `gemini` (test data only, ADR-0021) needs GEMINI_API_KEY.
- * Without a real key, or with `offline`, every conversation is handed to the team, so the pipeline can run locally
- * without calling a model. Any other value is a configuration error.
+ * `LLM_PROVIDER=gemini` (default, ADR-0021) needs GEMINI_API_KEY. Without a real key, or with `offline`, every
+ * conversation is handed to the team, so the pipeline can run locally without calling a model. Any other value is a
+ * configuration error.
  */
 export function createLlm(
-  c: Pick<ProviderConfig, "llmProvider" | "anthropicApiKey" | "geminiApiKey" | "llmModel" | "llmEffort">,
+  c: Pick<ProviderConfig, "llmProvider" | "geminiApiKey" | "llmModel" | "llmEffort">,
 ): LlmProvider {
-  const real = (key: string) => Boolean(key) && !key.startsWith("dev-");
-  const model = c.llmModel ? { model: c.llmModel } : {};
   switch (c.llmProvider) {
     case "offline":
       return new OfflineProvider();
-    case "claude":
-      if (!real(c.anthropicApiKey)) return new OfflineProvider();
-      return new ClaudeProvider({
-        apiKey: c.anthropicApiKey,
-        ...model,
-        ...(isEffort(c.llmEffort) ? { effort: c.llmEffort } : {}),
-      });
     case "gemini":
-      if (!real(c.geminiApiKey)) return new OfflineProvider();
+      if (!c.geminiApiKey || c.geminiApiKey.startsWith("dev-")) return new OfflineProvider();
       return new GeminiProvider({
         apiKey: c.geminiApiKey,
-        ...model,
-        ...(isEffort(c.llmEffort) && c.llmEffort !== "max" ? { effort: c.llmEffort } : {}),
+        ...(c.llmModel ? { model: c.llmModel } : {}),
+        ...(isEffort(c.llmEffort) ? { effort: c.llmEffort } : {}),
       });
     default:
-      throw new Error(`Unknown LLM_PROVIDER "${c.llmProvider}": use claude, gemini or offline`);
+      throw new Error(`Unknown LLM_PROVIDER "${c.llmProvider}": use gemini or offline`);
   }
 }
 

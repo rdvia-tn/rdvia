@@ -24,7 +24,7 @@ export class ScriptedProvider implements LlmProvider {
 }
 
 /**
- * Used when no LLM key is configured (local emulators without ANTHROPIC_API_KEY): hands every conversation to
+ * Used when no LLM key is configured (local emulators without GEMINI_API_KEY): hands every conversation to
  * the team, so the inbox and handoff flow can be tried without calling a model.
  */
 export class OfflineProvider implements LlmProvider {

@@ -1,4 +1,4 @@
-// @rdvia/agent: the AI receptionist. Provider-neutral (the Claude adapter is exported from "@rdvia/agent/anthropic"),
+// @rdvia/agent: the AI receptionist. Provider-neutral (the Gemini adapter is exported from "@rdvia/agent/gemini"),
 // no database access: tools are contracts implemented by the server with domain functions.
 export * from "./llm.js";
 export * from "./tools.js";

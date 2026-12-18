@@ -1,5 +1,5 @@
 /**
- * Provider-neutral LLM interface (ADR-0004). The agent loop only speaks this; adapters (Claude by default)
+ * Provider-neutral LLM interface (ADR-0004). The agent loop only speaks this; adapters (Gemini, ADR-0021)
  * translate to a vendor API. No vendor SDK types leak out of `src/adapters/`.
  */
 
@@ -19,7 +19,7 @@ export interface LlmMessage {
   role: "user" | "assistant";
   content: LlmBlock[];
   /**
-   * Opaque provider content for an assistant turn produced inside the current tool loop (e.g. Claude thinking
+   * Opaque provider content for an assistant turn produced inside the current tool loop (e.g. Gemini parts with their thought
    * blocks with their signatures). Adapters must send it back unchanged instead of `content` when present.
    */
   providerContent?: unknown;

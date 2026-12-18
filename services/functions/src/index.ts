@@ -34,8 +34,7 @@ setGlobalOptions({ region: FUNCTIONS_REGION, memory: "256MiB", maxInstances: 10 
 const whatsappAppSecret = defineSecret("WHATSAPP_APP_SECRET");
 const whatsappVerifyToken = defineSecret("WHATSAPP_VERIFY_TOKEN");
 const whatsappAccessToken = defineSecret("WHATSAPP_ACCESS_TOKEN");
-const anthropicApiKey = defineSecret("ANTHROPIC_API_KEY");
-/** Test LLM provider, test data only (ADR-0021). */
+/** Gemini API key, the only LLM provider (ADR-0021). */
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const flouciPublicKey = defineSecret("FLOUCI_PUBLIC_KEY");
 const flouciPrivateKey = defineSecret("FLOUCI_PRIVATE_KEY");
@@ -46,9 +45,9 @@ const expoAccessToken = defineSecret("EXPO_ACCESS_TOKEN");
 // Plain parameters (services/functions/.env.<project>): see .env.example.
 const graphVersion = defineString("WHATSAPP_GRAPH_VERSION", { default: "v26.0" });
 const graphBaseUrl = defineString("WHATSAPP_GRAPH_BASE_URL", { default: "https://graph.facebook.com" });
-const llmProvider = defineString("LLM_PROVIDER", { default: "claude" });
+const llmProvider = defineString("LLM_PROVIDER", { default: "gemini" });
 const llmModel = defineString("LLM_MODEL", { default: "" });
-const llmEffort = defineString("LLM_EFFORT", { default: "medium" });
+const llmEffort = defineString("LLM_EFFORT", { default: "low" });
 const flouciBaseUrl = defineString("FLOUCI_BASE_URL", { default: "https://developers.flouci.com" });
 const paymentWebhookUrl = defineString("PAYMENT_WEBHOOK_URL", { default: "" });
 const paymentSuccessUrl = defineString("PAYMENT_SUCCESS_URL", { default: "" });
@@ -97,7 +96,6 @@ const deps: Deps = {
   llm: () =>
     createLlm({
       llmProvider: llmProvider.value(),
-      anthropicApiKey: anthropicApiKey.value(),
       geminiApiKey: geminiApiKey.value(),
       llmModel: llmModel.value(),
       llmEffort: llmEffort.value(),
@@ -219,7 +217,7 @@ export const processInbound = onTaskDispatched<InboundTask>(
     timeoutSeconds: 300,
     memory: "512MiB",
     // Flouci keys: the agent's request_deposit tool creates payment links.
-    secrets: [whatsappAccessToken, anthropicApiKey, geminiApiKey, flouciPublicKey, flouciPrivateKey],
+    secrets: [whatsappAccessToken, geminiApiKey, flouciPublicKey, flouciPrivateKey],
   },
   async (req) => {
     const correlationId = randomUUID();
@@ -241,7 +239,7 @@ export const voiceAgent = onRequest(
   {
     invoker: "public",
     // Same secrets as processInbound: the agent's tools send messages and create payment links.
-    secrets: [voiceSharedSecret, whatsappAccessToken, anthropicApiKey, geminiApiKey, flouciPublicKey, flouciPrivateKey],
+    secrets: [voiceSharedSecret, whatsappAccessToken, geminiApiKey, flouciPublicKey, flouciPrivateKey],
     timeoutSeconds: 120,
     memory: "512MiB",
     minInstances: voiceMinInstances,

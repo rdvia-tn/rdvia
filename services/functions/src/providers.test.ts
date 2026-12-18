@@ -1,22 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { createLlm } from "./providers.js";
 
-const base = { anthropicApiKey: "sk-real", geminiApiKey: "gm-real", llmModel: "", llmEffort: "medium" };
+const base = { geminiApiKey: "gm-real", llmModel: "", llmEffort: "low" };
 
 describe("createLlm", () => {
   it.each([
-    ["claude", base, "claude"],
     ["gemini", base, "gemini"],
     ["offline", base, "offline"],
-    ["claude", { ...base, anthropicApiKey: "dev-not-configured" }, "offline"],
     ["gemini", { ...base, geminiApiKey: "dev-not-configured" }, "offline"],
+    ["gemini", { ...base, geminiApiKey: "" }, "offline"],
   ])("LLM_PROVIDER=%s picks the right provider", (llmProvider, keys, name) => {
     expect(createLlm({ ...keys, llmProvider }).name).toBe(name);
   });
 
-  it("refuses an unknown provider instead of running Claude", () => {
-    expect(() => createLlm({ ...base, llmProvider: "gpt" })).toThrow(
-      'Unknown LLM_PROVIDER "gpt": use claude, gemini or offline',
+  it.each(["claude", "gpt", ""])("refuses LLM_PROVIDER=%j with a clear error", (llmProvider) => {
+    expect(() => createLlm({ ...base, llmProvider })).toThrow(
+      `Unknown LLM_PROVIDER "${llmProvider}": use gemini or offline`,
     );
   });
 });
