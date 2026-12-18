@@ -15,65 +15,10 @@
         "*.log",
         "*.csv"
       ],
-      "headers": [
-        {
-          "source": "**",
-          "headers": [
-            {
-              "key": "X-Content-Type-Options",
-              "value": "nosniff"
-            },
-            {
-              "key": "Referrer-Policy",
-              "value": "strict-origin-when-cross-origin"
-            },
-            {
-              "key": "Permissions-Policy",
-              "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
-            },
-            {
-              "key": "Content-Security-Policy",
-              "value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' https://www.gstatic.com/firebasejs/ https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://*.googletagmanager.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com https://www.google.com/g/ https://*.g.doubleclick.net; connect-src 'self' https://firestore.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.google.com/g/ https://*.g.doubleclick.net; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
-            }
-          ]
-        },
-        {
-          "source": "/",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
-        },
-        {
-          "source": "**/*.html",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "no-cache"
-            }
-          ]
-        },
-        {
-          "source": "**/*.@(css|js|svg)",
-          "headers": [
-            {
-              "key": "Cache-Control",
-              "value": "public, max-age=31536000, immutable"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "target": "dashboard",
-      "public": "apps/dashboard/dist",
-      "ignore": ["**/.*", "**/node_modules/**"],
       "rewrites": [
         {
-          "source": "**",
-          "destination": "/index.html"
+          "source": "/app/**",
+          "destination": "/app/index.html"
         }
       ],
       "headers": [
@@ -91,10 +36,51 @@
             {
               "key": "Permissions-Policy",
               "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
-            },
+            }
+          ]
+        },
+        {
+          "regex": "^/([^a].*|a([^p].*)?|ap([^p].*)?|app[^/].*)?$",
+          "headers": [
             {
               "key": "Content-Security-Policy",
-              "value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.cloudfunctions.net https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
+              "value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' https://www.gstatic.com/firebasejs/ https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://*.googletagmanager.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com https://www.google.com/g/ https://*.g.doubleclick.net; connect-src 'self' https://firestore.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/ https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.google.com/g/ https://*.g.doubleclick.net; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/"
+            }
+          ]
+        },
+        {
+          "source": "/",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "regex": "^/[^/]+\\.html$",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
+        },
+        {
+          "regex": "^/[^/]+\\.(css|js|svg)$",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        },
+        {
+          "regex": "^/app(/.*)?$",
+          "headers": [
+            {
+              "key": "Content-Security-Policy",
+              "value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://apis.google.com; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.cloudfunctions.net https://content-firebaseappcheck.googleapis.com https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://rdvia-b824f.firebaseapp.com/__/auth/"
             },
             {
               "key": "Cache-Control",
@@ -103,13 +89,29 @@
           ]
         },
         {
-          "source": "/assets/**",
+          "source": "/app/assets/**",
           "headers": [
             {
               "key": "Cache-Control",
               "value": "public, max-age=31536000, immutable"
             }
           ]
+        }
+      ]
+    },
+    {
+      "target": "dashboard-redirect",
+      "public": "infra/hosting/dashboard-redirect",
+      "redirects": [
+        {
+          "source": "/",
+          "destination": "https://rdvia-b824f.web.app/app/",
+          "type": 301
+        },
+        {
+          "regex": "^/(?P<path>.*)$",
+          "destination": "https://rdvia-b824f.web.app/app/:path",
+          "type": 301
         }
       ]
     }

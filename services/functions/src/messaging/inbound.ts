@@ -9,6 +9,7 @@ import {
   type LlmMessage,
 } from "@rdvia/agent";
 import type { Deps, DomainCtx, InboundTask } from "../deps.js";
+import { businessEntitlements } from "../domain/billing.js";
 import { loadBusiness, type BusinessDoc } from "../domain/schedule.js";
 import type { Logger } from "../log.js";
 import { globalPaths, paths } from "../paths.js";
@@ -37,7 +38,15 @@ export { RetryableError, type TaskAttempt } from "../tasks.js";
 type EventDoc = WebhookEventRecord<Timestamp>;
 
 export type InboundOutcome =
-  "skipped" | "superseded" | "human_mode" | "not_linked" | "no_phone" | "unsupported" | "replied" | "already_replied";
+  | "skipped"
+  | "superseded"
+  | "human_mode"
+  | "not_linked"
+  | "ai_paused"
+  | "no_phone"
+  | "unsupported"
+  | "replied"
+  | "already_replied";
 
 /**
  * Task handler for one inbound message (already stored by the webhook; storing again is a no-op): then (unless a newer message
@@ -121,6 +130,11 @@ async function answer(ctx: DomainCtx, event: EventDoc, eventId: string, conversa
   if (!from) {
     ctx.log.warn("business has no linked WhatsApp number");
     return "not_linked";
+  }
+  if (!businessEntitlements(business, ctx.now()).aiEnabled) {
+    // Subscription suspended (ADR-0015): no automatic reply; the team sees the message in the inbox.
+    await flag(ctx, businessId, conversationId, "ai_paused");
+    return "ai_paused";
   }
   if (!conv.clientPhone) {
     // Sending to a user known only by WhatsApp user id is not confirmed in the Cloud API docs: a person handles it.

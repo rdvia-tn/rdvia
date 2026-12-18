@@ -1,6 +1,8 @@
-# On push to main: CI, then deploy the landing page (live). Firestore rules go with it only while production has no
-# platform pipeline (FUNCTIONS_PROD_PROJECT_ID unset); after that, rules ship with the functions in deploy.yml, staging
-# first, so production rules never run ahead of production functions.
+# On push to main: CI, then deploy live to FIREBASE_PROJECT_ID: Firestore rules and the Hosting site, which serves the
+# landing page at / and the owner app at /app/ (one address, ADR-0018), plus the redirect of the old dashboard address.
+# Only while production has no platform pipeline (FUNCTIONS_PROD_PROJECT_ID unset, ADR-0016); after that, deploy.yml
+# ships the rules and the site with the functions, staging first, so production rules and the app never run ahead of
+# production functions.
 name: Deploy to Firebase (live)
 
 on:
@@ -21,8 +23,9 @@ jobs:
 
   deploy:
     needs: ci
-    # Live deploys only from main (a manual run can pick any ref); skipped until the project variable is set.
-    if: github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT_ID != ''
+    # Live deploys only from main (a manual run can pick any ref); skipped until the project variable is set, and
+    # once deploy.yml owns production.
+    if: github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT_ID != '' && vars.FUNCTIONS_PROD_PROJECT_ID == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -36,7 +39,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Deploy Firestore rules
-        if: vars.FUNCTIONS_PROD_PROJECT_ID == ''
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
@@ -45,6 +47,24 @@ jobs:
           trap 'rm -f "$GOOGLE_APPLICATION_CREDENTIALS"' EXIT
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
           pnpm --filter @rdvia/infra exec firebase deploy --only firestore:rules --project "$PROJECT_ID" --non-interactive
+      - name: Build the app
+        env:
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
+          VITE_USE_EMULATORS: "false"
+          VITE_APPCHECK_DEBUG: "false"
+        run: |
+          test "$VITE_FIREBASE_PROJECT_ID" = "$PROJECT_ID" || {
+            echo "::error::VITE_FIREBASE_PROJECT_ID ($VITE_FIREBASE_PROJECT_ID) must be $PROJECT_ID"
+            exit 1
+          }
+          pnpm turbo run build --filter=@rdvia/dashboard
+      - name: Put the app in the site at /app/
+        run: node infra/scripts/assemble-site.mjs
       - name: Stamp asset versions (cache busting)
         run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       - uses: FirebaseExtended/action-hosting-deploy@v0
@@ -53,5 +73,14 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           channelId: live
-          target: landing # dashboard site is not created yet (.firebaserc maps landing only)
+          target: landing
+          firebaseToolsVersion: 15.38.1
+      # The old dashboard address (rdvia-dashboard.web.app) only redirects to /app/ of the site above.
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
+          target: dashboard-redirect
           firebaseToolsVersion: 15.38.1

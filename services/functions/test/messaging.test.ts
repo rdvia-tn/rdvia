@@ -1,7 +1,7 @@
 // Integration tests for the WhatsApp pipeline (webhook → task → agent → reply), inbox commands and team
 // invitations, against the Firestore + Auth emulators with a fake channel and scripted LLM responses.
 import { randomUUID } from "node:crypto";
-import type { Timestamp } from "firebase-admin/firestore";
+import { Timestamp } from "firebase-admin/firestore";
 import { describe, expect, it } from "vitest";
 import { ScriptedProvider } from "@rdvia/agent";
 import { signPayload } from "@rdvia/channels";
@@ -189,6 +189,19 @@ describe("webhook", () => {
 });
 
 describe("processInbound", () => {
+  it("does not answer once the subscription is suspended: the team is asked to reply (ADR-0015)", async () => {
+    const s = await setup();
+    await db.doc(`businesses/${s.businessId}`).update({
+      "subscription.trialEndsAt": Timestamp.fromMillis(s.d.now() - 30 * 86_400_000),
+    });
+    const eventId = await s.receive("Bonjour");
+    expect(await run(s.d, eventId)).toBe("ai_paused");
+    expect(s.d.fake.sent).toHaveLength(0);
+    const { conv, messages } = await s.conversation();
+    expect(conv).toMatchObject({ mode: "ai", needsAttention: true, handoffReason: "ai_paused" });
+    expect(messages.map((m) => m.direction)).toEqual(["in"]);
+  });
+
   it("without a model, hands the conversation to the team and sends the fallback reply once", async () => {
     const s = await setup();
     const eventId = await s.receive("Bonjour, je voudrais un rendez-vous");

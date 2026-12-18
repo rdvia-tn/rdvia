@@ -9,6 +9,7 @@ import {
 } from "@rdvia/shared";
 import type { CallEvent } from "@rdvia/channels";
 import type { DomainCtx } from "../deps.js";
+import { businessEntitlements } from "../domain/billing.js";
 import { loadBusiness } from "../domain/schedule.js";
 import { conversationForCall, flagMissedCall, loadClient } from "../messaging/conversations.js";
 import { globalPaths, paths, sha256 } from "../paths.js";
@@ -125,7 +126,10 @@ export async function handleCallEvent(
 
   const call = { callId: id, providerCallId: event.providerCallId, phoneNumberId };
   let reason: CallRejectReason | null = null;
+  const plan = businessEntitlements(business, ctx.now());
   if (!business.whatsapp?.phoneNumberId) reason = "not_linked";
+  else if (!plan.aiEnabled) reason = "ai_paused";
+  else if (!plan.features.voice) reason = "plan_excludes_voice";
   else if (!voice.enabled) reason = "voice_disabled";
   else if (!worker) reason = "no_worker";
   else {

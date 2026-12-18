@@ -3,6 +3,7 @@ import { initializeApp, type FirebaseApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   connectAuthEmulator,
   indexedDBLocalPersistence,
   initializeAuth,
@@ -55,8 +56,13 @@ function init(): FirebaseServices | null {
   if (!config) return null;
   const app = initializeApp(config);
   startAppCheck(app, import.meta.env);
-  // initializeAuth without the popup/redirect resolver: email/password only, no auth iframe (strict CSP).
-  const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+  // The pop-up resolver is there for Google sign-in (ADR-0017). Given here, as getAuth() does, the SDK opens its
+  // helper iframe at start on mobile browsers, so the Google window opens right on the click. The cost is that
+  // extra load at start (https://firebase.google.com/docs/auth/web/custom-dependencies).
+  const auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
   const db = getFirestore(app);
   const functions = getFunctions(app, FUNCTIONS_REGION);
   if (import.meta.env.VITE_USE_EMULATORS === "true") {

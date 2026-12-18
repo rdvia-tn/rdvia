@@ -1,17 +1,17 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Modal } from "./ui";
 
 /**
  * Confirmation in the app's own dialog (styled, right-to-left aware, testable) instead of the browser's
- * `window.confirm`. Escape, the backdrop and the close button all cancel.
+ * `window.confirm`. Escape and the close button cancel. The question is tied to the dialog (aria-describedby), so a
+ * screen reader reads what is about to happen together with the title.
  */
 export function ConfirmDialog({
   title,
   message,
   confirmLabel,
   danger = false,
-  busy = false,
   onConfirm,
   onCancel,
 }: {
@@ -19,20 +19,20 @@ export function ConfirmDialog({
   message: ReactNode;
   confirmLabel: ReactNode;
   danger?: boolean;
-  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const messageId = useId();
   return (
-    <Modal title={title} onClose={onCancel}>
+    <Modal title={title} onClose={onCancel} describedBy={messageId}>
       <div className="flex flex-col gap-4">
-        <p className="text-sm">{message}</p>
+        <p id={messageId} className="text-sm">
+          {message}
+        </p>
         <div className="flex justify-end gap-2">
-          <Button onClick={onCancel} disabled={busy}>
-            {t("common.cancel")}
-          </Button>
-          <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} disabled={busy}>
+          <Button onClick={onCancel}>{t("common.cancel")}</Button>
+          <Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </div>

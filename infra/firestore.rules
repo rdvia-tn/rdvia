@@ -79,6 +79,12 @@ service cloud.firestore {
         allow read: if isMember(businessId);
         allow write: if false;
       }
+      // Subscription invoices (ADR-0015): owners see what they owe and what they paid. Issued by the sweep, paid by
+      // Rdvia operators through the `api` function; never written by clients.
+      match /invoices/{invoiceId} {
+        allow read: if isOwner(businessId);
+        allow write: if false;
+      }
       // Staff invitations: owners manage the team. Holds only a hash of the link token.
       match /invitations/{invitationId} {
         allow read: if isOwner(businessId);
@@ -111,6 +117,10 @@ service cloud.firestore {
     match /voiceCalls/{id} {
       allow read, write: if false;
     }
+    // Signatures already used on voiceAgent (replay protection), kept 10 minutes.
+    match /voiceNonces/{id} {
+      allow read, write: if false;
+    }
     // Push plumbing (ADR-0012): devices of signed-in users, push events and Expo tickets awaiting receipts.
     match /pushDevices/{id} {
       allow read, write: if false;
@@ -124,6 +134,16 @@ service cloud.firestore {
     // api rate-limit counters, one per user, bucket and window (ADR-0013).
     match /rateLimits/{id} {
       allow read, write: if false;
+    }
+    // Rdvia operators allowed to run billing operator commands (ADR-0015). Checked by the `api` function only.
+    match /platformAdmins/{id} {
+      allow read, write: if false;
+    }
+    // Approval of new accounts (ADR-0019): each user reads their own request, to see when it is approved. Only the
+    // `api` function writes, so nobody approves themselves; operators list requests through it.
+    match /accountRequests/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
     }
 
     // Deny everything else.

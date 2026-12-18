@@ -57,18 +57,24 @@ Responder = Callable[[dict[str, Any]], tuple[int, dict[str, Any]]]
 
 
 class FakeVoiceAgent(FakeServer):
-    """Verifies the signature like the functions do, then answers with ``responder``."""
+    """Verifies the signature and rejects a reused one like the functions do, then answers with ``responder``."""
 
     def __init__(self, responder: Responder) -> None:
         super().__init__()
         self.requests: list[dict[str, Any]] = []
         self.responder = responder
+        self._used: set[str] = set()
         self.app.router.add_post("/voiceAgent", self._handle)
 
     async def _handle(self, request: web.Request) -> web.Response:
         raw = await request.read()
-        if not verify(SECRET, VOICE_AGENT_PATH, raw, request.headers.get(SIGNATURE_HEADER), int(time.time() * 1000)):
+        header = request.headers.get(SIGNATURE_HEADER)
+        if not verify(SECRET, VOICE_AGENT_PATH, raw, header, int(time.time() * 1000)):
             return web.json_response({"error": "unauthorized"}, status=401)
+        mac = (header or "").rpartition("v1=")[2].split(",")[0].strip().lower()
+        if mac in self._used:
+            return web.json_response({"error": "replayed"}, status=401)
+        self._used.add(mac)
         body = json.loads(raw)
         self.requests.append(body)
         status, payload = self.responder(body)

@@ -3,10 +3,10 @@
 import { randomUUID } from "node:crypto";
 
 /**
- * @param {{ functionsBase: string, dashboardUrl?: string | null, fetch?: typeof fetch }} options
+ * @param {{ functionsBase: string, dashboardUrl?: string | null, authDomain?: string | null, fetch?: typeof fetch }} options
  * @returns {Promise<{ name: string, ok: boolean, detail: string }[]>}
  */
-export async function runSmokeChecks({ functionsBase, dashboardUrl = null, fetch: doFetch = fetch }) {
+export async function runSmokeChecks({ functionsBase, dashboardUrl = null, authDomain = null, fetch: doFetch = fetch }) {
   const base = functionsBase.replace(/\/+$/, "");
   const checks = [
     {
@@ -69,6 +69,21 @@ export async function runSmokeChecks({ functionsBase, dashboardUrl = null, fetch
       },
     });
   }
+  if (dashboardUrl && authDomain) {
+    checks.push({
+      // firebase.json names the auth iframe of each project it is deployed to; a project missing there would lose
+      // Google sign-in without any other sign (ADR-0017).
+      name: "dashboard allows Google sign-in for this project",
+      run: async () => {
+        const res = await doFetch(dashboardUrl, { redirect: "follow" });
+        const csp = res.headers.get("content-security-policy") ?? "";
+        const ok =
+          cspSources(csp, "script-src").includes("https://apis.google.com") &&
+          cspSources(csp, "frame-src").some((source) => source.startsWith(`https://${authDomain}/`));
+        return [ok, ok ? `auth iframe of ${authDomain} allowed` : `CSP must allow https://${authDomain}/__/auth/`];
+      },
+    });
+  }
 
   const results = [];
   for (const check of checks) {
@@ -80,6 +95,15 @@ export async function runSmokeChecks({ functionsBase, dashboardUrl = null, fetch
     }
   }
   return results;
+}
+
+/** Sources of one CSP directive, e.g. ("…; frame-src a b", "frame-src") → ["a", "b"]. */
+function cspSources(csp, directive) {
+  for (const part of csp.split(";")) {
+    const [name, ...sources] = part.trim().split(/\s+/);
+    if (name === directive) return sources;
+  }
+  return [];
 }
 
 function post(body) {

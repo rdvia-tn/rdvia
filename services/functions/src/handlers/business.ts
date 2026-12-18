@@ -10,6 +10,8 @@ import {
   type WeeklyHours,
 } from "@rdvia/shared";
 import { audit } from "../audit.js";
+import { requireApprovedAccount } from "../authz.js";
+import { initialSubscription } from "../domain/billing.js";
 import type { Ctx } from "../deps.js";
 import { paths } from "../paths.js";
 
@@ -59,6 +61,7 @@ export async function createBusiness(
       `An account can own at most ${String(MAX_BUSINESSES_PER_USER)} businesses`,
     );
   }
+  await requireApprovedAccount(ctx, owned > 0);
 
   const businessId = ctx.newId();
   const p = paths(ctx.db, businessId);
@@ -73,6 +76,7 @@ export async function createBusiness(
     settings: DEFAULT_BUSINESS_SETTINGS,
     onboarded: false,
     ownerUid: ctx.caller.uid,
+    subscription: initialSubscription(ctx.now()),
     createdAt: now,
     updatedAt: now,
   };
