@@ -72,3 +72,8 @@ Start every task reply with the skill-check line (which skills will be used, or 
 - `pnpm --filter @rdvia/infra pilot-readiness -- --project <id> --business <businessId> [--waba <id>]`: read-only readiness check of a pilot business
 - `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`: WhatsApp template status (`--submit --yes` sends missing ones to Meta for review: ask first on prod)
 - One package: `pnpm --filter @rdvia/<name> <task>`
+
+## PR workflow
+
+After implementing a feature and creating/pushing the PR, always run /review-pr <pr-number> before reporting the task as done.
+To review a backlog of open PRs, run /review-backlog (review-only, never pushes).
