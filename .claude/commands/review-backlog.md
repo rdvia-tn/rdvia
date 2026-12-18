@@ -1,6 +1,6 @@
 ---
-description: Review every open non-draft PR of rdvia-tn/rdvia in parallel batches of git worktrees (review-only, never pushes), post a comment on each, and summarise them in backlog.md sorted by risk.
-argument-hint: "[--parallel N]  (default 3, max 4)"
+description: Review the open non-draft PRs of rdvia-tn/rdvia (all, or only the numbers given) in parallel batches of git worktrees (review-only, never pushes), post a comment on each, and summarise them in backlog.md sorted by risk.
+argument-hint: "[<pr-number> ...] [--parallel N]  (default 3, max 4)"
 ---
 
 Review the open PR backlog of `rdvia-tn/rdvia`. This is **review-only**: never fix, commit or push, whoever the author is. Never commit `review.md` or `backlog.md`.
@@ -8,11 +8,23 @@ Review the open PR backlog of `rdvia-tn/rdvia`. This is **review-only**: never f
 ## 0. Arguments and preconditions
 
 - `N` = the number after `--parallel` in `$ARGUMENTS`, default 3, clamped to 1..4.
+- `SELECTED` = every other number in `$ARGUMENTS` (e.g. `/review-backlog 12 15 18 --parallel 3` → 12, 15, 18), deduplicated. None given: the whole open backlog.
 - `ME=$(gh api user -q .login)` must succeed. If `gh` is missing or unauthenticated, say so and stop.
 - Work from the main checkout; `MAIN` = its absolute path (`git rev-parse --show-toplevel`). Its own branch and files are never touched; each PR gets its own worktree on a scratch branch `review/pr-<n>` (never `pr-<n>`, which may be yours).
 - Once per run: if `git rev-parse --is-shallow-repository` prints `true`, `git fetch --unshallow origin --quiet` (merge-bases need history; the full history is a few MB). Then `git worktree prune`. Shell variables don't survive between Bash calls: write literal PR numbers, paths and bases into each command.
 
 ## 1. List PRs
+
+**`SELECTED` given**: read only those PRs over REST, one call each, and skip the list below:
+
+```bash
+gh api "repos/rdvia-tn/rdvia/pulls/<n>" \
+  -q '{number, state, draft, author: .user.login, title, baseRefName: .base.ref, headSha: .head.sha}'
+```
+
+A PR that does not exist or is not `open` is recorded as `error: not found` / `error: <state>` and skipped. A draft you named is reviewed (naming it is the choice). Then go to the batching below.
+
+**No `SELECTED`**: list every open non-draft PR.
 
 ```bash
 gh pr list --state open --draft=false --limit 200 --json number,author,title,baseRefName,headRefOid
