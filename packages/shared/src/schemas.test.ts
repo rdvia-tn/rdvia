@@ -14,7 +14,7 @@ import {
   waitlistSignupSchema,
   weeklyHoursSchema,
 } from "./schemas.js";
-import { commandSchema, OWNER_ONLY_COMMANDS } from "./commands.js";
+import { commandSchema, OWNER_ONLY_COMMANDS, PLATFORM_ADMIN_COMMANDS, SUPPORT_BLOCKED_COMMANDS } from "./commands.js";
 
 const service = {
   name: { fr: "Détartrage" },
@@ -210,5 +210,34 @@ describe("businessSettingsSchema (reminders, deposit hold)", () => {
     expect(businessSettingsSchema.safeParse({ ...base, reminderOffsetsMin: [120, 120] }).success).toBe(false);
     expect(businessSettingsSchema.safeParse({ ...base, reminderOffsetsMin: [60, 120, 180, 1440] }).success).toBe(false);
     expect(businessSettingsSchema.safeParse({ ...base, depositHoldMin: 45 }).success).toBe(false);
+  });
+});
+
+describe("support access commands (ADR-0022)", () => {
+  it("accepts the lists and opening or leaving a business", () => {
+    expect(commandSchema.safeParse({ type: "operator.listBusinesses" }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "operator.listUsers" }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "operator.listUsers", pageToken: "next" }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "operator.listUsers", pageToken: "" }).success).toBe(false);
+    expect(commandSchema.safeParse({ type: "support.open", businessId: "b1" }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "support.open" }).success).toBe(false);
+    expect(commandSchema.safeParse({ type: "support.close", businessId: "b1" }).success).toBe(true);
+  });
+  it("are operator commands", () => {
+    for (const type of ["operator.listBusinesses", "operator.listUsers", "support.open", "support.close"] as const) {
+      expect(PLATFORM_ADMIN_COMMANDS.has(type)).toBe(true);
+    }
+  });
+  it("keep closing or handing over a business with its owner", () => {
+    expect([...SUPPORT_BLOCKED_COMMANDS].sort()).toEqual([
+      "business.delete",
+      "business.transferOwnership",
+      "member.setNotifications",
+    ]);
+    // An operator command is never blocked or owner-only: it is checked on the operator list alone.
+    for (const type of PLATFORM_ADMIN_COMMANDS) {
+      expect(SUPPORT_BLOCKED_COMMANDS.has(type)).toBe(false);
+      expect(OWNER_ONLY_COMMANDS.has(type)).toBe(false);
+    }
   });
 });

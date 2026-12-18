@@ -14,10 +14,11 @@ export function depositAmount(rule: DepositRule, priceMillimes: number): number 
 
 /**
  * Who has to pay a deposit to hold a slot: bookings made by the AI receptionist (or a client directly). Bookings
- * made by the team are confirmed straight away; the team collects any deposit itself.
+ * made by the team are confirmed straight away; the team collects any deposit itself. A Rdvia operator booking for
+ * the business with support access (ADR-0022) counts as the team.
  */
 export function needsDepositHold(createdBy: { type: string }, amountMillimes: number): boolean {
-  return amountMillimes > 0 && createdBy.type !== "member";
+  return amountMillimes > 0 && createdBy.type !== "member" && createdBy.type !== "operator";
 }
 
 /** Hold durations an owner can choose (minutes). */

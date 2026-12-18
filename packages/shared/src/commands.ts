@@ -18,8 +18,10 @@ import {
   PLAN_IDS,
   type InvoicePaymentMethod,
   type PlanId,
+  type SubscriptionStatus,
 } from "./billing.js";
 import { notificationPrefsSchema, PUSH_PLATFORMS, pushLanguageSchema, pushTokenSchema } from "./push.js";
+import type { BusinessType, Role } from "./constants.js";
 import type { AccountRequestStatus } from "./records.js";
 
 const emailSchema = z
@@ -197,6 +199,17 @@ export const commandSchema = z.discriminatedUnion("type", [
   z
     .object({ type: z.literal("accountRequest.decide"), uid: idSchema, decision: z.enum(["approve", "reject"]) })
     .strict(),
+
+  /**
+   * Support access (ADR-0022, PLATFORM_ADMIN_COMMANDS). Operators list every business and every account, and open a
+   * business: for SUPPORT_ACCESS_MINUTES they read it and run its commands like its owner, except
+   * SUPPORT_BLOCKED_COMMANDS. Each opening is written to the business's audit log.
+   */
+  z.object({ type: z.literal("operator.listBusinesses") }).strict(),
+  /** One page of accounts; `pageToken` is the `nextPageToken` of the page before. */
+  z.object({ type: z.literal("operator.listUsers"), pageToken: z.string().min(1).max(2000).optional() }).strict(),
+  z.object({ type: z.literal("support.open"), ...tenant }).strict(),
+  z.object({ type: z.literal("support.close"), ...tenant }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -235,7 +248,50 @@ export const PLATFORM_ADMIN_COMMANDS: ReadonlySet<CommandType> = new Set<Command
   "billing.extendTrial",
   "accountRequest.list",
   "accountRequest.decide",
+  "operator.listBusinesses",
+  "operator.listUsers",
+  "support.open",
+  "support.close",
 ]);
+
+/**
+ * Commands a Rdvia operator cannot run in a business opened with support access (ADR-0022). Closing a business or
+ * handing it to someone else stays with its owner, and notification preferences belong to a member.
+ */
+export const SUPPORT_BLOCKED_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
+  "business.transferOwnership",
+  "business.delete",
+  "member.setNotifications",
+]);
+
+/** A business in the operators' list (ADR-0022). The owner's email comes from Firebase Auth. */
+export interface OperatorBusinessView {
+  businessId: string;
+  name: string;
+  type: BusinessType;
+  onboarded: boolean;
+  createdAt: string;
+  owner: { uid: string; email: string | null };
+  members: number;
+  /** Null for a business created before billing. */
+  subscription: { plan: PlanId; status: SubscriptionStatus; coveredUntil: string } | null;
+}
+
+/** An account in the operators' list (ADR-0022), from Firebase Auth. */
+export interface OperatorUserView {
+  uid: string;
+  email: string | null;
+  name: string | null;
+  /** Firebase Auth provider ids, e.g. "password", "google.com". */
+  providers: string[];
+  createdAt: string | null;
+  lastSignInAt: string | null;
+  disabled: boolean;
+  /** A Rdvia operator (the `pa` claim). */
+  operator: boolean;
+  /** The businesses the account belongs to, from its role claims. */
+  memberships: { businessId: string; role: Role }[];
+}
 
 /** A pending account request in API responses (ADR-0019). Email and sign-in methods come from Firebase Auth. */
 export interface AccountRequestView {
@@ -331,6 +387,12 @@ export interface CommandResults {
   /** Oldest first (at most 100). */
   "accountRequest.list": { requests: AccountRequestView[] };
   "accountRequest.decide": { ok: true; status: AccountRequestStatus };
+  /** Newest first. `truncated`: there are more than the list holds. */
+  "operator.listBusinesses": { businesses: OperatorBusinessView[]; truncated: boolean };
+  "operator.listUsers": { users: OperatorUserView[]; nextPageToken: string | null };
+  /** `expiresAt` (ISO): when the access ends unless it is opened again. */
+  "support.open": { ok: true; expiresAt: string };
+  "support.close": { ok: true };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */

@@ -33,7 +33,12 @@ export const RATE_LIMITS: RateLimitPolicy = {
   "account.delete": { limit: 5, windowSec: 3600 },
   /** Each new checkout is a gateway call (reused while open, so people rarely need more than one). */
   "billing.payOnline": { limit: 20, windowSec: 3600 },
+  /** Opening a business shows its clients to an operator (ADR-0022): a stolen operator session cannot open them all. */
+  "support.open": { limit: 30, windowSec: 3600 },
 };
+
+/** How long a Rdvia operator's support access to a business lasts once opened; opening again starts it over. */
+export const SUPPORT_ACCESS_MINUTES = 60;
 
 /**
  * Deleting an account or a business, or transferring a business, needs a sign-in at most this old (the ID token's
