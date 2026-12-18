@@ -7,7 +7,8 @@ hooks:
     - matcher: "Bash"
       hooks:
         - type: command
-          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewer-readonly.sh'
+          # Fails closed: without the guard (e.g. a checkout that predates it) every Bash call is blocked.
+          command: 'f="$CLAUDE_PROJECT_DIR/.claude/hooks/reviewer-readonly.sh"; if [ -x "$f" ]; then exec "$f"; fi; echo "reviewer-readonly hook missing at $f" >&2; exit 2'
 ---
 
 You review user experience for Rdvia's owner/staff surfaces: dashboard (React 19 + Vite + Tailwind 4, served at `/app/`), Expo app (`apps/mobile`, Expo Router), and the vanilla landing page (`apps/landing`). Users are small-business owners and staff in Tunisia, often on phones, in French, Arabic (RTL) or English.

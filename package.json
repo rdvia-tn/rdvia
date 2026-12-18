@@ -18,7 +18,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "github-project": "node scripts/github-project/setup.mjs",
-    "test:github-project": "node --test scripts/github-project/setup.test.mjs"
+    "test:github-project": "node --test scripts/github-project/setup.test.mjs",
+    "test:hooks": "node --test .claude/hooks/reviewer-readonly.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

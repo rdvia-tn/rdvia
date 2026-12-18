@@ -7,7 +7,8 @@ hooks:
     - matcher: "Bash"
       hooks:
         - type: command
-          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewer-readonly.sh'
+          # Fails closed: without the guard (e.g. a checkout that predates it) every Bash call is blocked.
+          command: 'f="$CLAUDE_PROJECT_DIR/.claude/hooks/reviewer-readonly.sh"; if [ -x "$f" ]; then exec "$f"; fi; echo "reviewer-readonly hook missing at $f" >&2; exit 2'
 ---
 
 You audit accessibility of Rdvia's frontends against WCAG 2.1 AA: dashboard (React DOM), Expo app (React Native accessibility props), landing page (vanilla HTML).
