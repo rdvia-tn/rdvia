@@ -1,6 +1,6 @@
 # Agent skills log
 
-This log tracks the agent skills we've vetted for this repo: the ones we installed and the ones we rejected or dropped. `skills-lock.json` is the source of truth for the installed skills and their pinned commits and hashes. This file only records why. Before you search for a new skill, check the rejected table and skip anything listed there unless its reason no longer applies. Update this file in the same PR that adds, removes or rejects a skill.
+This log tracks the agent skills and Claude Code plugins we've vetted for this repo: the ones we installed and the ones we rejected or dropped. `skills-lock.json` is the source of truth for the installed skills and their pinned commits and hashes, and `.claude/settings.json` for the plugins and their pinned marketplace commits. This file only records why. Before you search for a new skill, check the rejected table and skip anything listed there unless its reason no longer applies. Update this file in the same PR that adds, removes or rejects a skill or plugin.
 
 ## Installed
 
@@ -38,11 +38,11 @@ Claude Code plugins declared in `.claude/settings.json` (`extraKnownMarketplaces
 
 | Plugin      | Source                           | Pinned commit | Added      | PR                                                 |
 | ----------- | -------------------------------- | ------------- | ---------- | -------------------------------------------------- |
-| `egm@egm` ⁵ | google/elephant-goldfish-model ⁴ | `fcbf336`     | 2026-12-18 | [#132](https://github.com/rdvia-tn/rdvia/pull/132) |
+| `egm@egm` ⁴ | google/elephant-goldfish-model ⁵ | `fcbf336`     | 2026-12-18 | [#132](https://github.com/rdvia-tn/rdvia/pull/132) |
 
-⁴ Elephant-Goldfish Model v0.2.0, Google LLC, Apache-2.0. Develops design docs with context and reviews them with fresh-context subagents. The Claude plugin is markdown only: 9 skills and 10 agents. 8 agents are read-only reviewers (`Read`, `Grep`, `Glob`). `egm-synthesizer` also has `Agent` and `Write`. `egm-bootstrap-orchestrator` (used by the `egm-bootstrap` skill to write directory READMEs) has `Agent`, `Bash`, `Write` and `Edit`. Its Bash calls go through the normal permission prompts and the repo's `PreToolUse` hook. Run `egm-bootstrap` only with separate approval. No hooks, no MCP servers, no bundled scripts run by the plugin. The repo's `.py`/`.ts` files are its own CI and release tooling.
+⁴ Setup: after trusting the folder, run `claude plugin install egm@egm --scope project` once per clone ([install docs](https://code.claude.com/docs/en/plugins/install.md#choose-an-install-scope)). Needs Claude Code v2.1.324+ for the SHA pin. Cloud sessions don't add marketplaces from project settings, so the cloud environments install it in their setup script, with the marketplace pinned to the same commit (`claude plugin marketplace add "google/elephant-goldfish-model#<sha>"`).
 
-⁵ Setup: after trusting the folder, run `claude plugin install egm@egm --scope project` once per clone ([install docs](https://code.claude.com/docs/en/plugins/install.md#choose-an-install-scope)). Needs Claude Code v2.1.324+ for the SHA pin. Cloud sessions don't add marketplaces from project settings, so the cloud environments install it in their setup script instead.
+⁵ Elephant-Goldfish Model v0.2.0, Google LLC, Apache-2.0. Develops design docs with context and reviews them with fresh-context subagents. The Claude plugin is markdown only: 9 skills and 10 agents. 8 agents are read-only reviewers (`Read`, `Grep`, `Glob`). `egm-synthesizer` also has `Agent` and `Write`. `egm-bootstrap-orchestrator` (used by the `egm-bootstrap` skill to write directory READMEs) has `Agent`, `Bash`, `Write` and `Edit`. Its Bash calls go through the normal permission prompts and the repo's `PreToolUse` hook. Run `egm-bootstrap` only with separate approval. No hooks, no MCP servers, no bundled scripts run by the plugin. The repo's `.py`/`.ts` files are its own CI and release tooling.
 
 ## Rejected or dropped
 
@@ -103,3 +103,4 @@ This restates the skill-first workflow in `CLAUDE.md`:
 4. Reject anything that runs shell or network commands, asks for API keys, uses `@latest` or conflicts with exact pinning.
 5. Present a shortlist and stop for explicit approval. Then install project-scoped with `npx skills add <owner/repo> -p -a claude-code -s <skill> --copy -y` (never `-g`) and commit it with `skills-lock.json` in its own PR.
 6. Never run a script bundled with a third-party skill without separate approval, and don't edit the vendored copies.
+7. Plugins: read the plugin manifest and every agent's `tools`, and check for hooks, MCP servers and bundled scripts before enabling. Declare it in `.claude/settings.json` with `extraKnownMarketplaces.<name>.source.ref` set to the full commit SHA you vetted (and `sha` on any plugin with its own remote source), and record it in the Plugins table. Moving the pin needs the same vetting.
