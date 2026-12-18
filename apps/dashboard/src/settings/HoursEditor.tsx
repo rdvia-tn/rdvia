@@ -1,6 +1,7 @@
 import { WEEKDAYS, weeklyHoursSchema, type LocalInterval, type WeeklyHours, type Weekday } from "@rdvia/shared";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox } from "../components/ui";
+import { CloseIcon, PlusIcon } from "../components/icons";
+import { Button, IconButton, Switch, TIME_INPUT, cx } from "../components/ui";
 
 type DayKey = keyof WeeklyHours;
 const key = (day: Weekday): DayKey => String(day) as DayKey;
@@ -42,18 +43,18 @@ export function HoursEditor({
   };
 
   return (
-    <div className="flex flex-col divide-y divide-slate-200">
+    <div className="flex flex-col divide-y divide-ink-100">
       {WEEKDAYS.map((day) => {
         const intervals = value[key(day)] ?? [];
         const open = intervals.length > 0;
         return (
-          <fieldset key={day} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start">
+          <fieldset key={day} className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-start">
             <legend className="sr-only">{t(`hours.weekdays.${key(day)}`)}</legend>
-            <div className="flex w-44 shrink-0 items-center justify-between gap-2 sm:pt-2">
-              <span className="text-sm font-semibold" aria-hidden>
+            <div className="flex w-52 shrink-0 items-center justify-between gap-2 sm:pt-1.5">
+              <span className={cx("text-sm font-semibold", open ? "text-ink-900" : "text-ink-400")} aria-hidden>
                 {t(`hours.weekdays.${key(day)}`)}
               </span>
-              <Checkbox
+              <Switch
                 label={open ? t("hours.open") : t("hours.closed")}
                 checked={open}
                 onChange={(e) => {
@@ -64,7 +65,7 @@ export function HoursEditor({
             </div>
             <div className="flex flex-1 flex-col gap-2">
               {intervals.map((interval, i) => (
-                <div key={i} className="flex flex-wrap items-center gap-2">
+                <div key={i} className="flex flex-wrap items-center gap-1 sm:gap-2">
                   <label className="sr-only" htmlFor={`${idPrefix}-${key(day)}-${String(i)}-start`}>
                     {t("hours.from")}
                   </label>
@@ -80,9 +81,11 @@ export function HoursEditor({
                         intervals.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)),
                       );
                     }}
-                    className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                    className={TIME_INPUT}
                   />
-                  <span aria-hidden>–</span>
+                  <span aria-hidden className="text-ink-300">
+                    –
+                  </span>
                   <label className="sr-only" htmlFor={`${idPrefix}-${key(day)}-${String(i)}-end`}>
                     {t("hours.to")}
                   </label>
@@ -98,10 +101,9 @@ export function HoursEditor({
                         intervals.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)),
                       );
                     }}
-                    className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                    className={TIME_INPUT}
                   />
-                  <Button
-                    variant="ghost"
+                  <IconButton
                     aria-label={t("hours.removeInterval")}
                     onClick={() => {
                       setDay(
@@ -110,20 +112,22 @@ export function HoursEditor({
                       );
                     }}
                   >
-                    ✕
-                  </Button>
+                    <CloseIcon className="size-4" />
+                  </IconButton>
                 </div>
               ))}
               {open && intervals.length < 4 && (
                 <div>
                   <Button
                     variant="ghost"
-                    className="text-brand"
+                    size="sm"
+                    className="text-brand hover:text-brand-dark"
+                    icon={<PlusIcon className="size-4" />}
                     onClick={() => {
                       setDay(day, [...intervals, nextInterval(intervals)]);
                     }}
                   >
-                    + {t("hours.addInterval")}
+                    {t("hours.addInterval")}
                   </Button>
                 </div>
               )}

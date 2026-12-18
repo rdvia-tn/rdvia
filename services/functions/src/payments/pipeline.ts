@@ -2,6 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { retentionExpiry, type PaymentEventRecord, type PaymentRefRecord } from "@rdvia/shared";
 import { FLOUCI_SIGNATURE_HEADER, parseFlouciEvent, verifyFlouciSignature } from "@rdvia/payments";
 import type { Deps, DomainCtx, PaymentTask } from "../deps.js";
+import { applyVerifiedInvoicePayment, type InvoicePaymentOutcome } from "../domain/billing.js";
 import { applyVerifiedPayment, paymentRefId, type PaymentOutcome } from "../domain/deposits.js";
 import type { Logger } from "../log.js";
 import { globalPaths } from "../paths.js";
@@ -84,10 +85,12 @@ export async function handlePaymentWebhook(
   return { status: 200, body: "OK" };
 }
 
-export type PaymentTaskOutcome = "skipped" | "unknown_payment" | "pending" | "rejected" | PaymentOutcome;
+export type PaymentTaskOutcome =
+  "skipped" | "unknown_payment" | "pending" | "rejected" | PaymentOutcome | InvoicePaymentOutcome;
 
 /**
- * Task: confirm an announced payment with Verify Payment (the source of truth) and apply it. A payment the gateway
+ * Task: confirm an announced payment with Verify Payment (the source of truth) and apply it to a deposit or an
+ * invoice, as its `paymentRefs` entry says. A payment the gateway
  * still reports as pending after announcing success is retried later; gateway outages are retried; the last
  * attempt writes a dead letter.
  */
@@ -127,7 +130,11 @@ export async function processPayment(
       await done("done");
       return "pending";
     }
-    const outcome = await applyVerifiedPayment(ctx, ref.businessId, ref.paymentId, verified.payment);
+    // Subscription invoices (ADR-0015) and client deposits (ADR-0010) share the webhook and this task.
+    const outcome =
+      ref.kind === "invoice"
+        ? await applyVerifiedInvoicePayment(ctx, ref.businessId, ref.paymentId, verified.payment)
+        : await applyVerifiedPayment(ctx, ref.businessId, ref.paymentId, verified.payment);
     await done("done");
     return outcome;
   } catch (err) {

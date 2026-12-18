@@ -24,6 +24,7 @@ export function paths(db: Firestore, businessId: string) {
     reminders: business.collection(COLLECTIONS.reminders),
     payments: business.collection(COLLECTIONS.payments),
     calls: business.collection(COLLECTIONS.calls),
+    invoices: business.collection(COLLECTIONS.invoices),
   };
 }
 export type TenantPaths = ReturnType<typeof paths>;
@@ -38,9 +39,12 @@ export function globalPaths(db: Firestore) {
     paymentRefs: db.collection(COLLECTIONS.paymentRefs),
     paymentEvents: db.collection(COLLECTIONS.paymentEvents),
     voiceCalls: db.collection(COLLECTIONS.voiceCalls),
+    voiceNonces: db.collection(COLLECTIONS.voiceNonces),
     pushDevices: db.collection(COLLECTIONS.pushDevices),
     pushEvents: db.collection(COLLECTIONS.pushEvents),
     pushTickets: db.collection(COLLECTIONS.pushTickets),
+    platformAdmins: db.collection(COLLECTIONS.platformAdmins),
+    accountRequests: db.collection(COLLECTIONS.accountRequests),
   };
 }
 

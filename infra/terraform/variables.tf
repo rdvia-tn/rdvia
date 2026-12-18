@@ -65,6 +65,7 @@ variable "ttl_collection_groups" {
     "paymentEvents",
     "calls",
     "voiceCalls",
+    "voiceNonces",
     "pushEvents",
     "pushTickets",
     "deadLetters",

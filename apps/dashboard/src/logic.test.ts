@@ -26,7 +26,8 @@ describe("roles from custom claims", () => {
 
 describe("auth errors", () => {
   it.each([
-    ["auth/invalid-credential", "auth.errors.invalidCredentials"],
+    ["auth/invalid-credential", "auth.errors.invalidCredentialsOrGoogle"],
+    ["auth/user-disabled", "auth.errors.accountDisabled"],
     ["auth/email-already-in-use", "auth.errors.emailInUse"],
     ["auth/network-request-failed", "errors.network"],
     ["auth/whatever", "errors.generic"],

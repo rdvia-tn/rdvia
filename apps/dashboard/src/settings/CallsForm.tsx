@@ -2,7 +2,9 @@ import { effectiveSettings } from "@rdvia/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Checkbox } from "../components/ui";
+import { Alert, Button, SavedNote, Switch } from "../components/ui";
+
+const SETTING_ROW = "flex flex-col gap-1 rounded-xl border border-ink-100 bg-white px-4 py-3.5";
 import { describeError, run, type ShownError } from "../lib/api";
 
 /** WhatsApp calls answered by the assistant, and call recordings (business settings, ADR-0011). */
@@ -35,10 +37,10 @@ export function CallsForm() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Checkbox
-          label={t("calls.enabled")}
+    <div className="flex flex-col gap-4">
+      <div className={SETTING_ROW}>
+        <Switch
+          label={<span className="font-medium text-ink-900">{t("calls.enabled")}</span>}
           checked={enabled}
           aria-describedby="calls-enabled-hint"
           onChange={(e) => {
@@ -46,13 +48,13 @@ export function CallsForm() {
             setSaved(false);
           }}
         />
-        <p id="calls-enabled-hint" className="ms-6 text-sm text-slate-600">
+        <p id="calls-enabled-hint" className="ms-[3.125rem] text-sm text-ink-500">
           {t("calls.enabledHint")}
         </p>
       </div>
-      <div className="flex flex-col gap-1">
-        <Checkbox
-          label={t("calls.record")}
+      <div className={SETTING_ROW}>
+        <Switch
+          label={<span className="font-medium text-ink-900">{t("calls.record")}</span>}
           checked={recordCalls}
           aria-describedby="calls-record-hint"
           onChange={(e) => {
@@ -60,7 +62,7 @@ export function CallsForm() {
             setSaved(false);
           }}
         />
-        <p id="calls-record-hint" className="ms-6 text-sm text-slate-600">
+        <p id="calls-record-hint" className="ms-[3.125rem] text-sm text-ink-500">
           {t("calls.recordHint")}
         </p>
       </div>
@@ -69,11 +71,7 @@ export function CallsForm() {
         <Button variant="primary" disabled={busy} onClick={() => void save()}>
           {busy ? t("common.saving") : t("common.save")}
         </Button>
-        {saved && (
-          <span role="status" className="text-sm text-brand">
-            {t("common.saved")}
-          </span>
-        )}
+        {saved && <SavedNote>{t("common.saved")}</SavedNote>}
       </div>
     </div>
   );

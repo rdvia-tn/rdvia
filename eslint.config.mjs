@@ -7,7 +7,15 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["**/node_modules/", "**/dist/", "**/coverage/", "**/.turbo/", "**/.expo/", "firebase.dev.json"]),
+  globalIgnores([
+    "**/node_modules/",
+    "**/dist/",
+    "**/coverage/",
+    "**/.turbo/",
+    "**/.expo/",
+    "firebase.dev.json",
+    "apps/landing/app/",
+  ]),
 
   // Landing page: vanilla browser JS, linted as written (never auto-fixed or reformatted, see apps/landing/CLAUDE.md).
   {

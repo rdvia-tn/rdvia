@@ -1,4 +1,5 @@
-# CI on every PR, then a Firebase Hosting preview channel for the landing page.
+# CI on every PR, then a Firebase Hosting preview channel of the site: the landing page at / and the owner app at
+# /app/ (one address, ADR-0018). The preview URL is posted as a PR comment.
 name: Deploy to Firebase Hosting preview (PR)
 
 on:
@@ -26,13 +27,65 @@ jobs:
       pull-requests: write # preview URL comment
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The app's production build (VITE_* repository variables, as in deploy.yml). It calls the functions deployed on the project,
+      # so a PR that also changes the backend shows its UI against the backend on main
+      # (docs/runbooks/test-environment.md).
+      - name: Build the app
+        env:
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
+          VITE_USE_EMULATORS: "false"
+          VITE_APPCHECK_DEBUG: "false"
+        run: |
+          test "$VITE_FIREBASE_PROJECT_ID" = "$PROJECT_ID" || {
+            echo "::error::VITE_FIREBASE_PROJECT_ID ($VITE_FIREBASE_PROJECT_ID) must be $PROJECT_ID"
+            exit 1
+          }
+          pnpm turbo run build --filter=@rdvia/dashboard
+      - name: Put the app in the site at /app/
+        run: node infra/scripts/assemble-site.mjs
       - name: Stamp asset versions (cache busting)
         run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
+      # A closed PR's preview channel stays until it expires (7 days) and still counts against the site's channel
+      # quota, so a busy week ends in "429 channel quota reached". Delete the channels of closed PRs first.
+      # https://firebase.google.com/docs/cli#hosting-commands (hosting:channel:list, hosting:channel:delete --force)
+      - name: Delete preview channels of closed PRs
+        env:
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          key="$RUNNER_TEMP/firebase-sa.json"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s' "$SERVICE_ACCOUNT" > "$key")
+          export GOOGLE_APPLICATION_CREDENTIALS="$key"
+          site=$(jq -r --arg p "$PROJECT_ID" '.targets[$p].hosting.landing[0] // empty' .firebaserc)
+          [ -n "$site" ] || { echo "::error::No landing site for $PROJECT_ID in .firebaserc"; exit 1; }
+          firebase() { npx --yes firebase-tools@15.38.1 "$@" --project "$PROJECT_ID" --site "$site"; }
+          firebase hosting:channel:list --json | jq -r '.result.channels[].name | split("/") | last' > "$RUNNER_TEMP/channels"
+          while read -r id; do
+            [[ $id =~ ^pr([0-9]+)- ]] || continue
+            state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/${BASH_REMATCH[1]}" --jq .state)
+            if [ "$state" = closed ]; then
+              echo "Deleting $id (PR #${BASH_REMATCH[1]} is closed)"
+              firebase hosting:channel:delete "$id" --force
+            fi
+          done < "$RUNNER_TEMP/channels"
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           expires: 7d
-          target: landing # dashboard site is not created yet (.firebaserc maps landing only)
+          target: landing
           firebaseToolsVersion: 15.38.1

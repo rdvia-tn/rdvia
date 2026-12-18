@@ -192,10 +192,7 @@ export async function deleteAccount(ctx: Ctx): Promise<CommandResults["account.d
 
   const g = globalPaths(ctx.db);
   const devices = await g.pushDevices.where("uid", "==", uid).get();
-  await deleteRefs(
-    ctx,
-    devices.docs.map((d) => d.ref),
-  );
+  await deleteRefs(ctx, [...devices.docs.map((d) => d.ref), g.accountRequests.doc(uid)]);
   await ctx.auth.deleteUser(uid);
   ctx.log.info("account deleted", { businessesLeft: left, devices: devices.size });
   return { ok: true, businessesLeft: left };

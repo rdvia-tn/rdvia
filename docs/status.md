@@ -27,15 +27,15 @@ Audit of `main` at `188b1f0` (merge of PR #14, Phase 7), 2026-12-10. Read-only: 
 
 ### Phase 1: core
 
-| Item                                     | Status | Evidence                                                                                                                         | Notes                                                                                                                                          |
-| ---------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Emulators config                         | ✅     | `firebase.json` (emulators), `infra/scripts/dev-config.mjs`, `pnpm dev`                                                          | Firestore, Auth, Storage, Functions, Cloud Tasks, Hosting                                                                                      |
-| `firestore.rules` + tests per collection | ✅     | `infra/firestore.rules` (deny-by-default), `infra/tests/*.rules.test.mjs`                                                        | All 28 collections covered, run on the emulator (§4)                                                                                           |
-| Hosting targets                          | 🟡     | `firebase.json` targets `landing` and `dashboard`; `.firebaserc`                                                                 | The `dashboard` target is only mapped for `demo-rdvia`. Staging/prod dashboard sites come from the `DASHBOARD_SITE` variable, which is not set |
-| Shared zod schemas                       | ✅     | `packages/shared/src/schemas.ts`, `commands.ts` (29 command types)                                                               |                                                                                                                                                |
-| Scheduling engine + tests                | ✅     | `packages/scheduling/src/engine.ts`, `engine.test.ts`: 40 tests, 98.3 % statements                                               | Timezone-aware, `Africa/Tunis`                                                                                                                 |
-| Dashboard: auth, onboarding, agenda      | ✅     | `apps/dashboard/src/auth/`, `onboarding/`, `agenda/`, `settings/`, `team/`, `account/`; 69 tests                                 | Built, never deployed                                                                                                                          |
-| Waitlist in Firestore                    | ✅     | `waitlist/{e164}`, create-only rule with field validation (`infra/firestore.rules:11-14`), `infra/tests/waitlist.rules.test.mjs` | **Live**                                                                                                                                       |
+| Item                                     | Status | Evidence                                                                                                                         | Notes                                                                      |
+| ---------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Emulators config                         | ✅     | `firebase.json` (emulators), `infra/scripts/dev-config.mjs`, `pnpm dev`                                                          | Firestore, Auth, Storage, Functions, Cloud Tasks, Hosting                  |
+| `firestore.rules` + tests per collection | ✅     | `infra/firestore.rules` (deny-by-default), `infra/tests/*.rules.test.mjs`                                                        | All 28 collections covered, run on the emulator (§4)                       |
+| Hosting targets                          | 🟡     | `firebase.json` targets `landing` (landing page + dashboard at `/app/`, ADR-0018) and `dashboard-redirect`; `.firebaserc`        | Staging/prod sites come from the `HOSTING_SITE` variable, which is not set |
+| Shared zod schemas                       | ✅     | `packages/shared/src/schemas.ts`, `commands.ts` (29 command types)                                                               |                                                                            |
+| Scheduling engine + tests                | ✅     | `packages/scheduling/src/engine.ts`, `engine.test.ts`: 40 tests, 98.3 % statements                                               | Timezone-aware, `Africa/Tunis`                                             |
+| Dashboard: auth, onboarding, agenda      | ✅     | `apps/dashboard/src/auth/`, `onboarding/`, `agenda/`, `settings/`, `team/`, `account/`; 69 tests                                 | Built, never deployed                                                      |
+| Waitlist in Firestore                    | ✅     | `waitlist/{e164}`, create-only rule with field validation (`infra/firestore.rules:11-14`), `infra/tests/waitlist.rules.test.mjs` | **Live**                                                                   |
 
 ### Phase 2: WhatsApp + agent
 
@@ -143,7 +143,7 @@ Coverage (only these four packages collect it):
 
 No coverage numbers for `shared`, `i18n`, `functions`, `dashboard`, `mobile` or `voice`.
 
-**Firestore rules tests:** they run on the emulator (`firebase emulators:exec --only firestore,storage`, `infra/package.json` `test`). Covered:
+**Firestore rules tests:** they run on the emulator (`firebase emulators:exec --only firestore,storage,auth`, `infra/package.json` `test`; Auth is there for the operator-role script tests). Covered:
 
 - Tenant subcollections, member read and no client writes: `members`, `services`, `staff`, `exceptions`, `clients`, `appointments`, `conversations`, `conversations/*/messages`, `reminders`, `payments`, `calls`.
 - Owner-only read: `auditLog`, `invitations`.
@@ -189,7 +189,7 @@ Checked and fine:
 
 In order, each tagged `[phase][package]`. They are ready to become GitHub issues.
 
-1. **[Ops][infra] Create the staging Firebase project (Blaze) and wire `deploy.yml`.** Set up WIF and the `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `DASHBOARD_SITE` and `VITE_*` variables, add a `staging` alias to `.firebaserc`, then `terraform apply` for staging. Nothing has been deployed beyond the landing page.
+1. **[Ops][infra] Create the staging Firebase project (Blaze) and wire `deploy.yml`.** Set up WIF and the `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `HOSTING_SITE` and `VITE_*` variables, add a `staging` alias to `.firebaserc`, then `terraform apply` for staging. Nothing has been deployed beyond the landing page.
 2. **[3/7][dashboard, i18n] Client data page with export and delete.** Call `client.export` (download JSON) and `client.delete` (confirm dialog), owner-only, with en/fr/ar strings. Fixes the runbook mismatch (§5 #1).
 3. **[7][docs/privacy] Finish the processing register with counsel.** Settle cross-border transfers and the INPDP declaration before the first pilot business (§5 #2).
 4. **[2/3][infra/whatsapp] Link a test WABA number to staging and get `appointment_reminder` approved.** Use `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`, then run the full chat, reminder and deposit flow end to end on staging with `pilot-readiness`.
@@ -209,7 +209,7 @@ In order, each tagged `[phase][package]`. They are ready to become GitHub issues
   - Set up the WIF pool, provider and deploy service accounts.
 - **Secrets (Secret Manager, per project):** `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`.
 - **GitHub settings:**
-  - Repository variables `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `DASHBOARD_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`.
+  - Repository variables `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `HOSTING_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`.
   - Secrets `TFVARS` and `EXPO_TOKEN`.
   - A `production` environment with required reviewers.
   - Remove the leftover `github-pages` environment.

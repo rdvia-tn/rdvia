@@ -27,10 +27,12 @@ const SERVER_ONLY_TOP_LEVEL = [
   "paymentRefs",
   "paymentEvents",
   "voiceCalls",
+  "voiceNonces",
   "pushDevices",
   "pushEvents",
   "pushTickets",
   "rateLimits",
+  "platformAdmins",
 ];
 let env;
 
@@ -49,7 +51,7 @@ beforeEach(async () => {
     const db = ctx.firestore();
     for (const biz of [A, B]) {
       await setDoc(doc(db, "businesses", biz), { name: biz });
-      for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks", "conversationKeys", "invitations"]) {
+      for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks", "conversationKeys", "invitations", "invoices"]) {
         await setDoc(doc(db, "businesses", biz, sub, "doc1"), { v: 1 });
       }
       await setDoc(doc(db, "businesses", biz, "conversations", "doc1", "messages", "m1"), { v: 1 });
@@ -64,6 +66,28 @@ const staff = () => as("staff", { [A]: "staff" });
 const ownerOfB = () => as("other", { [B]: "owner" });
 const noClaims = () => as("nobody");
 const anon = () => env.unauthenticatedContext().firestore();
+
+describe("accountRequests/{uid} (ADR-0019)", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "accountRequests", "nobody"), { status: "pending" });
+      await setDoc(doc(ctx.firestore(), "accountRequests", "owner"), { status: "approved" });
+    });
+  });
+  test("a user reads their own request", async () => {
+    await assertSucceeds(getDoc(doc(noClaims(), "accountRequests", "nobody")));
+  });
+  test("nobody reads another user's request or lists them", async () => {
+    await assertFails(getDoc(doc(owner(), "accountRequests", "nobody")));
+    await assertFails(getDoc(doc(anon(), "accountRequests", "nobody")));
+    await assertFails(getDocs(collection(owner(), "accountRequests")));
+  });
+  test("nobody approves themselves or writes a request from a client", async () => {
+    await assertFails(updateDoc(doc(noClaims(), "accountRequests", "nobody"), { status: "approved" }));
+    await assertFails(setDoc(doc(as("newcomer"), "accountRequests", "newcomer"), { status: "approved" }));
+    await assertFails(deleteDoc(doc(noClaims(), "accountRequests", "nobody")));
+  });
+});
 
 describe("business document", () => {
   test("members can get their business", async () => {
@@ -152,6 +176,25 @@ describe("invitations", () => {
   });
 });
 
+describe("invoices", () => {
+  test("only owners of the business can read", async () => {
+    await assertSucceeds(getDocs(collection(owner(), "businesses", A, "invoices")));
+    await assertSucceeds(getDoc(doc(owner(), "businesses", A, "invoices", "doc1")));
+    await assertFails(getDocs(collection(staff(), "businesses", A, "invoices")));
+    await assertFails(getDoc(doc(ownerOfB(), "businesses", A, "invoices", "doc1")));
+    await assertFails(getDoc(doc(noClaims(), "businesses", A, "invoices", "doc1")));
+    await assertFails(getDoc(doc(anon(), "businesses", A, "invoices", "doc1")));
+  });
+  test("no client writes: an owner cannot mark an invoice paid or create one", async () => {
+    await assertFails(updateDoc(doc(owner(), "businesses", A, "invoices", "doc1"), { status: "paid" }));
+    await assertFails(setDoc(doc(owner(), "businesses", A, "invoices", "new"), { status: "paid" }));
+    await assertFails(deleteDoc(doc(owner(), "businesses", A, "invoices", "doc1")));
+  });
+  test("an owner cannot change the subscription on the business document", async () => {
+    await assertFails(updateDoc(doc(owner(), "businesses", A), { "subscription.paidThrough": new Date(2099, 0, 1) }));
+  });
+});
+
 describe("server-only data", () => {
   test("conversation keys are not readable or writable by clients", async () => {
     await assertFails(getDocs(collection(owner(), "businesses", A, "conversationKeys")));
@@ -178,7 +221,7 @@ describe("server-only data", () => {
 
 test("fixture sanity: rules file mentions every tenant subcollection", () => {
   const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
-  for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks", "conversationKeys", "invitations", "messages"]) {
+  for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks", "conversationKeys", "invitations", "invoices", "messages"]) {
     expect(rules).toContain(`/${sub}/`);
   }
   for (const top of SERVER_ONLY_TOP_LEVEL) expect(rules).toContain(`/${top}/`);

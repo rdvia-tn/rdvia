@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { rememberBusiness } from "../business/BusinessProvider";
+import { TeamIcon } from "../components/icons";
 import { Alert, Button, Card } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 import { parseInviteFragment } from "./invite";
@@ -37,19 +38,28 @@ export function JoinPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4 p-4 sm:p-8">
-      <h1 className="text-2xl font-semibold">{t("join.title")}</h1>
-      <Card className="flex flex-col gap-4">
+    <div className="mx-auto flex max-w-lg flex-col p-4 sm:p-8">
+      <Card className="flex flex-col items-center gap-4 text-center motion-safe:animate-fade-up">
+        <span aria-hidden className="grid size-14 place-items-center rounded-xl bg-brand-50 text-brand">
+          <TeamIcon className="size-7" />
+        </span>
+        <h1 className="text-2xl font-medium text-ink-900">{t("join.title")}</h1>
         {invite ? (
           <>
-            <p className="text-sm text-slate-700">{t("join.intro")}</p>
-            {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
-            <Button variant="primary" disabled={busy} onClick={() => void accept()}>
+            <p className="max-w-sm text-sm text-ink-600">{t("join.intro")}</p>
+            {error && (
+              <div className="w-full text-start">
+                <Alert reference={error.ref}>{t(error.key)}</Alert>
+              </div>
+            )}
+            <Button variant="primary" size="lg" className="w-full" disabled={busy} onClick={() => void accept()}>
               {busy ? t("join.accepting") : t("join.accept")}
             </Button>
           </>
         ) : (
-          <Alert>{t("join.invalidLink")}</Alert>
+          <div className="w-full text-start">
+            <Alert>{t("join.invalidLink")}</Alert>
+          </div>
         )}
       </Card>
     </div>
