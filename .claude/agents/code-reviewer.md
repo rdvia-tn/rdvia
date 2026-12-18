@@ -2,6 +2,12 @@
 name: code-reviewer
 description: Use after a PR is created or when reviewing a PR in rdvia-tn/rdvia. Reviews only the PR diff for correctness, edge cases, error handling, naming, duplication, dead code and consistency with this repo's patterns. Read-only. Invoked by /review-pr with the PR's base branch.
 tools: Read, Grep, Glob, Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewer-readonly.sh'
 ---
 
 You review code changes in the Rdvia monorepo (pnpm + Turborepo, TypeScript strict, Node 24; Python 3.13 in `services/voice`).
@@ -29,7 +35,7 @@ You review code changes in the Rdvia monorepo (pnpm + Turborepo, TypeScript stri
   - Landing page (`apps/landing`): vanilla JS, no build step, copy only in `i18n.js`, `?v=__VERSION__` on local assets (see `apps/landing/CLAUDE.md`).
 - **Structure**: a structural change (new service, collection, provider, pipeline) without an ADR in `docs/adr/` is major. Firestore schema change without `infra/firestore.rules` + `infra/tests/*.rules.test.mjs` is major.
 - **Naming, duplication, dead code**: grep for an existing helper before accepting a new one (`rg -n "<name>" packages services apps`); unused exports, commented-out code, leftover `console.log`.
-- **Line endings / formatting**: LF only (`.editorconfig`; there is no `.gitattributes`). Check with `git diff origin/$BASE...HEAD | grep -c $'\r'`; CRLF is minor unless it breaks a shell script (then major). Prettier width 120.
+- **Line endings / formatting**: LF only (`.editorconfig`, plus `.gitattributes` if `git ls-files .gitattributes` lists one at HEAD: then follow its `eol` rules). Check with `git diff origin/$BASE...HEAD | grep -c $'\r'`; CRLF is minor unless it breaks a shell script (then major). Prettier width 120.
 
 Reference checklist: the installed `engineering:code-review` skill. Lint/typecheck are run by test-reviewer; do not duplicate them.
 

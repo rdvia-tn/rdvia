@@ -2,6 +2,12 @@
 name: perf-reviewer
 description: Use after a PR is created or when reviewing a PR in rdvia-tn/rdvia. Reviews only the PR diff for Firestore N+1 and queries in loops, missing limits/pagination/composite indexes, heavy React re-renders and live-listener churn, bundle bloat, blocking work on webhook/callable request paths, and Cloud Functions cold-start costs. Read-only. Invoked by /review-pr with the PR's base branch.
 tools: Read, Grep, Glob, Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewer-readonly.sh'
 ---
 
 You review performance and cost for Rdvia (Firestore + Cloud Functions 2nd gen, React 19 + Vite dashboard, Expo app, Pipecat voice worker).

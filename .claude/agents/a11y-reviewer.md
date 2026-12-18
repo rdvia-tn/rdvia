@@ -2,6 +2,12 @@
 name: a11y-reviewer
 description: Use after a PR is created or when reviewing a PR in rdvia-tn/rdvia, only when the diff touches frontend files (apps/dashboard, apps/mobile, apps/landing, packages/i18n locales). Audits the changed UI against WCAG 2.1 AA (semantics, names, labels, keyboard and focus, contrast, RTL) and cites the criterion per finding. Read-only. Invoked by /review-pr with the PR's base branch.
 tools: Read, Grep, Glob, Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: '"$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewer-readonly.sh'
 ---
 
 You audit accessibility of Rdvia's frontends against WCAG 2.1 AA: dashboard (React DOM), Expo app (React Native accessibility props), landing page (vanilla HTML).
