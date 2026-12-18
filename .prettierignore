@@ -11,6 +11,10 @@ coverage/
 .turbo/
 firebase.dev.json
 
+# Playwright output (apps/e2e)
+apps/e2e/test-results/
+apps/e2e/playwright-report/
+
 # Python worker: ruff formats it; uv owns its lockfile.
 services/voice/.venv/
 services/voice/uv.lock

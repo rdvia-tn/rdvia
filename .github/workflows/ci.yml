@@ -4,6 +4,11 @@ name: CI
 
 on:
   workflow_call:
+    inputs:
+      e2e:
+        description: Also run the dashboard browser tests (Playwright). Only the PR workflow asks for it.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +48,46 @@ jobs:
         run: pnpm test:hooks
       - name: Lint, typecheck, checks, tests, build
         run: pnpm turbo run lint typecheck check test build
+
+  e2e:
+    name: dashboard e2e (Playwright)
+    if: inputs.e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-java@v6 # Firestore emulator
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Cache Firebase emulator binaries
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('apps/e2e/package.json') }} # the Playwright version is pinned there
+      - run: pnpm install --frozen-lockfile
+      - name: Install the browser
+        run: pnpm --filter @rdvia/e2e exec playwright install --with-deps chromium
+      # Starts pnpm dev (emulators, functions, dashboard, mock WhatsApp/Flouci/push) and runs the smoke flows. Traces off.
+      - name: Dashboard smoke flows on the emulators
+        run: pnpm --filter @rdvia/e2e e2e --trace off
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: apps/e2e/playwright-report/
+          retention-days: 7
 
   terraform:
     name: terraform fmt, validate, test
