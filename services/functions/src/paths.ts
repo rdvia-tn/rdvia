@@ -39,6 +39,7 @@ export function globalPaths(db: Firestore) {
     paymentRefs: db.collection(COLLECTIONS.paymentRefs),
     paymentEvents: db.collection(COLLECTIONS.paymentEvents),
     voiceCalls: db.collection(COLLECTIONS.voiceCalls),
+    voiceNonces: db.collection(COLLECTIONS.voiceNonces),
     pushDevices: db.collection(COLLECTIONS.pushDevices),
     pushEvents: db.collection(COLLECTIONS.pushEvents),
     pushTickets: db.collection(COLLECTIONS.pushTickets),
