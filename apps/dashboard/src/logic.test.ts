@@ -3,7 +3,8 @@ import type { Timestamp } from "firebase/firestore";
 import { depositLine } from "./agenda/PaymentDetails";
 import { rolesFromClaims } from "./auth/AuthProvider";
 import { authErrorKey } from "./auth/LoginPage";
-import { pickBusiness, roleNeedsRefresh, type Service, type Staff } from "./business/BusinessProvider";
+import { pickBusiness, type Service, type Staff } from "./business/BusinessProvider";
+import { roleNeedsRefresh } from "./business/useRoleRefresh";
 import { canBook, firstOpenStep } from "./onboarding/OnboardingPage";
 import { draftFrom, parseDraft } from "./settings/ServicesEditor";
 
@@ -27,7 +28,8 @@ describe("roles from custom claims", () => {
     expect(roleNeedsRefresh("owner", "staff")).toBe(true); // ownership was transferred to this user
     expect(roleNeedsRefresh("staff", "owner")).toBe(true);
     expect(roleNeedsRefresh("owner", "owner")).toBe(false);
-    expect(roleNeedsRefresh(null, "staff")).toBe(false); // record still loading or deleted
+    expect(roleNeedsRefresh(undefined, "staff")).toBe(false); // record still loading: nothing to compare
+    expect(roleNeedsRefresh(null, "staff")).toBe(true); // record deleted: the member was removed
     expect(roleNeedsRefresh("owner", null)).toBe(false); // no claim for this business: nothing to compare
   });
 });

@@ -8,10 +8,11 @@ import {
   type StaffRecord,
 } from "@rdvia/shared";
 import { collection, doc, type Timestamp } from "firebase/firestore";
-import { createContext, use, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, use, useMemo, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveDoc, useLiveQuery, type Doc } from "../lib/live";
+import { useRoleRefresh } from "./useRoleRefresh";
 
 export type Business = Doc<BusinessRecord<Timestamp>>;
 export type Service = Doc<ServiceRecord<Timestamp>>;
@@ -70,13 +71,13 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   const staff = useLiveQuery<StaffRecord<Timestamp>>(refs.staff);
 
   // The role lives in the sign-in token (custom claim), which only refreshes by itself about every hour. When the
-  // members document says something else (an ownership transfer happened), fetch a new token now: otherwise the new
-  // owner keeps the staff menu until the next sign-in. The effect re-runs only when one of the two roles changes.
+  // members document says something else (an ownership transfer, or the member was removed), fetch a new token now:
+  // otherwise the new owner keeps the staff menu, and a removed member keeps the agenda, until the next sign-in.
+  // `recordedRole` is undefined while the document loads, null when it does not exist.
   const claimedRole = businessId ? (roles[businessId] ?? null) : null;
-  const recordedRole = member.data?.role ?? null;
-  useEffect(() => {
-    if (roleNeedsRefresh(recordedRole, claimedRole)) void refreshRoles().catch(() => undefined);
-  }, [recordedRole, claimedRole, refreshRoles]);
+  const memberDoc = refs.member ? member.data : undefined;
+  const recordedRole = memberDoc === undefined ? undefined : (memberDoc?.role ?? null);
+  useRoleRefresh(recordedRole, claimedRole, refreshRoles);
 
   const value = useMemo<BusinessContextValue>(
     () => ({
@@ -90,11 +91,6 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     [businessId, roles, business, services, staff],
   );
   return <BusinessContext value={value}>{children}</BusinessContext>;
-}
-
-/** True when the members document and the token disagree about the user's role in the business. */
-export function roleNeedsRefresh(recorded: Role | null, claimed: Role | null): boolean {
-  return recorded !== null && claimed !== null && recorded !== claimed;
 }
 
 function byName(a: Service, b: Service): number {
