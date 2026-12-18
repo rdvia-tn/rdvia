@@ -186,10 +186,25 @@ describe("GeminiProvider", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("thinks at a low level by default: Gemini's own default is too slow for a chat reply", async () => {
+    const fetch = fakeFetch({ status: 200, body: okBody });
+    await new GeminiProvider({ apiKey: "k", fetch }).complete(request);
+    expect(sent(fetch).body.generationConfig).toEqual({ thinkingConfig: { thinkingLevel: "LOW" } });
+  });
+
+  it("says which model timed out and after how long", async () => {
+    const fetch = vi.fn(() =>
+      Promise.reject(new DOMException("The operation was aborted due to timeout", "TimeoutError")),
+    );
+    await expect(new GeminiProvider({ apiKey: "k", fetch, timeoutMs: 45_000 }).complete(request)).rejects.toThrow(
+      `Gemini ${DEFAULT_GEMINI_MODEL}: no answer within 45 s`,
+    );
+  });
+
   it("maps the effort setting to Gemini's thinking level", async () => {
     const fetch = fakeFetch({ status: 200, body: okBody });
-    await new GeminiProvider({ apiKey: "k", fetch, effort: "low" }).complete(request);
-    expect(sent(fetch).body.generationConfig).toEqual({ thinkingConfig: { thinkingLevel: "LOW" } });
+    await new GeminiProvider({ apiKey: "k", fetch, effort: "high" }).complete(request);
+    expect(sent(fetch).body.generationConfig).toEqual({ thinkingConfig: { thinkingLevel: "HIGH" } });
   });
 });
 

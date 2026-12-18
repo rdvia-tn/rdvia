@@ -28,3 +28,4 @@ Add `GeminiProvider` (`@rdvia/agent/gemini`) behind `LlmProvider` (ADR-0004), se
 - Bad: Gemini's answers and eval scores say little about Claude's; they are not the baseline.
 - Bad: one more secret to create on every project before deploy (a `dev-…` placeholder where Gemini isn't used).
 - Bad: the free tier has low, unpublished rate limits (shown in AI Studio); the eval paces calls (`EVAL_RPM`).
+- Bad: it is slow. At the default thinking level (`high`) a one-line message got no answer within 120 s; at `low` it took about 37 s. The adapter thinks at `low` unless `LLM_EFFORT` says otherwise, and a reply still takes far longer than on Claude.

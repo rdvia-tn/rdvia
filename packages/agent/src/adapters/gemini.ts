@@ -10,7 +10,10 @@ const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 export interface GeminiConfig {
   apiKey: string;
   model?: string;
-  /** Thinking level (`generationConfig.thinkingConfig.thinkingLevel`). Default: the model's own. */
+  /**
+   * Thinking level (`generationConfig.thinkingConfig.thinkingLevel`). Default `low`: at the model's own default
+   * (`high` on Gemini 4) a one-line message took over 120 s on the free tier; `low` answered in about 37 s.
+   */
   effort?: "low" | "medium" | "high" | "xhigh";
   /** Retries on 429 and 5xx (free-tier rate limits), with exponential backoff from `retryDelayMs`. */
   maxRetries?: number;
@@ -118,9 +121,7 @@ export class GeminiProvider implements LlmProvider {
         },
       ],
       contents: request.messages.map((m) => toContent(m, callNames)),
-      ...(this.config.effort
-        ? { generationConfig: { thinkingConfig: { thinkingLevel: this.config.effort.toUpperCase() } } }
-        : {}),
+      generationConfig: { thinkingConfig: { thinkingLevel: (this.config.effort ?? "low").toUpperCase() } },
     };
     const data = await this.post(JSON.stringify(body));
 
@@ -162,6 +163,11 @@ export class GeminiProvider implements LlmProvider {
         headers: { "content-type": "application/json", "x-goog-api-key": this.config.apiKey },
         body,
         signal: AbortSignal.timeout(timeoutMs),
+      }).catch((e: unknown) => {
+        // Not retried: a model that took this long would most likely take as long again.
+        if (e instanceof DOMException && e.name === "TimeoutError")
+          throw new Error(`Gemini ${this.model}: no answer within ${String(timeoutMs / 1000)} s`);
+        throw e;
       });
       if (res.ok) return (await res.json()) as GenerateContentResponse;
       if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
