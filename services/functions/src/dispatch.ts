@@ -1,6 +1,12 @@
 import { HttpsError } from "firebase-functions/https";
-import { commandSchema, type Command, type CommandResults, type CommandType } from "@rdvia/shared";
-import { requireRole } from "./authz.js";
+import {
+  commandSchema,
+  PLATFORM_ADMIN_COMMANDS,
+  type Command,
+  type CommandResults,
+  type CommandType,
+} from "@rdvia/shared";
+import { requirePlatformAdmin, requireRole } from "./authz.js";
 import type { Caller, Ctx, Deps } from "./deps.js";
 import { invalidArgument, toHttpsError } from "./errors.js";
 import { createAppointment, getAvailability, setAppointmentStatus } from "./handlers/appointments.js";
@@ -13,6 +19,15 @@ import {
 } from "./handlers/business.js";
 import { deleteClient, exportClient } from "./handlers/clients.js";
 import { deleteAccount, deleteBusiness, transferOwnership } from "./handlers/account.js";
+import { decideAccountRequest, listAccountRequests, requestAccess } from "./handlers/accountRequests.js";
+import {
+  extendTrialCommand,
+  getBilling,
+  payOnlineCommand,
+  recordPaymentCommand,
+  selectPlanCommand,
+  voidInvoiceCommand,
+} from "./handlers/billing.js";
 import { callRecordingUrl } from "./handlers/calls.js";
 import { registerDevice, setNotifications, unregisterDevice } from "./handlers/devices.js";
 import { markPaymentRefunded } from "./handlers/payments.js";
@@ -54,6 +69,15 @@ const handlers: Handlers = {
   "device.register": registerDevice,
   "device.unregister": unregisterDevice,
   "member.setNotifications": setNotifications,
+  "billing.selectPlan": selectPlanCommand,
+  "billing.payOnline": payOnlineCommand,
+  "billing.get": getBilling,
+  "billing.recordPayment": recordPaymentCommand,
+  "billing.voidInvoice": voidInvoiceCommand,
+  "billing.extendTrial": extendTrialCommand,
+  "account.requestAccess": requestAccess,
+  "accountRequest.list": listAccountRequests,
+  "accountRequest.decide": decideAccountRequest,
 };
 
 /**
@@ -79,8 +103,17 @@ export async function dispatch(
     log = log.with({ command: cmd.type, ...("businessId" in cmd ? { businessId: cmd.businessId } : {}) });
     await enforceRateLimit(deps, log, caller.uid, cmd.type);
 
-    const ctx: Ctx = { ...deps, caller, actor: { type: "member", uid: caller.uid }, correlationId, log };
-    if ("businessId" in cmd) await requireRole(ctx, cmd.businessId, cmd.type);
+    // Operator commands (ADR-0015) are authorised by the platform-admin list instead of a role in the business.
+    const operator = PLATFORM_ADMIN_COMMANDS.has(cmd.type);
+    const ctx: Ctx = {
+      ...deps,
+      caller,
+      actor: { type: operator ? "operator" : "member", uid: caller.uid },
+      correlationId,
+      log,
+    };
+    if (operator) await requirePlatformAdmin(ctx);
+    else if ("businessId" in cmd) await requireRole(ctx, cmd.businessId, cmd.type);
 
     const run = handlers[cmd.type] as (ctx: Ctx, cmd: Command) => Promise<unknown>;
     const result = await run(ctx, cmd);

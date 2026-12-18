@@ -12,6 +12,8 @@ import {
 import { audit } from "../audit.js";
 import { iso } from "../convert.js";
 import type { Ctx } from "../deps.js";
+import { businessEntitlements } from "../domain/billing.js";
+import { loadBusiness } from "../domain/schedule.js";
 import { DomainError } from "../errors.js";
 import { paths, sha256 } from "../paths.js";
 
@@ -26,9 +28,19 @@ export async function createInvitation(
   cmd: Cmd<"invitation.create">,
 ): Promise<CommandResults["invitation.create"]> {
   const p = paths(ctx.db, cmd.businessId);
+  const now = ctx.now();
+  // Team size is a plan limit (ADR-0015): members plus invitations still pending.
+  const [business, members, pending] = await Promise.all([
+    loadBusiness(p),
+    p.members.count().get(),
+    p.invitations.where("status", "==", "pending").where("expiresAt", ">", Timestamp.fromMillis(now)).count().get(),
+  ]);
+  const { limits } = businessEntitlements(business, now);
+  if (members.data().count + pending.data().count >= limits.members) {
+    throw new DomainError("plan_limit", `The plan includes ${String(limits.members)} team members`);
+  }
   const token = randomBytes(32).toString("base64url");
   const ref = p.invitations.doc(ctx.newId());
-  const now = ctx.now();
   const expiresAt = now + INVITATION_TTL_DAYS * DAY;
   const invitation: InvitationRecord<Timestamp> = {
     role: "staff",

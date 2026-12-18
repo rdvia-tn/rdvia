@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
-import { Card } from "../components/ui";
+import { AlertCircleIcon, CheckIcon } from "../components/icons";
+import { Card, Logo, cx } from "../components/ui";
 
-/** Public pages the payment gateway redirects clients to (no sign-in). */
-export function paymentOutcome(pathname: string): "paid" | "failed" | null {
-  if (pathname === "/paid") return "paid";
-  if (pathname === "/payment-failed") return "failed";
+/** Public pages the payment gateway redirects clients to (no sign-in): `<base>/paid` and `<base>/payment-failed`. */
+export function paymentOutcome(pathname: string, base: string): "paid" | "failed" | null {
+  if (pathname === `${base}/paid`) return "paid";
+  if (pathname === `${base}/payment-failed`) return "failed";
   return null;
 }
 
@@ -17,16 +18,25 @@ export function paymentOutcome(pathname: string): "paid" | "failed" | null {
 export function PaymentResultPage({ outcome }: { outcome: "paid" | "failed" }) {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-6">
       <div className="flex items-center justify-between">
-        <span className="text-lg font-bold text-brand">{t("app.name")}</span>
+        <Logo />
         <LanguageSwitcher />
       </div>
-      <Card>
-        <h1 className="mb-2 text-xl font-semibold">
+      <Card className="flex flex-col items-center gap-3 py-8 text-center motion-safe:animate-fade-up">
+        <span
+          aria-hidden
+          className={cx(
+            "grid size-14 place-items-center rounded-xl motion-safe:animate-pop",
+            outcome === "paid" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600",
+          )}
+        >
+          {outcome === "paid" ? <CheckIcon className="size-8" /> : <AlertCircleIcon className="size-8" />}
+        </span>
+        <h1 className="text-xl font-medium text-ink-900">
           {t(outcome === "paid" ? "paymentResult.paidTitle" : "paymentResult.failedTitle")}
         </h1>
-        <p className="text-slate-700">
+        <p className="max-w-xs text-sm text-ink-600">
           {t(outcome === "paid" ? "paymentResult.paidBody" : "paymentResult.failedBody")}
         </p>
       </Card>

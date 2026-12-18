@@ -282,8 +282,20 @@ export function makeDeps(): TestDeps {
 
 export const deps = makeDeps();
 
-export async function newUser(): Promise<Caller> {
+/**
+ * A signed-up user. Approved by a Rdvia operator unless `approved` is false (ADR-0019), so tests that are not about
+ * approval can create businesses.
+ */
+export async function newUser({ approved = true }: { approved?: boolean } = {}): Promise<Caller> {
   const user = await auth.createUser({ email: `${randomUUID()}@example.test`, password: "secret123" });
+  if (approved) {
+    await db.doc(`accountRequests/${user.uid}`).set({
+      status: "approved",
+      requestedAt: Timestamp.now(),
+      decidedAt: Timestamp.now(),
+      decidedBy: "test-operator",
+    });
+  }
   return { uid: user.uid, email: user.email ?? null };
 }
 

@@ -5,9 +5,26 @@ import { useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Card, Spinner, TextField } from "../components/ui";
+import { CopyIcon, LinkIcon, MailIcon, TrashIcon } from "../components/icons";
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  inputClass,
+  PageHeader,
+  ROW_ICON,
+  SavedNote,
+  SectionTitle,
+  Spinner,
+  TextField,
+  cx,
+} from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
+import { appUrl } from "../lib/base";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery } from "../lib/live";
 import { inviteLink } from "./invite";
@@ -49,31 +66,37 @@ export function TeamPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("team.title")}</h1>
-      <p className="text-sm text-slate-600">{t("team.intro")}</p>
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <PageHeader title={t("team.title")} description={t("team.intro")} />
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
 
       <Card>
-        <h2 className="mb-3 font-semibold">{t("team.members")}</h2>
+        <SectionTitle>{t("team.members")}</SectionTitle>
         {members.data === undefined ? (
           <Spinner />
         ) : (
-          <ul className="flex flex-col divide-y divide-slate-200">
+          <ul className="flex flex-col divide-y divide-ink-100">
             {members.data.map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="flex flex-col">
-                  <span className="text-sm font-medium" dir="ltr">
-                    {m.email ?? t("team.noEmail")}
-                    {m.id === myUid && <span className="text-slate-500"> ({t("team.you")})</span>}
+              <li key={m.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <Avatar name={m.email ?? "?"} />
+                <span className="me-auto flex min-w-0 flex-col gap-1">
+                  <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink-900">
+                    <bdi dir="ltr" className="truncate">
+                      {m.email ?? t("team.noEmail")}
+                    </bdi>
+                    {m.id === myUid && <Badge>{t("team.you")}</Badge>}
                   </span>
-                  <span className="text-xs text-slate-600">
-                    {t(m.role === "owner" ? "team.owner" : "team.staffRole")}
+                  <span>
+                    <Badge tone={m.role === "owner" ? "brand" : "info"}>
+                      {t(m.role === "owner" ? "team.owner" : "team.staffRole")}
+                    </Badge>
                   </span>
                 </span>
                 {m.role !== "owner" && m.id !== myUid && (
                   <Button
                     variant="danger"
+                    size="sm"
+                    icon={<TrashIcon className="size-4" />}
                     disabled={busy !== null}
                     onClick={() => {
                       if (!window.confirm(t("team.removeConfirm", { email: m.email ?? t("team.noEmail") }))) return;
@@ -92,25 +115,31 @@ export function TeamPage() {
       <InviteCard />
 
       <Card>
-        <h2 className="mb-3 font-semibold">{t("team.pending")}</h2>
+        <SectionTitle>{t("team.pending")}</SectionTitle>
         {invitations.data === undefined ? (
           <Spinner />
         ) : invitations.data.length === 0 ? (
-          <p className="text-sm text-slate-600">{t("team.noPending")}</p>
+          <EmptyState compact icon={<MailIcon className="size-6" />} title={t("team.noPendingTitle")}>
+            {t("team.noPending")}
+          </EmptyState>
         ) : (
-          <ul className="flex flex-col divide-y divide-slate-200">
+          <ul className="flex flex-col divide-y divide-ink-100">
             {invitations.data.map((inv) => (
-              <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="flex flex-col">
-                  <span className="text-sm font-medium" dir="ltr">
+              <li key={inv.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <span aria-hidden className={ROW_ICON}>
+                  <MailIcon className="size-4.5" />
+                </span>
+                <span className="me-auto flex min-w-0 flex-col">
+                  <bdi className="truncate text-sm font-medium text-ink-900" dir={inv.email ? "ltr" : undefined}>
                     {inv.email ?? t("team.anyEmail")}
-                  </span>
-                  <span className="text-xs text-slate-600">
+                  </bdi>
+                  <span className="text-xs text-ink-500">
                     {t("team.expires", { date: formatDate(inv.expiresAt.toMillis(), locale) })}
                   </span>
                 </span>
                 <Button
                   variant="danger"
+                  size="sm"
                   disabled={busy !== null}
                   onClick={() =>
                     void act(`revoke:${inv.id}`, () =>
@@ -147,7 +176,11 @@ function InviteCard() {
     try {
       const res = await run({ type: "invitation.create", businessId, email: email.trim() ? email.trim() : null });
       setCreated({
-        link: inviteLink(window.location.origin, { businessId, invitationId: res.invitationId, token: res.token }),
+        link: inviteLink(appUrl(window.location.origin), {
+          businessId,
+          invitationId: res.invitationId,
+          token: res.token,
+        }),
         expiresAt: res.expiresAt,
       });
       setEmail("");
@@ -160,7 +193,7 @@ function InviteCard() {
 
   return (
     <Card>
-      <h2 className="mb-3 font-semibold">{t("team.invite")}</h2>
+      <SectionTitle hint={t("team.inviteHint")}>{t("team.invite")}</SectionTitle>
       <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)} noValidate>
         <TextField
           label={t("team.inviteEmail")}
@@ -175,15 +208,15 @@ function InviteCard() {
         />
         {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
         <div>
-          <Button type="submit" variant="primary" disabled={busy}>
+          <Button type="submit" variant="primary" disabled={busy} icon={<LinkIcon className="size-4" />}>
             {t("team.createLink")}
           </Button>
         </div>
       </form>
       {created && (
-        <div className="mt-4 flex flex-col gap-2 rounded-lg border border-brand/40 bg-brand-soft p-3">
-          <p className="text-sm font-semibold">{t("team.linkTitle")}</p>
-          <p className="text-xs text-slate-700">
+        <div className="mt-4 flex flex-col gap-2 rounded-xl border border-brand/30 bg-brand-50 p-4 motion-safe:animate-fade-up">
+          <p className="text-sm font-semibold text-brand-900">{t("team.linkTitle")}</p>
+          <p className="text-xs text-ink-600">
             {t("team.linkHint", { date: formatDate(Date.parse(created.expiresAt), locale) })}
           </p>
           <input
@@ -194,10 +227,11 @@ function InviteCard() {
             onFocus={(e) => {
               e.target.select();
             }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs"
+            className={cx(inputClass(), "font-mono text-xs")}
           />
           <div className="flex items-center gap-2">
             <Button
+              icon={<CopyIcon className="size-4" />}
               onClick={() => {
                 // navigator.clipboard is missing outside secure contexts: the field stays selectable.
                 navigator.clipboard
@@ -210,11 +244,7 @@ function InviteCard() {
             >
               {t("team.copy")}
             </Button>
-            {copied && (
-              <span role="status" className="text-sm text-brand">
-                {t("team.copied")}
-              </span>
-            )}
+            {copied && <SavedNote>{t("team.copied")}</SavedNote>}
           </div>
         </div>
       )}

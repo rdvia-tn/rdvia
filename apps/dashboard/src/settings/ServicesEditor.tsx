@@ -3,7 +3,20 @@ import { formatLocale } from "@rdvia/i18n";
 import { useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { localized, useLoadedBusiness, type Service } from "../business/BusinessProvider";
-import { Alert, Button, Card, Checkbox, SelectField, TextField } from "../components/ui";
+import { PencilIcon, PlusIcon, TagIcon } from "../components/icons";
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  EmptyState,
+  FORM_PANEL,
+  LIST_ROW,
+  ROW_ICON,
+  SelectField,
+  TextField,
+  cx,
+} from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { formatMillimes, millimesToInput, parseDinars } from "../lib/money";
@@ -99,8 +112,10 @@ function ServiceForm({ service, onDone }: { service?: Service; onDone: () => voi
   }
 
   return (
-    <Card className="border-brand/40">
-      <h3 className="mb-4 font-semibold">{t(service ? "services.editTitle" : "services.newTitle")}</h3>
+    <section className={FORM_PANEL}>
+      <h3 className="mb-4 text-base font-medium text-ink-900">
+        {t(service ? "services.editTitle" : "services.newTitle")}
+      </h3>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => void submit(e)} noValidate>
         {languages.map((lang, i) => (
           <TextField
@@ -211,7 +226,7 @@ function ServiceForm({ service, onDone }: { service?: Service; onDone: () => voi
           <Button onClick={onDone}>{t("common.cancel")}</Button>
         </div>
       </form>
-    </Card>
+    </section>
   );
 }
 
@@ -225,7 +240,11 @@ export function ServicesEditor() {
 
   return (
     <div className="flex flex-col gap-3">
-      {services.length === 0 && editing !== "new" && <p className="text-sm text-slate-600">{t("services.empty")}</p>}
+      {services.length === 0 && editing !== "new" && (
+        <EmptyState compact icon={<TagIcon className="size-6" />} title={t("services.emptyTitle")}>
+          {t("services.empty")}
+        </EmptyState>
+      )}
       <ul className="flex flex-col gap-2">
         {services.map((service) =>
           editing === service.id ? (
@@ -238,20 +257,17 @@ export function ServicesEditor() {
               />
             </li>
           ) : (
-            <li
-              key={service.id}
-              className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3"
-            >
-              <div>
-                <p className="font-medium">
-                  {localized(service.name, lang)}
-                  {!service.active && (
-                    <span className="ms-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
-                      {t("common.inactive")}
-                    </span>
-                  )}
+            <li key={service.id} className={LIST_ROW}>
+              <span aria-hidden className={cx(ROW_ICON, !service.active && "grayscale")}>
+                <TagIcon className="size-4.5" />
+              </span>
+              <div className="me-auto min-w-0">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-ink-900">
+                  <span className="truncate">{localized(service.name, lang)}</span>
+                  {!service.active && <Badge>{t("common.inactive")}</Badge>}
+                  {service.deposit.type !== "none" && <Badge tone="brand">{t("services.deposit")}</Badge>}
                 </p>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-ink-500">
                   {t("services.summary", {
                     duration: service.durationMin,
                     price: formatMillimes(service.priceMillimes, locale),
@@ -260,6 +276,8 @@ export function ServicesEditor() {
               </div>
               <Button
                 variant="ghost"
+                size="sm"
+                icon={<PencilIcon className="size-4" />}
                 onClick={() => {
                   setEditing(service.id);
                 }}
@@ -279,11 +297,12 @@ export function ServicesEditor() {
       ) : (
         <div>
           <Button
+            icon={<PlusIcon className="size-4" />}
             onClick={() => {
               setEditing("new");
             }}
           >
-            + {t("services.add")}
+            {t("services.add")}
           </Button>
         </div>
       )}

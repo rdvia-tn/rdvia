@@ -2,7 +2,7 @@ import { weeklyHoursSchema, type WeeklyHours } from "@rdvia/shared";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import { Alert, Button } from "../components/ui";
+import { Alert, Button, SavedNote } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 import { HoursEditor } from "./HoursEditor";
 
@@ -57,11 +57,7 @@ export function HoursForm({
         <Button variant="primary" disabled={disabled || busy || !valid} onClick={() => void save()}>
           {busy ? t("common.saving") : (submitLabel ?? t("common.save"))}
         </Button>
-        {saved && !onSaved && (
-          <span role="status" className="text-sm text-brand">
-            {t("common.saved")}
-          </span>
-        )}
+        {saved && !onSaved && <SavedNote>{t("common.saved")}</SavedNote>}
       </div>
     </div>
   );

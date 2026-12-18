@@ -8,7 +8,17 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { loadConfig, MARKER, parseCli, renderBody, resolveIssue, statusFor, summarize, validate } from "./setup.mjs";
+import {
+  loadConfig,
+  manualSteps,
+  MARKER,
+  parseCli,
+  renderBody,
+  resolveIssue,
+  statusFor,
+  summarize,
+  validate,
+} from "./setup.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const run = promisify(execFile);
@@ -49,6 +59,18 @@ test("renderBody has the sections, a checklist and the marker", async () => {
     assert.ok(body.includes(h), h);
   assert.match(body, /^- \[ \] /m);
   assert.ok(body.endsWith(MARKER("epic-billing")));
+});
+
+test("manualSteps lists the team step only while a role has no username", () => {
+  const full = manualSteps({ lead: "a", backend: "b" }, ["Extra step"]);
+  assert.equal(full.length, 3);
+  assert.ok(!full.some((l) => l.includes("Fill `team:`")));
+  assert.match(full[2], /^3\. Extra step$/);
+
+  const partial = manualSteps({ lead: "a", product: "" }, ["Extra step"]);
+  assert.equal(partial.length, 4);
+  assert.match(partial[2], /^3\. Fill `team:`.*no username yet: product/);
+  assert.match(partial[3], /^4\. Extra step$/);
 });
 
 test("validate catches duplicate titles and unknown references", async () => {

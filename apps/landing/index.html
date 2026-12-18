@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rdvia : votre réceptionniste IA pour appels et WhatsApp, 24h/24</title>
   <meta name="description" content="Rdvia répond à chaque appel et message WhatsApp, prend les rendez-vous, envoie les rappels et encaisse les acomptes.">
-  <meta name="theme-color" content="#0F766E">
+  <meta name="theme-color" content="#F7F4EE">
 
   <!-- SEO: replace https://rdvia.example with your real domain -->
   <link rel="canonical" href="https://rdvia.example/">
@@ -30,7 +30,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600&family=Poppins:wght@600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="style.css?v=__VERSION__">
 
   <!-- Google Analytics 4: set GA_ID in script.js. It loads only after the visitor accepts the consent banner. -->
@@ -46,6 +46,7 @@
         <button type="button" data-lang="fr" lang="fr">FR</button>
         <button type="button" data-lang="ar" lang="ar">AR</button>
       </nav>
+      <a class="header__login" href="/app/" data-i18n="login">Se connecter</a>
       <a class="btn btn--sm" href="#signup" data-cta="header">
         <span class="only-wide" data-i18n="cta">Rejoindre la liste d'accès</span>
         <span class="only-narrow" data-i18n="ctaShort">Accès anticipé</span>
@@ -58,20 +59,32 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="wrap hero__in">
         <div class="hero__copy">
-          <p class="eyebrow" data-i18n="tagline">Votre réceptionniste IA, toujours là.</p>
-          <h1 id="hero-title" data-i18n="headline">Ne perdez plus aucun rendez-vous : votre réceptionniste IA répond à chaque appel et message WhatsApp, 24h/24</h1>
-          <p class="lead" data-i18n="sub">Rdvia prend les rendez-vous, envoie les rappels et encaisse les acomptes pour cliniques, dentistes, salons, garages et salles de sport. Sans recruter de réceptionniste.</p>
-          <a class="btn btn--lg" href="#signup" data-cta="hero" data-i18n="cta">Rejoindre la liste d'accès</a>
-          <p class="trust" data-i18n="trust">Gratuit · Sans carte bancaire · Lancement prochain</p>
-        </div>
-        <figure class="chat" aria-labelledby="chat-cap">
-          <figcaption id="chat-cap" class="chat__cap" data-i18n="chatLabel">Exemple de conversation</figcaption>
-          <div class="chat__head">
-            <span class="chat__avatar" aria-hidden="true">R</span>
-            <span><strong>Rdvia</strong><small>WhatsApp</small></span>
-            <time class="chat__time" data-i18n="chatTime">23:47</time>
+          <h1 id="hero-title" data-i18n="headline">Ne perdez plus aucun rendez-vous</h1>
+          <p class="lead" data-i18n="sub">Rdvia est un réceptionniste IA qui répond à chaque appel et message WhatsApp, 24h/24. Il prend les rendez-vous, envoie les rappels et encaisse les acomptes pour cliniques, dentistes, salons, garages et salles de sport. Sans recruter de réceptionniste.</p>
+          <div class="hero__actions">
+            <a class="btn btn--lg" href="#signup" data-cta="hero" data-i18n="cta">Rejoindre la liste d'accès</a>
+            <p class="trust" data-i18n="trust">Gratuit · Sans carte bancaire · Lancement prochain</p>
           </div>
-          <ol class="chat__body" id="chat-list"></ol>
+          <p class="hero__login"><span data-i18n="loginPrompt">Vous avez déjà un compte ?</span> <a href="/app/" data-i18n="login">Se connecter</a></p>
+        </div>
+        <figure class="scene" aria-labelledby="chat-cap">
+          <figcaption id="chat-cap" class="sr-only" data-i18n="chatLabel">Exemple de conversation</figcaption>
+          <div class="chat">
+            <div class="chat__head">
+              <span class="chat__avatar" aria-hidden="true">R</span>
+              <span class="chat__who"><strong>Rdvia</strong><small>WhatsApp</small></span>
+            </div>
+            <ol class="chat__body" id="chat-list"></ol>
+          </div>
+          <div class="appt">
+            <p class="appt__biz" data-i18n="cardBusiness">Cabinet Dentaire El Menzah</p>
+            <p class="appt__time"><span data-i18n="cardWhen">Demain</span> <span class="appt__hour" data-i18n="cardHour">15h30</span></p>
+            <p class="appt__what" data-i18n="cardService">Détartrage</p>
+            <p class="appt__note">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+              <span data-i18n="cardReminder">Rappel la veille</span>
+            </p>
+          </div>
         </figure>
       </div>
     </section>
@@ -87,9 +100,9 @@
 
     <!-- 3. HOW IT WORKS -->
     <section class="how" aria-labelledby="how-title">
-      <div class="wrap">
+      <div class="wrap how__in">
         <h2 id="how-title" data-i18n="howTitle">Comment ça marche</h2>
-        <ol class="how__grid" id="steps-list"></ol>
+        <ol class="how__list" id="steps-list"></ol>
       </div>
     </section>
 
@@ -97,13 +110,13 @@
     <section class="signup" id="signup" aria-labelledby="signup-title">
       <div class="wrap signup__in">
         <div class="signup__copy">
-          <h2 id="signup-title" data-i18n="headline">Ne perdez plus aucun rendez-vous : votre réceptionniste IA répond à chaque appel et message WhatsApp, 24h/24</h2>
-          <p class="trust" data-i18n="trust">Gratuit · Sans carte bancaire · Lancement prochain</p>
+          <h2 id="signup-title" data-i18n="formTitle">Rejoignez la liste d'accès anticipé</h2>
+          <p class="signup__text" data-i18n="signupText">Nous vous écrirons sur WhatsApp au lancement.</p>
+          <ul class="checks" id="trust-list"></ul>
         </div>
 
         <div class="card">
-          <form id="signup-form" novalidate>
-            <h3 class="card__title" data-i18n="formTitle">Rejoignez la liste d'accès anticipé</h3>
+          <form id="signup-form" novalidate aria-labelledby="signup-title">
 
             <div class="field">
               <label for="f-whatsapp" data-i18n="fWhatsapp">Numéro WhatsApp</label>

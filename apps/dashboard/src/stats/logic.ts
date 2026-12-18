@@ -3,7 +3,7 @@ import { DateTime } from "luxon";
 import { addDays } from "../lib/time";
 
 /** Who made the booking, as the stats command reports it: `createdBy` is the assistant, a team member or the client. */
-export const STATS_SOURCES = ["ai", "staff", "client"] as const;
+export const STATS_SOURCES = ["ai", "member", "client"] as const;
 export type StatsSource = (typeof STATS_SOURCES)[number];
 
 /**

@@ -2,6 +2,8 @@
 
 Every request is signed (``auth.py``) over the logical path ``/voiceAgent``. Requests are retried on network errors,
 5xx and ``409 turn_in_progress``: a turn is idempotent by ``(callId, seq)``, so a retry returns the stored reply.
+``voiceAgent`` accepts a signature only once (replay protection), so each retry is signed with a later second than
+the attempt before it, even when it is sent within the same second.
 """
 
 import asyncio
@@ -72,12 +74,15 @@ class VoiceAgentClient:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
         status: int | None = None
         code: str | None = None
+        signed_s: int | None = None
         for attempt in range(self._attempts):
             if attempt:
                 await asyncio.sleep(self._backoff_s * 2 ** (attempt - 1))
+            # A new second per attempt gives a new signature; voiceAgent's tolerance covers the few seconds ahead.
+            signed_s = max(self._now_ms() // 1000, signed_s + 1 if signed_s is not None else 0)
             headers = {
                 "Content-Type": "application/json",
-                SIGNATURE_HEADER: sign(self._secret, VOICE_AGENT_PATH, body, self._now_ms()),
+                SIGNATURE_HEADER: sign(self._secret, VOICE_AGENT_PATH, body, signed_s * 1000),
             }
             try:
                 async with self._http.post(self._url, data=body, headers=headers, timeout=self._timeout) as res:

@@ -6,4 +6,5 @@ interface ImportMetaEnv {
   readonly VITE_USE_EMULATORS?: string;
   readonly VITE_APPCHECK_SITE_KEY?: string;
   readonly VITE_APPCHECK_DEBUG?: string;
+  readonly VITE_STATS_SAMPLE?: string;
 }

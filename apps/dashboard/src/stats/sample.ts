@@ -36,7 +36,7 @@ export function sampleStats(from: string, to: string): BusinessStats {
 
   const byStatus = split(total, { pending_deposit: 5, confirmed: 25, cancelled: 10, completed: 50, no_show: 10 });
   const byChannel = split(total, { dashboard: 30, whatsapp: 50, voice: 20 });
-  const bySource = split(total, { ai: 55, staff: 35, client: 10 });
+  const bySource = split(total, { ai: 55, member: 35, client: 10 });
   const outcomes = byStatus.completed + byStatus.no_show;
   const requested = Math.round(total * 0.2);
   const paid = Math.round(requested * 0.8);
