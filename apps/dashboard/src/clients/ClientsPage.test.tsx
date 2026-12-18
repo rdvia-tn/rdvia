@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import i18next from "i18next";
 import type * as Firestore from "firebase/firestore";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../lib/api";
@@ -230,6 +231,41 @@ describe("deleting a client", () => {
     const d = dialog();
     expect(d).toHaveAccessibleDescription(/Deletes Client 002 \(\+21620002000\)/);
     expect(mocks.run).not.toHaveBeenCalled();
+  });
+
+  it("shows the name and the phone each in their own direction, so the surrounding text cannot scramble them", async () => {
+    render(<ClientsPage />);
+    await userEvent.click(deleteButtonOf("Client 002"));
+
+    const intro = within(dialog());
+    expect(intro.getByText("+21620002000", { selector: "bdi" })).toHaveAttribute("dir", "ltr");
+    expect(intro.getByText("Client 002", { selector: "bdi" })).toBeInTheDocument();
+  });
+
+  it("does the same in Arabic, where the sentence runs right to left", async () => {
+    await i18next.changeLanguage("ar");
+    try {
+      render(<ClientsPage />);
+      const deleteButton = within(row(1)).getAllByRole("button").at(-1); // Delete is the last button of a row
+      if (!deleteButton) throw new Error("no button in the row");
+      await userEvent.click(deleteButton);
+
+      const intro = within(screen.getByRole("dialog"));
+      expect(intro.getByText("+21620002000", { selector: "bdi" })).toHaveAttribute("dir", "ltr");
+      expect(intro.getByText("Client 002", { selector: "bdi" })).toBeInTheDocument();
+    } finally {
+      await i18next.changeLanguage("en");
+    }
+  });
+
+  it("shows a name that looks like markup as plain text", async () => {
+    mocks.clients = [{ id: "x", name: "<b>Bold</b> Sami", phone: "+21620123456", preferredLanguage: "fr" }];
+    render(<ClientsPage />);
+    await userEvent.click(deleteButtonOf("<b>Bold</b> Sami"));
+
+    const d = dialog();
+    expect(within(d).getByText("<b>Bold</b> Sami", { selector: "bdi" })).toBeInTheDocument();
+    expect(d.querySelector("b")).toBeNull();
   });
 
   it("Cancel deletes nothing and gives the focus back to that client's Delete button", async () => {

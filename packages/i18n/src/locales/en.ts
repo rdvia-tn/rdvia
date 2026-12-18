@@ -463,7 +463,7 @@ export const en = {
     delete: "Delete",
     deleteTitle: "Delete this client?",
     deleteIntro:
-      "Deletes {{name}} ({{phone}}), their conversations and messages, call recordings and reminders. Their appointments and payments stay as anonymous history. This cannot be undone.",
+      "Deletes <name>{{name}}</name> (<phone>{{phone}}</phone>), their conversations and messages, call recordings and reminders. Their appointments and payments stay as anonymous history. This cannot be undone.",
     deleteUpcoming:
       "This client still has upcoming appointments. After the deletion they stay in the agenda without a name. Cancel or move them first if needed.",
     deleteBackupNote: "Our backups still hold this data until they expire on their own.",

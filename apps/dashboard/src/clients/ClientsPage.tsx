@@ -1,7 +1,7 @@
 import { COLLECTIONS, type AppointmentRecord, type ClientRecord } from "@rdvia/shared";
 import { collection, limit, orderBy, query, Timestamp, where } from "firebase/firestore";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useLoadedBusiness } from "../business/BusinessProvider";
 import { ClientsIcon } from "../components/icons";
 import { Alert, Button, Card, EmptyState, Modal, PageHeader, Spinner, TextField } from "../components/ui";
@@ -256,7 +256,12 @@ function DeleteClientDialog({
           <Alert tone="warning">{t("clients.deleteUpcoming")}</Alert>
         )}
         <p id={introId} className="text-sm">
-          {t("clients.deleteIntro", { name: client.name || t("clients.noName"), phone: client.phone })}
+          {/* The name and the phone keep their own direction: inside Arabic text a "+216 …" number would be scrambled. */}
+          <Trans
+            i18nKey="clients.deleteIntro"
+            values={{ name: client.name || t("clients.noName"), phone: client.phone }}
+            components={{ name: <bdi />, phone: <bdi dir="ltr" /> }}
+          />
         </p>
         <p className="text-xs text-ink-500">{t("clients.deleteBackupNote")}</p>
         <div className="flex justify-end gap-2">

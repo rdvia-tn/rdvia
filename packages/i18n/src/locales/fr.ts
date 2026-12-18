@@ -475,7 +475,7 @@ export const fr: Messages<typeof en> = {
     delete: "Supprimer",
     deleteTitle: "Supprimer ce client ?",
     deleteIntro:
-      "Supprime {{name}} ({{phone}}), ses conversations et messages, ses enregistrements d'appels et ses rappels. Ses rendez-vous et paiements restent comme historique anonyme. Cette action est irréversible.",
+      "Supprime <name>{{name}}</name> (<phone>{{phone}}</phone>), ses conversations et messages, ses enregistrements d'appels et ses rappels. Ses rendez-vous et paiements restent comme historique anonyme. Cette action est irréversible.",
     deleteUpcoming:
       "Ce client a encore des rendez-vous à venir. Après la suppression, ils restent dans l'agenda sans nom. Annulez-les ou déplacez-les d'abord si besoin.",
     deleteBackupNote: "Nos sauvegardes conservent ces données jusqu'à leur expiration automatique.",

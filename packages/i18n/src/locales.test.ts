@@ -25,6 +25,7 @@ function flatten(tree: Tree, prefix = ""): Map<string, string> {
   return out;
 }
 
+const tags = (s: string): string[] => [...s.matchAll(/<\/?(\w+)\s*\/?>/g)].map((m) => m[1] ?? "").sort();
 const placeholders = (s: string): string[] => [...s.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1] ?? "").sort();
 
 const reference = flatten(en);
@@ -38,6 +39,12 @@ describe.each(Object.entries(locales))("%s", (_name, messages) => {
   it("uses the same placeholders as English", () => {
     for (const [key, text] of reference) {
       expect(placeholders(messages.get(key) ?? ""), key).toEqual(placeholders(text));
+    }
+  });
+
+  it("uses the same markup tags as English, so a translation cannot lose the <bdi> that isolates a name or a phone", () => {
+    for (const [key, text] of reference) {
+      expect(tags(messages.get(key) ?? ""), key).toEqual(tags(text));
     }
   });
 
