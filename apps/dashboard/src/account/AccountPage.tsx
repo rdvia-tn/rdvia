@@ -21,9 +21,11 @@ type Shown = ShownError | NonNullable<ReturnType<typeof confirmFailure>>;
 export function AccountPage() {
   const { t } = useTranslation();
   const { state } = useAuth();
-  const { businessId, business, role } = useBusiness();
+  const { businessId, business, role, support } = useBusiness();
   const email = state.status === "signedIn" ? state.user.email : null;
-  const isOwner = Boolean(businessId && business && role === "owner");
+  // A Rdvia operator working in a business they opened (ADR-0022) does not own it: transferring or deleting it stays
+  // with its owner, and the page is then only about the operator's own account.
+  const isOwner = Boolean(businessId && business && role === "owner" && !support);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">

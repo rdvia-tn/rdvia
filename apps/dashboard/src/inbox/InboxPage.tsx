@@ -391,7 +391,9 @@ function MessageBubble({ message: m, timezone, locale }: { message: Message; tim
             ? "rounded-ss-sm bg-white ring-1 ring-ink-200/80"
             : m.sender.type === "ai"
               ? "rounded-se-sm bg-brand-50 ring-1 ring-brand-100"
-              : "rounded-se-sm bg-ink-100",
+              : m.sender.type === "operator"
+                ? "rounded-se-sm bg-sky-50 ring-1 ring-sky-200"
+                : "rounded-se-sm bg-ink-100",
           m.status === "failed" && "ring-2 ring-red-400",
         )}
       >

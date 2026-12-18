@@ -3,7 +3,7 @@ import type { Timestamp } from "firebase/firestore";
 import { depositLine } from "./agenda/PaymentDetails";
 import { rolesFromClaims } from "./auth/AuthProvider";
 import { authErrorKey } from "./auth/LoginPage";
-import { pickBusiness, type Service, type Staff } from "./business/BusinessProvider";
+import { parseSupport, pickBusiness, type Service, type Staff } from "./business/BusinessProvider";
 import { canBook, firstOpenStep } from "./onboarding/OnboardingPage";
 import { draftFrom, parseDraft } from "./settings/ServicesEditor";
 
@@ -21,6 +21,28 @@ describe("roles from custom claims", () => {
     expect(pickBusiness({ b: "owner", a: "staff" }, "b")).toBe("b");
     expect(pickBusiness({ b: "owner", a: "staff" }, "gone")).toBe("a");
     expect(pickBusiness({}, null)).toBeNull();
+  });
+});
+
+describe("support session kept in the tab (ADR-0022)", () => {
+  const now = 1_800_000_000_000;
+  const session = { uid: "op1", businessId: "b1", expiresAt: now + 60_000 };
+
+  it("is read back while it lasts", () => {
+    expect(parseSupport(JSON.stringify(session), now)).toEqual(session);
+    expect(parseSupport(JSON.stringify({ ...session, extra: true }), now)).toEqual(session);
+  });
+  it("is dropped once over", () => {
+    expect(parseSupport(JSON.stringify(session), now + 60_000)).toBeNull();
+  });
+  it("is dropped when missing or damaged", () => {
+    expect(parseSupport(null, now)).toBeNull();
+    expect(parseSupport("", now)).toBeNull();
+    expect(parseSupport("{not json", now)).toBeNull();
+    expect(parseSupport("null", now)).toBeNull();
+    expect(parseSupport(JSON.stringify({ ...session, uid: 1 }), now)).toBeNull();
+    expect(parseSupport(JSON.stringify({ ...session, businessId: undefined }), now)).toBeNull();
+    expect(parseSupport(JSON.stringify({ ...session, expiresAt: "later" }), now)).toBeNull();
   });
 });
 

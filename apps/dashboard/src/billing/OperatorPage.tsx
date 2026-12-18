@@ -6,9 +6,12 @@ import {
   type BillingPaymentMethod,
   type CommandResults,
   type InvoiceView,
+  type OperatorBusinessView,
 } from "@rdvia/shared";
-import { useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import { useBusiness } from "../business/BusinessProvider";
 import { StoreIcon } from "../components/icons";
 import {
   Alert,
@@ -26,18 +29,29 @@ import {
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { formatMillimes } from "../lib/money";
+import { Businesses } from "../operator/Businesses";
+import { businessNames } from "../operator/logic";
+import { Users } from "../operator/Users";
 import { AccountRequests } from "./AccountRequests";
 import { formatDate } from "./logic";
 
 type View = CommandResults["billing.get"];
 
 /**
- * Operator billing page (Rdvia operators only, ADR-0015): open a business by id, record a payment received outside
- * Rdvia, cancel an invoice, extend the trial. Operators are not members: everything goes through the `api` callable,
- * which checks `platformAdmins` again.
+ * Operator page (Rdvia operators only). Account requests (ADR-0019); every business and every account, and "Open" to
+ * work in a business like its owner for an hour (support access, ADR-0022); billing of a business (ADR-0015): record
+ * a payment received outside Rdvia, cancel an invoice, extend the trial. Operators are not members: everything goes
+ * through the `api` callable, which checks `platformAdmins` again.
  */
 export function OperatorPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { enterSupport } = useBusiness();
+  const [list, setList] = useState<{ businesses: OperatorBusinessView[]; truncated: boolean } | null>(null);
+  const [listError, setListError] = useState<ShownError | null>(null);
+  const [listBusy, setListBusy] = useState(false);
+  const names = useMemo(() => businessNames(list?.businesses ?? []), [list]);
+  const billingRef = useRef<HTMLDivElement>(null);
   const [businessId, setBusinessId] = useState("");
   const [view, setView] = useState<{ id: string; data: View } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,10 +78,7 @@ export function OperatorPage() {
     setView({ id, data: await run({ type: "billing.get", businessId: id }) });
   }
 
-  function open(e: SyntheticEvent) {
-    e.preventDefault();
-    const id = businessId.trim();
-    if (!id) return;
+  function showBilling(id: string) {
     setView(null);
     void act(async () => {
       await fetchView(id);
@@ -75,32 +86,96 @@ export function OperatorPage() {
     });
   }
 
+  function open(e: SyntheticEvent) {
+    e.preventDefault();
+    const id = businessId.trim();
+    if (id) showBilling(id);
+  }
+
+  const loadList = useCallback(async () => {
+    setListBusy(true);
+    setListError(null);
+    try {
+      setList(await run({ type: "operator.listBusinesses" }));
+    } catch (err) {
+      setListError(describeError(err));
+    } finally {
+      setListBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    run({ type: "operator.listBusinesses" }).then(
+      (res) => {
+        if (live) setList(res);
+      },
+      (err: unknown) => {
+        if (live) setListError(describeError(err));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  /** Support access (ADR-0022): the server opens the business for an hour, then the dashboard shows it. */
+  async function openBusiness(b: OperatorBusinessView) {
+    if (!window.confirm(t("support.businesses.openConfirm", { name: b.name }))) return;
+    setListBusy(true);
+    setListError(null);
+    try {
+      const res = await run({ type: "support.open", businessId: b.businessId });
+      enterSupport(b.businessId, Date.parse(res.expiresAt));
+      void navigate("/agenda");
+    } catch (err) {
+      setListError(describeError(err));
+      setListBusy(false);
+    }
+  }
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <PageHeader title={t("billing.operator.title")} description={t("billing.operator.intro")} />
       <AccountRequests />
-      <Card>
-        <CardHeader
-          icon={<StoreIcon className="size-4.5" />}
-          title={t("billing.operator.openTitle")}
-          hint={t("billing.operator.openHint")}
-        />
-        <form onSubmit={open} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-64 flex-1">
-            <TextField
-              label={t("billing.operator.businessId")}
-              value={businessId}
-              required
-              onChange={(e) => {
-                setBusinessId(e.target.value);
-              }}
-            />
-          </div>
-          <Button type="submit" variant="primary" disabled={busy}>
-            {t("billing.operator.load")}
-          </Button>
-        </form>
-      </Card>
+      <Businesses
+        businesses={list?.businesses ?? null}
+        truncated={list?.truncated ?? false}
+        error={listError}
+        busy={listBusy}
+        onRefresh={() => void loadList()}
+        onOpen={(b) => void openBusiness(b)}
+        onBilling={(b) => {
+          setBusinessId(b.businessId);
+          showBilling(b.businessId);
+          billingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
+      <Users businessNames={names} />
+      <div ref={billingRef} className="scroll-mt-20">
+        <Card>
+          <CardHeader
+            icon={<StoreIcon className="size-4.5" />}
+            title={t("billing.operator.openTitle")}
+            hint={t("billing.operator.openHint")}
+          />
+          <form onSubmit={open} className="flex flex-wrap items-end gap-3">
+            <div className="min-w-64 flex-1">
+              <TextField
+                label={t("billing.operator.businessId")}
+                value={businessId}
+                required
+                onChange={(e) => {
+                  setBusinessId(e.target.value);
+                }}
+              />
+            </div>
+            <Button type="submit" variant="primary" disabled={busy}>
+              {t("billing.operator.load")}
+            </Button>
+          </form>
+        </Card>
+      </div>
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
       {busy && !view && <Spinner />}
