@@ -14,3 +14,6 @@ firebase.dev.json
 # Python worker: ruff formats it; uv owns its lockfile.
 services/voice/.venv/
 services/voice/uv.lock
+
+# Agent skills: vendored third-party copies, hash-pinned in skills-lock.json.
+.claude/skills/

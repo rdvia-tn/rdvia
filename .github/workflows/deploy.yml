@@ -1,12 +1,13 @@
 # Deploy the platform to staging (every push to main) or production (manual run from main), then smoke-test it
 # (ADR-0013). Each run deploys, to one project: Cloud Functions, Firestore rules and indexes, Storage rules (when
-# DEPLOY_STORAGE_RULES is "true") and the dashboard (when DASHBOARD_SITE is set). Does nothing until configured:
+# DEPLOY_STORAGE_RULES is "true") and the Hosting site (when HOSTING_SITE is set): the landing page at / and the owner
+# app at /app/, one address (ADR-0018). Does nothing until configured:
 # - staging: repository variable FUNCTIONS_STAGING_PROJECT_ID;
 # - production: repository variable FUNCTIONS_PROD_PROJECT_ID (Actions → Deploy → Run workflow → production).
 # Authentication is workload identity federation (ADR-0014): no service-account key. Repository variable
 # GCP_WIF_PROVIDER (shared with terraform.yml); each GitHub environment (`staging`, `production`) holds the variable
-# GCP_DEPLOY_SA (deploy service account email) and the variables DASHBOARD_SITE, DEPLOY_STORAGE_RULES and VITE_*
-# (dashboard build config, public). Give `production` required reviewers. Setup and IAM roles: infra/README.md →
+# GCP_DEPLOY_SA (deploy service account email) and the variables HOSTING_SITE, DEPLOY_STORAGE_RULES and VITE_*
+# (app build config, public). Give `production` required reviewers. Setup and IAM roles: infra/README.md →
 # "Deploy pipeline".
 name: Deploy
 
@@ -45,7 +46,7 @@ jobs:
     environment: ${{ github.event.inputs.target || 'staging' }}
     env:
       PROJECT_ID: ${{ github.event.inputs.target == 'production' && vars.FUNCTIONS_PROD_PROJECT_ID || vars.FUNCTIONS_STAGING_PROJECT_ID }}
-      DASHBOARD_SITE: ${{ vars.DASHBOARD_SITE }}
+      HOSTING_SITE: ${{ vars.HOSTING_SITE }}
       DEPLOY_STORAGE_RULES: ${{ vars.DEPLOY_STORAGE_RULES }}
     steps:
       - uses: actions/checkout@v7
@@ -65,8 +66,8 @@ jobs:
           }
       - name: Build the functions and the packages they bundle
         run: pnpm turbo run build --filter=@rdvia/functions...
-      - name: Build the dashboard
-        if: env.DASHBOARD_SITE != ''
+      - name: Build the app
+        if: env.HOSTING_SITE != ''
         env:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
@@ -81,6 +82,11 @@ jobs:
             exit 1
           }
           pnpm turbo run build --filter=@rdvia/dashboard
+      - name: Put the app in the site at /app/, stamp the landing page's asset versions
+        if: env.HOSTING_SITE != ''
+        run: |
+          node infra/scripts/assemble-site.mjs
+          sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       - name: Check the deploy identity
         env:
           GCP_DEPLOY_SA: ${{ vars.GCP_DEPLOY_SA }}
@@ -102,10 +108,10 @@ jobs:
           firebase() { pnpm --filter @rdvia/infra exec firebase "$@"; }
           only="functions,firestore:rules,firestore:indexes"
           if [ "$DEPLOY_STORAGE_RULES" = "true" ]; then only="$only,storage"; fi
-          if [ -n "$DASHBOARD_SITE" ]; then
-            # Maps the `dashboard` target of firebase.json to this project's site for this run only.
-            firebase target:apply hosting dashboard "$DASHBOARD_SITE" --project "$PROJECT_ID"
-            only="$only,hosting:dashboard"
+          if [ -n "$HOSTING_SITE" ]; then
+            # Maps the `landing` target of firebase.json (landing page + app) to this project's site for this run only.
+            firebase target:apply hosting landing "$HOSTING_SITE" --project "$PROJECT_ID"
+            only="$only,hosting:landing"
           fi
           echo "Deploying $only to $PROJECT_ID"
           firebase deploy --only "$only" --project "$PROJECT_ID" --non-interactive
@@ -113,7 +119,7 @@ jobs:
       - name: Smoke tests
         run: |
           args=(--project "$PROJECT_ID")
-          if [ -n "$DASHBOARD_SITE" ]; then args+=(--dashboard "https://$DASHBOARD_SITE.web.app/"); fi
+          if [ -n "$HOSTING_SITE" ]; then args+=(--dashboard "https://$HOSTING_SITE.web.app/app/"); fi
           # New functions can take a moment to answer after the deploy returns.
           for attempt in 1 2 3; do
             if node infra/scripts/smoke.mjs "${args[@]}" | tee smoke.txt; then break; fi

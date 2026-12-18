@@ -4,17 +4,19 @@ import { useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Card, SelectField, Spinner, TextField } from "../components/ui";
+import { RefreshIcon, StoreIcon, TrashIcon } from "../components/icons";
+import { Alert, Button, Card, PageHeader, SelectField, Spinner, TextField, cx } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery } from "../lib/live";
-import { isWrongPassword, nameMatches } from "./logic";
+import { confirmFailure, hasPassword, nameMatches } from "./logic";
 
-type Shown = ShownError | "wrongPassword";
+type Shown = ShownError | NonNullable<ReturnType<typeof confirmFailure>>;
 
 /**
  * Account page (every member): delete my account; for the owner, transfer or delete the business (ADR-0014). Each
- * action asks for the password again: the server only accepts a sign-in from the last few minutes.
+ * action asks for the password again: the server only accepts a sign-in from the last few minutes. An account
+ * created with Google has no password and signs in with Google again instead (ADR-0017).
  */
 export function AccountPage() {
   const { t } = useTranslation();
@@ -24,9 +26,8 @@ export function AccountPage() {
   const isOwner = Boolean(businessId && business && role === "owner");
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("account.title")}</h1>
-      {email && <p className="text-sm text-slate-600">{t("account.signedInAs", { email })}</p>}
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <PageHeader title={t("account.title")} description={email ? t("account.signedInAs", { email }) : undefined} />
       {isOwner && businessId && business && (
         <>
           <TransferCard businessId={businessId} businessName={business.name} />
@@ -38,35 +39,51 @@ export function AccountPage() {
   );
 }
 
-/** Confirm the password, run the action, and turn failures into a message. */
+/** True when the signed-in account has a password to ask for; otherwise the confirmation goes through Google. */
+function useNeedsPassword(): boolean {
+  const { state } = useAuth();
+  return state.status === "signedIn" && hasPassword(state.user);
+}
+
+/** Confirm the password (or with Google), run the action, and turn failures into a message. */
 function useConfirmedAction() {
-  const { confirmPassword } = useAuth();
+  const { confirmPassword, confirmWithGoogle } = useAuth();
+  const needsPassword = useNeedsPassword();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Shown | null>(null);
   async function act(password: string, fn: () => Promise<void>) {
     setBusy(true);
     setError(null);
     try {
-      await confirmPassword(password);
+      if (needsPassword) await confirmPassword(password);
+      else if (!(await confirmWithGoogle())) return; // Google window closed: nothing is done
       await fn();
     } catch (err) {
-      setError(isWrongPassword(err) ? "wrongPassword" : describeError(err));
+      setError(confirmFailure(err) ?? describeError(err));
     } finally {
       setBusy(false);
     }
   }
-  return { busy, error, act };
+  return { busy, error, act, needsPassword };
 }
 
 function ErrorAlert({ error }: { error: Shown | null }) {
   const { t } = useTranslation();
+  const { state } = useAuth();
   if (!error) return null;
   if (error === "wrongPassword") return <Alert>{t("account.wrongPassword")}</Alert>;
+  if (error === "popupBlocked") return <Alert>{t("auth.errors.popupBlocked")}</Alert>;
+  if (error === "wrongGoogleAccount") {
+    const email = state.status === "signedIn" ? (state.user.email ?? "") : "";
+    return <Alert>{t("account.wrongGoogleAccount", { email })}</Alert>;
+  }
   return <Alert reference={error.ref}>{t(error.key)}</Alert>;
 }
 
 function PasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useTranslation();
+  const needsPassword = useNeedsPassword();
+  if (!needsPassword) return <p className="text-sm text-ink-500">{t("account.googleConfirm")}</p>;
   return (
     <TextField
       label={t("account.password")}
@@ -82,11 +99,36 @@ function PasswordField({ value, onChange }: { value: string; onChange: (v: strin
   );
 }
 
-function ActionCard({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
+function ActionCard({
+  icon,
+  title,
+  intro,
+  danger = false,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  intro: ReactNode;
+  danger?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <Card>
-      <h2 className="mb-1 font-semibold">{title}</h2>
-      <p className="mb-4 text-sm text-slate-600">{intro}</p>
+    <Card tone={danger ? "danger" : "default"}>
+      <div className="mb-4 flex items-start gap-3">
+        <span
+          aria-hidden
+          className={cx(
+            "grid size-10 shrink-0 place-items-center rounded-xl",
+            danger ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand",
+          )}
+        >
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-medium text-ink-900">{title}</h2>
+          <p className="mt-0.5 text-sm text-ink-500">{intro}</p>
+        </div>
+      </div>
       {children}
     </Card>
   );
@@ -104,7 +146,7 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
   const staff = (members.data ?? []).filter((m) => m.role === "staff");
   const [uid, setUid] = useState("");
   const [password, setPassword] = useState("");
-  const { busy, error, act } = useConfirmedAction();
+  const { busy, error, act, needsPassword } = useConfirmedAction();
   const target = staff.find((m) => m.id === uid);
 
   function submit(e: SyntheticEvent) {
@@ -119,11 +161,15 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
   }
 
   return (
-    <ActionCard title={t("account.transferTitle")} intro={t("account.transferIntro")}>
+    <ActionCard
+      icon={<RefreshIcon className="size-5" />}
+      title={t("account.transferTitle")}
+      intro={t("account.transferIntro")}
+    >
       {members.data === undefined ? (
         <Spinner />
       ) : staff.length === 0 ? (
-        <p className="text-sm text-slate-600">{t("account.transferNone")}</p>
+        <Alert tone="info">{t("account.transferNone")}</Alert>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <ErrorAlert error={error} />
@@ -144,7 +190,7 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
           </SelectField>
           <PasswordField value={password} onChange={setPassword} />
           <div>
-            <Button type="submit" variant="primary" disabled={busy || !target || !password}>
+            <Button type="submit" variant="primary" disabled={busy || !target || (needsPassword && !password)}>
               {t("account.transferButton")}
             </Button>
           </div>
@@ -159,7 +205,7 @@ function DeleteBusinessCard({ businessId, businessName }: { businessId: string; 
   const { refreshRoles } = useAuth();
   const [typed, setTyped] = useState("");
   const [password, setPassword] = useState("");
-  const { busy, error, act } = useConfirmedAction();
+  const { busy, error, act, needsPassword } = useConfirmedAction();
 
   function submit(e: SyntheticEvent) {
     e.preventDefault();
@@ -171,6 +217,8 @@ function DeleteBusinessCard({ businessId, businessName }: { businessId: string; 
 
   return (
     <ActionCard
+      danger
+      icon={<StoreIcon className="size-5" />}
       title={t("account.deleteBusinessTitle")}
       intro={t("account.deleteBusinessIntro", { business: businessName })}
     >
@@ -188,7 +236,11 @@ function DeleteBusinessCard({ businessId, businessName }: { businessId: string; 
         />
         <PasswordField value={password} onChange={setPassword} />
         <div>
-          <Button type="submit" variant="danger" disabled={busy || !password || !nameMatches(typed, businessName)}>
+          <Button
+            type="submit"
+            variant="danger"
+            disabled={busy || (needsPassword && !password) || !nameMatches(typed, businessName)}
+          >
             {t("account.deleteBusinessButton")}
           </Button>
         </div>
@@ -201,7 +253,7 @@ function DeleteAccountCard({ ownsBusiness }: { ownsBusiness: boolean }) {
   const { t } = useTranslation();
   const { signOut } = useAuth();
   const [password, setPassword] = useState("");
-  const { busy, error, act } = useConfirmedAction();
+  const { busy, error, act, needsPassword } = useConfirmedAction();
 
   function submit(e: SyntheticEvent) {
     e.preventDefault();
@@ -214,15 +266,20 @@ function DeleteAccountCard({ ownsBusiness }: { ownsBusiness: boolean }) {
   }
 
   return (
-    <ActionCard title={t("account.deleteAccountTitle")} intro={t("account.deleteAccountIntro")}>
+    <ActionCard
+      danger
+      icon={<TrashIcon className="size-5" />}
+      title={t("account.deleteAccountTitle")}
+      intro={t("account.deleteAccountIntro")}
+    >
       {ownsBusiness ? (
-        <p className="text-sm font-medium text-slate-800">{t("account.deleteAccountOwner")}</p>
+        <Alert tone="info">{t("account.deleteAccountOwner")}</Alert>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <ErrorAlert error={error} />
           <PasswordField value={password} onChange={setPassword} />
           <div>
-            <Button type="submit" variant="danger" disabled={busy || !password}>
+            <Button type="submit" variant="danger" disabled={busy || (needsPassword && !password)}>
               {t("account.deleteAccountButton")}
             </Button>
           </div>

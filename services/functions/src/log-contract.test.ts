@@ -3,9 +3,11 @@
 // still logged somewhere in the functions.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const SRC = new URL(".", import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: on Windows the pathname is "/C:/..." and readdirSync cannot open it.
+const SRC = fileURLToPath(new URL(".", import.meta.url));
 const METRICS_TF = new URL("../../../infra/terraform/metrics.tf", import.meta.url);
 
 function sources(dir: string): string[] {

@@ -20,6 +20,8 @@ export const HANDOFF_REASONS = [
   "payment_link_not_sent",
   /** A WhatsApp call nobody answered (calls off, worker busy or failing, caller hung up first): call back. */
   "missed_call",
+  /** The subscription is suspended (unpaid past the grace period): the AI did not answer (ADR-0015). */
+  "ai_paused",
   "error",
 ] as const;
 export type HandoffReason = (typeof HANDOFF_REASONS)[number];

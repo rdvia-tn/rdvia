@@ -1,6 +1,6 @@
 # @rdvia/dashboard
 
-Owner dashboard: email/password sign-in, onboarding (business profile → services → staff → opening hours), the agenda (day view per staff member, week view per day), the WhatsApp inbox with handoff (`/inbox`), team invitations (`/team`, owner; accepted at `/join`) and closures / special hours on the hours page. React 19 + Vite + Tailwind 4, translations from `@rdvia/i18n` (en, fr, ar with right-to-left layout).
+Owner dashboard: sign-in with email and password or with Google, onboarding (business profile → services → staff → opening hours), the agenda (day view per staff member, week view per day), the WhatsApp inbox with handoff (`/inbox`), team invitations (`/team`, owner; accepted at `/join`), closures / special hours on the hours page and the profile page (`/profile`: name, password, language; the name and the password are changed in Firebase Auth from the browser). React 19 + Vite + Tailwind 4, translations from `@rdvia/i18n` (en, fr, ar with right-to-left layout).
 
 ## Run
 
@@ -10,11 +10,32 @@ From the repo root:
 pnpm dev
 ```
 
-- Dashboard (Vite, hot reload): http://127.0.0.1:5173
+- Dashboard (Vite, hot reload): http://127.0.0.1:5173/app/
 - Emulator UI: http://127.0.0.1:4000 (accounts, Firestore data, function logs)
-- Built dashboard on the Hosting emulator, with the production CSP: `pnpm --filter @rdvia/dashboard build:emulator`, then http://127.0.0.1:5005
+- Demo data: `pnpm --filter @rdvia/infra billing-demo && pnpm --filter @rdvia/infra demo-data`, then sign in as `owner@example.test` / `secret123`. You get a clinic with 3 staff members, today's appointments and WhatsApp conversations in French, Arabic and English, with made-up names and numbers.
+- Built dashboard on the Hosting emulator, with the production CSP: `pnpm --filter @rdvia/dashboard build:emulator && pnpm --filter @rdvia/infra assemble-site`, then http://127.0.0.1:5000/app/
+- Deployed test site (ADR-0016): https://rdvia-b824f.web.app/app/ from `main`, and a preview URL on each pull request (add `/app/`). The app is served under `/app/` of the landing page's site (ADR-0018): `base` in `vite.config.ts`, read through `src/lib/base.ts`. Setup and backend deploys: [`docs/runbooks/test-environment.md`](../../docs/runbooks/test-environment.md)
 
-`pnpm dev` uses `.env.emulator` (demo project, no real keys). For a real Firebase project see `.env.example`.
+`pnpm dev` uses `.env.emulator` (demo project, no real keys). A production build (`pnpm --filter @rdvia/dashboard build`) reads the `VITE_*` variables: in CI from GitHub repository variables, locally from a git-ignored `.env.production` copied from `.env.example`.
+
+## Sign-in
+
+Email and password, or "Continue with Google" in a pop-up window (ADR-0017). On the emulators the Google window is the Auth emulator's stand-in: add a made-up account and continue.
+
+On a real project, Google needs two settings in the Firebase console → Authentication:
+
+1. Sign-in method → **Google** → Enable.
+2. Settings → Authorized domains: the dashboard's domain (`<site>.web.app`) is listed. A PR preview URL is a different domain: to try Google there, add that preview domain too, or test Google on the live site.
+
+When Google sign-in fails for a reason the page does not know, it shows a reference:
+
+| Reference                    | Meaning                                            | Fix                                                                                      |
+| ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `auth/operation-not-allowed` | Google is not enabled in the project               | step 1                                                                                   |
+| `auth/unauthorized-domain`   | this site is not under Authorized domains          | step 2                                                                                   |
+| `auth/internal-error`        | Google's script (`apis.google.com`) could not load | check `script-src` in the site's CSP (`firebase.json`), then ad blockers and the network |
+
+An account created with Google has no password. On the Account page it confirms deleting or transferring by signing in with Google again. The mobile app signs in with email and password only.
 
 ## How it talks to Firebase
 
@@ -23,6 +44,16 @@ pnpm dev
 - After creating a business or accepting an invitation, the ID token is refreshed so the new role claim reaches the rules.
 - Inbox replies go through `conversation.reply`; the UI explains the 24-hour window (`src/inbox/logic.ts`) but the server decides.
 - Invitation links carry the secret token in the URL fragment (`/join#b=…&i=…&t=…`), which browsers never send to the server.
+
+## Design
+
+One look for every page, shared with the landing page: teal accent on grey neutrals, IBM Plex Sans (IBM Plex Sans Arabic in Arabic) at regular and medium weights, IBM Plex Mono for clock times. Flat surfaces: white cards with a hairline border, a light side menu, no gradients, glows or textures. Fonts are self-hosted (`@fontsource`), so no request leaves the site. The landing page sets its own colours in `apps/landing/style.css` (warm paper behind the content); the dashboard keeps its surfaces neutral.
+
+- **Tokens** (`src/app.css`, Tailwind `@theme`): `brand-50…900` (teal), `ink-50…950` (warm grey, for text and borders; `ink-400` is the lightest text colour that passes 4.5:1 on white), `paper` and `night` (the sign-in page's brand panel and chat), shadows (`shadow-card`, `shadow-lift`, `shadow-pop`) and the animations (`animate-fade-up`, `animate-fade-in`, `animate-pop`, `animate-drawer`…). Use `ink-*`, not `slate-*`.
+- **Components** (`src/components/ui.tsx`): `Button`, `IconButton`, `Segmented`, `TextField`, `SelectField`, `Switch`, `Card`, `CardHeader`, `PageHeader`, `Alert`, `Badge`, `Avatar`, `EmptyState`, `Modal`, `Spinner`, `Skeleton`. Icons are in `src/components/icons.tsx`. A new page starts with `PageHeader` and puts its content in `Card`s.
+- **Shell** (`src/Layout.tsx`): a side menu on wide screens, the same menu in a drawer on small ones. To add a page to the menu, add one line to `GROUPS`.
+- **Motion**: entrances and dialogs only, always behind `motion-safe:`; people who ask for reduced motion get none. Nothing pulses or loops: a status is shown by its colour and its words.
+- **Empty lists** use `EmptyState`: what goes here, and how to start. Messages use `Alert` (`tone`: error, warning, success, info).
 
 ## Conventions
 
