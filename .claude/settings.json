@@ -13,5 +13,17 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "egm": {
+      "source": {
+        "source": "github",
+        "repo": "google/elephant-goldfish-model",
+        "ref": "fcbf336a6b536f6ccd856970128ccb176b249594"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "egm@egm": true
   }
 }
