@@ -22,3 +22,7 @@ export const exportFileName = (clientId: string, date: Date): string =>
 
 /** The export as pretty-printed JSON, ready to save. */
 export const exportJson = (data: unknown): string => JSON.stringify(data, null, 2);
+
+/** True when any of these appointments still occupies the calendar (confirmed, or waiting for its deposit). */
+export const hasActiveAppointment = (appointments: readonly { status: string }[]): boolean =>
+  appointments.some((a) => a.status === "confirmed" || a.status === "pending_deposit");

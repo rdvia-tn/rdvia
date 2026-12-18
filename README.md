@@ -2,7 +2,7 @@
 
 AI receptionist for clinics, dentists, beauty salons, garages and gyms in Tunisia: answers WhatsApp messages and phone calls 24/7, books appointments, sends reminders, collects deposits and reduces no-shows.
 
-This is the monorepo for the whole platform. Live today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built and tested locally (Phases 1-7, not deployed yet): the owner dashboard (agenda, inbox, team, reminder, deposit and call settings), the Cloud Functions command API, the scheduling engine, the WhatsApp webhook with its task queue, the AI receptionist agent, WhatsApp reminders, deposits through Flouci, WhatsApp voice calls answered by a self-hosted Pipecat worker, and the Expo mobile app for owners and staff with push notifications. Phase 6 adds production readiness: Terraform for monitoring, SLOs, alerts, Firestore backups and retention, a staging-first deploy pipeline with smoke tests, rate limiting, runbooks and a privacy register. Phase 7 prepares the pilot: self-service account and business deletion, ownership transfer, a reminder SLO that counts late reminders, deploys through workload identity federation, and a pilot onboarding kit (WhatsApp templates, readiness check, [runbook](docs/runbooks/pilot-onboarding.md)) (see [docs/architecture.md](docs/architecture.md)).
+This is the monorepo for the whole platform. Live today: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built and tested locally (Phases 1-7, not deployed yet): the owner dashboard (agenda, inbox, team, reminder, deposit and call settings), the Cloud Functions command API, the scheduling engine, the WhatsApp webhook with its task queue, the AI receptionist agent, WhatsApp reminders, deposits through Flouci, WhatsApp voice calls answered by a self-hosted Pipecat worker, and the Expo mobile app for owners and staff with push notifications. Phase 6 adds production readiness: Terraform for monitoring, SLOs, alerts, Firestore backups and retention, a staging-first deploy pipeline with smoke tests, rate limiting, runbooks and a privacy register. Phase 7 prepares the pilot: self-service account and business deletion, ownership transfer, a reminder SLO that counts late reminders, deploys through workload identity federation, and a pilot onboarding kit (WhatsApp templates, readiness check, [runbook](docs/runbooks/pilot-onboarding.md)). Phase 8 adds billing: three plans, a 14-day free trial, monthly invoices paid online through Flouci or by bank transfer, cash or cheque recorded by Rdvia operators ([billing payments runbook](docs/runbooks/billing-payments.md)), and the assistant paused after a 7-day grace period (see [docs/architecture.md](docs/architecture.md)). Until the staging project exists, the dashboard is also deployed to the production project for testing (`docs/adr/0016-interim-test-environment.md`, `docs/runbooks/test-environment.md`), at `/app/` of the landing page's address (`docs/adr/0018-one-address.md`).
 
 ## Layout
 
@@ -86,7 +86,7 @@ pnpm install
 pnpm dev
 ```
 
-Dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000. Stop it, then:
+Dashboard http://127.0.0.1:5173/app/, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000. Stop it, then:
 
 ```bash
 pnpm test
@@ -110,19 +110,19 @@ When both pass, comment on the team setup issue with your OS and the version che
 pnpm install
 ```
 
-| Command                                              | What                                                                                                                                                                                                             |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                           | Emulators (incl. Cloud Tasks) + functions watcher + dashboard + mock WhatsApp Graph API, Flouci and Expo Push: dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000 |
-| `pnpm test`                                          | All tests (Vitest per package, functions integration and Firestore rules on the emulators)                                                                                                                       |
+| Command                                              | What                                                                                                                                                                                                                  |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                           | Emulators (incl. Cloud Tasks) + functions watcher + dashboard + mock WhatsApp Graph API, Flouci and Expo Push: dashboard http://127.0.0.1:5173/app/, landing http://127.0.0.1:5000, Emulator UI http://127.0.0.1:4000 |
+| `pnpm test`                                          | All tests (Vitest per package, functions integration and Firestore rules on the emulators)                                                                                                                            |
 | `pnpm --filter @rdvia/e2e e2e`                       | Dashboard smoke flows in a browser on the emulators (Playwright, `apps/e2e`; CI runs them on every PR)                                                                                                           |
-| `pnpm test:rules`                                    | Firestore rules tests only                                                                                                                                                                                       |
-| `pnpm lint`                                          | ESLint                                                                                                                                                                                                           |
-| `pnpm typecheck`                                     | `tsc --noEmit` per TS package                                                                                                                                                                                    |
-| `pnpm check`                                         | Landing checks (JS syntax, htmlhint, i18n keys) + infra script syntax                                                                                                                                            |
-| `pnpm build`                                         | Build packages, the functions bundle, the dashboard and the mobile bundles                                                                                                                                       |
-| `pnpm format` / `pnpm format:check`                  | Prettier                                                                                                                                                                                                         |
-| `pnpm export out.csv`                                | Export waitlist sign-ups (see `infra/README.md`)                                                                                                                                                                 |
-| `pnpm --filter @rdvia/infra smoke -- --project <id>` | Read-only smoke tests of a deployed environment                                                                                                                                                                  |
+| `pnpm test:rules`                                    | Firestore rules tests only                                                                                                                                                                                            |
+| `pnpm lint`                                          | ESLint                                                                                                                                                                                                                |
+| `pnpm typecheck`                                     | `tsc --noEmit` per TS package                                                                                                                                                                                         |
+| `pnpm check`                                         | Landing checks (JS syntax, htmlhint, i18n keys) + infra script syntax                                                                                                                                                 |
+| `pnpm build`                                         | Build packages, the functions bundle, the dashboard and the mobile bundles                                                                                                                                            |
+| `pnpm format` / `pnpm format:check`                  | Prettier                                                                                                                                                                                                              |
+| `pnpm export out.csv`                                | Export waitlist sign-ups (see `infra/README.md`)                                                                                                                                                                      |
+| `pnpm --filter @rdvia/infra smoke -- --project <id>` | Read-only smoke tests of a deployed environment                                                                                                                                                                       |
 
 Run one package: `pnpm --filter @rdvia/shared test`. The mobile app runs on a phone or emulator through a development build: `pnpm --filter @rdvia/mobile dev` (apps/mobile/README.md). The voice worker's `lint`, `typecheck` and `test` run through uv (`pnpm --filter @rdvia/voice test`).
 
@@ -143,7 +143,7 @@ Deploy settings, service account roles and secrets: [infra/README.md](infra/READ
 ## Docs
 
 - [Architecture](docs/architecture.md): context diagram, data model, SLOs, environments
-- [ADRs](docs/adr/): tooling, Firebase backend, provider interfaces, functions runtime and command API, data model and tenancy, WhatsApp messaging pipeline, receptionist agent, reminders, deposits, voice calls, mobile app and push, production readiness
+- [ADRs](docs/adr/): tooling, Firebase backend, provider interfaces, functions runtime and command API, data model and tenancy, WhatsApp messaging pipeline, receptionist agent, reminders, deposits, voice calls, mobile app and push, production readiness, pilot launch, billing
 - [Runbooks](docs/runbooks/): restoring Firestore data, responding to alerts
 - [Privacy processing register](docs/privacy/processing-register.md) (draft, for legal review)
 - [CLAUDE.md](CLAUDE.md): conventions for contributors and AI agents

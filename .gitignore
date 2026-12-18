@@ -8,11 +8,16 @@ firebase.dev.json
 .turbo/
 dist/
 coverage/
+# The built owner app, copied in for Hosting (infra/scripts/assemble-site.mjs, ADR-0018)
+apps/landing/app/
 *.tsbuildinfo
 
-# Local env overrides (real project config, never committed)
-.env.local
-.env.*.local
+# Env files with real values, never committed. Matches in every folder; .env.example stays tracked, and the
+# committed per-mode/per-project files (.env.emulator, services/functions/.env.<projectId>) are not matched.
+.env
+.env.production
+.env*.local
+!.env.example
 # Functions emulator secrets (services/functions/.secret.local.example has the dev placeholders)
 .secret.local
 
@@ -26,3 +31,7 @@ __pycache__/
 
 # google-github-actions/auth credentials (CI only)
 gha-creds-*.json
+
+# Local reports of /review-pr and /review-backlog (.claude/commands); never committed
+/review.md
+/backlog.md

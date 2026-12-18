@@ -9,6 +9,9 @@ import { createHmac, randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
 
 const { values, positionals } = parseArgs({
+  // `pnpm --filter … <script> -- --flag` hands the "--" over as written (pnpm 10), and parseArgs would then read
+  // every flag after it as a positional argument.
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
   allowPositionals: true,
   options: {
     number: { type: "string" },

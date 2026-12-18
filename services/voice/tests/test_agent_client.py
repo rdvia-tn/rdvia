@@ -1,3 +1,5 @@
+import time
+from collections.abc import Callable
 from typing import Any
 
 import aiohttp
@@ -8,8 +10,12 @@ from rdvia_voice.agent_client import AgentError, VoiceAgentClient
 from .fakes import SECRET, FakeVoiceAgent, session_payload
 
 
-def client(http: aiohttp.ClientSession, agent: FakeVoiceAgent) -> VoiceAgentClient:
-    return VoiceAgentClient(http, agent.url + "/voiceAgent", SECRET, backoff_s=0.01)
+def client(
+    http: aiohttp.ClientSession, agent: FakeVoiceAgent, now_ms: Callable[[], int] | None = None
+) -> VoiceAgentClient:
+    if now_ms is None:
+        return VoiceAgentClient(http, agent.url + "/voiceAgent", SECRET, backoff_s=0.01)
+    return VoiceAgentClient(http, agent.url + "/voiceAgent", SECRET, now_ms=now_ms, backoff_s=0.01)
 
 
 async def test_session_turn_and_end_are_signed_and_parsed() -> None:
@@ -49,6 +55,19 @@ async def test_retries_server_errors_and_turns_in_progress_with_the_same_seq() -
             reply = await client(http, agent).turn("call1", 3, "Bonjour")
         assert reply.text == "Oui"
         assert [r["seq"] for r in agent.requests] == [3, 3, 3]
+    finally:
+        await agent.stop()
+
+
+async def test_retries_inside_the_same_second_are_signed_anew_so_they_are_not_replays() -> None:
+    frozen = int(time.time() * 1000)
+    answers = iter([(503, {}), (503, {}), (200, {"reply": "Oui", "end": False})])
+    agent = await FakeVoiceAgent(lambda _: next(answers)).start()
+    try:
+        async with aiohttp.ClientSession() as http:
+            reply = await client(http, agent, now_ms=lambda: frozen).turn("call1", 3, "Bonjour")
+        assert reply.text == "Oui"
+        assert len(agent.requests) == 3
     finally:
         await agent.stop()
 

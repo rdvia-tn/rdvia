@@ -6,38 +6,130 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { AlertCircleIcon, AlertTriangleIcon, CheckCircleIcon, CloseIcon, InfoIcon } from "./icons";
 
 const cx = (...classes: (string | false | null | undefined)[]): string => classes.filter(Boolean).join(" ");
 
+/** Focus ring of every control: the brand colour, offset from the control. */
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+
+/* ------------------------------------------------------------------ Buttons */
+
 type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Size = "sm" | "md" | "lg";
+
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-dark disabled:bg-slate-300",
-  secondary: "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50 disabled:text-slate-400",
-  ghost: "text-slate-700 hover:bg-slate-100 disabled:text-slate-400",
-  danger: "border border-red-200 bg-white text-red-700 hover:bg-red-50 disabled:text-slate-400",
+  primary: "bg-brand text-white hover:bg-brand-dark disabled:bg-ink-100 disabled:text-ink-400",
+  secondary: "border border-ink-200 bg-white text-ink-900 hover:border-ink-300 hover:bg-ink-50 disabled:text-ink-300",
+  ghost: "text-ink-500 hover:bg-ink-100 hover:text-ink-900 disabled:text-ink-300",
+  danger:
+    "border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50 " +
+    "disabled:border-ink-200 disabled:text-ink-300",
 };
+
+const SIZES: Record<Size, string> = {
+  sm: "gap-1.5 rounded-lg px-3 py-1.5 text-sm",
+  md: "gap-2 rounded-lg px-4 py-2 text-sm",
+  lg: "gap-2 rounded-lg px-5 py-2.5 text-base",
+};
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant;
+  size?: Size;
+  /** Decorative icon before the label. */
+  icon?: ReactNode;
+}
+
+/** Classes of a button, for a link that must look like one. */
+export const buttonClass = (variant: Variant = "secondary", size: Size = "md"): string =>
+  cx(
+    "inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,transform]",
+    "duration-150 enabled:active:scale-[0.98] disabled:cursor-not-allowed",
+    FOCUS,
+    SIZES[size],
+    VARIANTS[variant],
+  );
 
 export function Button({
   variant = "secondary",
+  size = "md",
+  icon,
   className,
   type = "button",
+  children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonProps) {
+  return (
+    <button type={type} className={cx(buttonClass(variant, size), className)} {...props}>
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+/** Square button that shows only an icon. `aria-label` names it. */
+export function IconButton({
+  className,
+  type = "button",
+  tone = "light",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { "aria-label": string; tone?: "light" | "dark" }) {
   return (
     <button
       type={type}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed",
-        VARIANTS[variant],
+        "grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-150",
+        "disabled:cursor-not-allowed disabled:opacity-40",
+        tone === "dark"
+          ? "text-ink-200 hover:bg-white/10 hover:text-white"
+          : "text-ink-400 hover:bg-ink-100 hover:text-ink-900",
+        FOCUS,
         className,
       )}
       {...props}
     />
   );
 }
+
+/** Two or three choices side by side, one of them pressed (Day / Week, Messages / Calls). */
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: ReactNode }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex rounded-lg bg-ink-100 p-0.5">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => {
+            onChange(option.value);
+          }}
+          className={cx(
+            "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150",
+            FOCUS,
+            value === option.value ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------- Fields */
 
 interface FieldProps {
   label: ReactNode;
@@ -47,18 +139,19 @@ interface FieldProps {
 
 function FieldShell({ id, label, hint, error, children }: FieldProps & { id: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium text-slate-800">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-ink-700">
         {label}
       </label>
       {children}
       {hint && !error && (
-        <p id={`${id}-hint`} className="text-xs text-slate-500">
+        <p id={`${id}-hint`} className="text-xs text-ink-400">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-xs font-medium text-red-700">
+        <p id={`${id}-error`} className="flex items-center gap-1 text-xs font-medium text-red-700">
+          <AlertCircleIcon className="size-3.5 shrink-0" />
           {error}
         </p>
       )}
@@ -66,11 +159,15 @@ function FieldShell({ id, label, hint, error, children }: FieldProps & { id: str
   );
 }
 
-const inputClass = (error: unknown): string =>
+/** Look of every text input, select and text area. */
+export const inputClass = (error?: unknown): string =>
   cx(
-    "w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 shadow-xs",
-    "focus:border-brand focus:outline-2 focus:outline-brand/30",
-    error ? "border-red-500" : "border-slate-300",
+    "w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 transition-[border-color,box-shadow] duration-150",
+    "placeholder:text-ink-400 hover:border-ink-300 focus:ring-3 focus:outline-none",
+    "disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400",
+    error
+      ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
+      : "border-ink-200 focus:border-brand focus:ring-brand/15",
   );
 
 const describedBy = (id: string, { hint, error }: FieldProps): string | undefined =>
@@ -119,70 +216,447 @@ export function SelectField({
   );
 }
 
+export function TextAreaField({
+  label,
+  hint,
+  error,
+  ...props
+}: FieldProps & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id">) {
+  const id = useId();
+  return (
+    <FieldShell id={id} label={label} hint={hint} error={error}>
+      <textarea
+        id={id}
+        className={inputClass(error)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(id, { label, hint, error })}
+        {...props}
+      />
+    </FieldShell>
+  );
+}
+
 export function Checkbox({
   label,
   ...props
 }: { label: ReactNode } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
   return (
-    <label className="inline-flex items-start gap-2 text-sm text-slate-800">
-      <input type="checkbox" className="mt-0.5 size-4 accent-brand" {...props} />
+    <label className="inline-flex cursor-pointer items-start gap-2.5 text-sm text-ink-700">
+      <input type="checkbox" className="mt-0.5 size-4 shrink-0 rounded accent-brand" {...props} />
       <span>{label}</span>
     </label>
   );
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
+/** One choice of a radio group. */
+export function Radio({ label, ...props }: { label: ReactNode } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
   return (
-    <section className={cx("rounded-xl border border-slate-200 bg-white p-4 sm:p-6", className)}>{children}</section>
+    <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm text-ink-700">
+      <input type="radio" className="size-4 shrink-0 accent-brand" {...props} />
+      <span>{label}</span>
+    </label>
   );
 }
 
-/** Error message with the server reference (correlation id) when there is one. */
-export function Alert({ children, reference }: { children: ReactNode; reference?: string | null | undefined }) {
-  const { t } = useTranslation();
+/**
+ * On/off switch: a native checkbox drawn as a switch, so it keeps the checkbox role, keyboard and label behaviour.
+ * The knob slides to the end side when on (to the left in Arabic).
+ */
+export function Switch({
+  label,
+  className,
+  ...props
+}: { label: ReactNode } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
   return (
-    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-      <p>{children}</p>
-      {reference && <p className="mt-1 text-xs text-red-700/80">{t("errors.reference", { ref: reference })}</p>}
+    <label className={cx("inline-flex cursor-pointer items-center gap-2.5 text-sm text-ink-700", className)}>
+      <input
+        type="checkbox"
+        className={cx(
+          "relative h-5.5 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-ink-200 transition-colors",
+          "duration-200 checked:bg-brand disabled:cursor-not-allowed disabled:opacity-50",
+          "before:absolute before:start-0.5 before:top-0.5 before:size-4.5 before:rounded-full before:bg-white",
+          "before:shadow-sm before:transition-transform before:duration-200",
+          "checked:before:translate-x-[1.125rem] rtl:checked:before:-translate-x-[1.125rem]",
+          FOCUS,
+        )}
+        {...props}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+/** Look of the small time inputs of the hours editors. */
+export const TIME_INPUT =
+  "rounded-lg border border-ink-200 bg-white px-1.5 py-1.5 font-mono text-sm text-ink-900 tabular-nums sm:px-2.5 " +
+  "transition-[border-color,box-shadow] duration-150 hover:border-ink-300 focus:border-brand focus:ring-3 " +
+  "focus:ring-brand/15 focus:outline-none";
+
+/* ----------------------------------------------------------------- Surfaces */
+
+export function Card({
+  children,
+  className,
+  tone = "default",
+}: {
+  children: ReactNode;
+  className?: string;
+  /** "danger" gives the card a red edge (actions that delete something). */
+  tone?: "default" | "danger";
+}) {
+  return (
+    <section
+      className={cx(
+        "rounded-xl border bg-white p-5 shadow-card sm:p-6",
+        tone === "danger" ? "border-red-200" : "border-ink-200/80",
+        className,
+      )}
+    >
+      {children}
+    </section>
+  );
+}
+
+/** Title of a page: the heading, one line of help and the page's main actions. */
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="text-[1.75rem] leading-tight text-ink-900">{title}</h1>
+        {description && <p className="mt-1 max-w-prose text-sm text-ink-500">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
+  );
+}
+
+/** An add/edit form opened inside a list: a tinted panel that stands out from the rows around it. */
+export const FORM_PANEL = "rounded-xl border border-ink-200 bg-ink-50 p-4 motion-safe:animate-fade-up sm:p-5";
+
+/** One row of a list (service, staff member, user…): a surface step under the pointer. */
+export const LIST_ROW =
+  "flex items-center gap-3 rounded-xl border border-ink-200/80 bg-white px-4 py-3 transition-colors duration-150 " +
+  "hover:bg-ink-50";
+
+/** Small neutral tile for the icon at the start of a row. */
+export const ROW_ICON =
+  "grid size-10 shrink-0 place-items-center rounded-lg border border-ink-200/80 bg-white text-ink-400";
+
+/** Heading of a card: a small muted icon, the title, one line of help and the card's own actions. */
+export function CardHeader({
+  icon,
+  title,
+  hint,
+  actions,
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  hint?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      {/* The icon stays beside the text on narrow screens; only the actions go to the next line. */}
+      <div className="flex min-w-0 items-start gap-3">
+        {icon && (
+          <span aria-hidden className="mt-0.5 shrink-0 text-ink-400">
+            {icon}
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-base text-ink-900">{title}</h2>
+          {hint && <p className="mt-0.5 text-sm text-ink-500">{hint}</p>}
+        </div>
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+/** Heading of a card or of a group inside a page. */
+export function SectionTitle({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="mb-4">
+      <h2 className="text-base text-ink-900">{children}</h2>
+      {hint && <p className="mt-0.5 text-sm text-ink-500">{hint}</p>}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ Feedback */
+
+type Tone = "error" | "warning" | "success" | "info";
+
+const ALERT_TONES: Record<Tone, { box: string; icon: ReactNode }> = {
+  error: { box: "border-red-200 bg-red-50 text-red-800", icon: <AlertCircleIcon className="size-4.5" /> },
+  warning: { box: "border-amber-200 bg-amber-50 text-amber-900", icon: <AlertTriangleIcon className="size-4.5" /> },
+  success: { box: "border-emerald-200 bg-emerald-50 text-emerald-900", icon: <CheckCircleIcon className="size-4.5" /> },
+  info: { box: "border-ink-200 bg-white text-ink-700", icon: <InfoIcon className="size-4.5" /> },
+};
+
+/**
+ * Message box. The default tone is an error, with the server reference (correlation id) when there is one; errors
+ * are announced at once (role="alert"), the other tones politely (role="status").
+ */
+export function Alert({
+  children,
+  reference,
+  tone = "error",
+}: {
+  children: ReactNode;
+  reference?: string | null | undefined;
+  tone?: Tone;
+}) {
+  const { t } = useTranslation();
+  const look = ALERT_TONES[tone];
+  return (
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={cx("flex gap-2.5 rounded-lg border px-3 py-2.5 text-sm motion-safe:animate-fade-in", look.box)}
+    >
+      <span className="mt-px shrink-0">{look.icon}</span>
+      <div className="min-w-0">
+        <p>{children}</p>
+        {reference && <p className="mt-1 text-xs opacity-80">{t("errors.reference", { ref: reference })}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** "Saved" next to a save button, announced politely. */
+export function SavedNote({ children }: { children: ReactNode }) {
+  return (
+    <span
+      role="status"
+      className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 motion-safe:animate-fade-in"
+    >
+      <CheckCircleIcon className="size-4.5" />
+      {children}
+    </span>
   );
 }
 
 export function Spinner({ label }: { label?: string }) {
   const { t } = useTranslation();
   return (
-    <div role="status" className="flex items-center justify-center gap-3 p-8 text-sm text-slate-600">
-      <span className="size-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand" aria-hidden />
+    <div role="status" className="flex items-center justify-center gap-3 p-8 text-sm text-ink-500">
+      <span className="size-5 animate-spin rounded-full border-[2.5px] border-brand-100 border-t-brand" aria-hidden />
       <span>{label ?? t("app.loading")}</span>
     </div>
   );
 }
 
+/** Grey block shown while content loads. Give it a size with `className` (h-4 w-32…). */
+export function Skeleton({ className }: { className?: string }) {
+  return <span aria-hidden className={cx("skeleton block rounded-md", className)} />;
+}
+
+type BadgeTone = "neutral" | "brand" | "success" | "warning" | "danger" | "info";
+
+const BADGE_TONES: Record<BadgeTone, string> = {
+  neutral: "bg-ink-50 text-ink-500 ring-ink-200",
+  brand: "bg-brand-50 text-brand-700 ring-brand-200",
+  success: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  warning: "bg-amber-50 text-amber-900 ring-amber-200",
+  danger: "bg-red-50 text-red-800 ring-red-200",
+  info: "bg-sky-50 text-sky-800 ring-sky-200",
+};
+
+const BADGE_DOTS: Record<BadgeTone, string> = {
+  neutral: "bg-ink-400",
+  brand: "bg-brand",
+  success: "bg-emerald-500",
+  warning: "bg-amber-500",
+  danger: "bg-red-500",
+  info: "bg-sky-500",
+};
+
+/** Small label for a status or a count. `dot` adds a coloured point before the text. */
+export function Badge({
+  children,
+  tone = "neutral",
+  dot = false,
+  className,
+}: {
+  children: ReactNode;
+  tone?: BadgeTone;
+  dot?: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset",
+        BADGE_TONES[tone],
+        className,
+      )}
+    >
+      {dot && <span aria-hidden className={cx("size-1.5 rounded-full", BADGE_DOTS[tone])} />}
+      {children}
+    </span>
+  );
+}
+
+/** Initials of a name, or of the part of an email before the @: one letter for one word, else the first and last. */
+export function initials(name: string): string {
+  const base = (name.includes("@") ? (name.split("@")[0] ?? "") : name).trim();
+  const words = base.split(/[\s._-]+/u).filter(Boolean);
+  const letters = words.length > 1 ? [words[0], words[words.length - 1]] : [words[0]];
+  return letters
+    .map((w) => Array.from(w ?? "")[0] ?? "")
+    .join("")
+    .toLocaleUpperCase();
+}
+
+/** Round badge with the initials of a person or a business, on a quiet neutral disc. */
+export function Avatar({
+  name,
+  size = "md",
+  className,
+}: {
+  name: string;
+  size?: "sm" | "md" | "lg" | "xl";
+  className?: string;
+}) {
+  const sizes = { sm: "size-8 text-xs", md: "size-10 text-sm", lg: "size-14 text-lg", xl: "size-20 text-2xl" };
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "grid shrink-0 place-items-center rounded-full bg-ink-100 font-medium text-ink-600 ring-1 ring-ink-200/80",
+        sizes[size],
+        className,
+      )}
+    >
+      {initials(name) || "?"}
+    </span>
+  );
+}
+
+/** What a page or a list shows when it has nothing yet: what goes here and how to start. */
+export function EmptyState({
+  icon,
+  title,
+  children,
+  action,
+  compact = false,
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      className={cx(
+        "flex flex-col items-center gap-3 text-center motion-safe:animate-fade-up",
+        compact ? "px-4 py-6" : "px-6 py-10",
+      )}
+    >
+      {icon && (
+        <span
+          aria-hidden
+          className="grid size-12 place-items-center rounded-xl border border-ink-200/80 bg-white text-ink-400"
+        >
+          {icon}
+        </span>
+      )}
+      <div className="max-w-sm">
+        <p className="text-base font-medium text-ink-900">{title}</p>
+        {children && <p className="mt-1 text-sm text-ink-500">{children}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------- Brand */
+
+/** The Rdvia word mark, as on the landing page: "Rdv" in ink (white on dark surfaces), "ia" in teal, IBM Plex Sans. */
+export function Logo({ tone = "light", className }: { tone?: "light" | "dark"; className?: string }) {
+  return (
+    <span
+      dir="ltr"
+      className={cx(
+        "font-['IBM_Plex_Sans',system-ui,sans-serif] text-xl font-semibold tracking-tight [unicode-bidi:isolate]",
+        className,
+      )}
+    >
+      <span className={tone === "dark" ? "text-white" : "text-ink-900"}>Rdv</span>
+      <span className={tone === "dark" ? "text-brand-300" : "text-brand"}>ia</span>
+    </span>
+  );
+}
+
+/* -------------------------------------------------------------------- Modal */
+
 /** Modal dialog on the native <dialog> element (focus trap, Escape and backdrop handled by the browser). */
-export function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Modal({
+  title,
+  onClose,
+  describedBy,
+  locked = false,
+  children,
+}: {
+  title: ReactNode;
+  onClose: () => void;
+  /** Id of the element that says what the dialog is about: read out with the title when it opens. */
+  describedBy?: string;
+  /** True while an action runs: Escape and the close button do nothing, so the dialog cannot vanish mid-request. */
+  locked?: boolean;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
+    // The button that opened the dialog: when the dialog goes away (Cancel, Confirm, ✕ or Escape all unmount it),
+    // focus goes back there instead of falling to the page body (WCAG 2.4.3). If that button is gone too (its row was
+    // deleted, say), the page decides where focus goes.
+    const opener = document.activeElement;
     if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
   }, []);
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
+      onCancel={
+        locked
+          ? (e) => {
+              e.preventDefault();
+            }
+          : undefined
+      }
       onClose={onClose}
-      className="m-auto w-[min(36rem,calc(100%-2rem))] rounded-xl bg-white p-0 shadow-xl backdrop:bg-slate-900/40"
+      className={cx(
+        "m-auto w-[min(36rem,calc(100%-2rem))] rounded-xl bg-white p-0 text-ink-900 shadow-pop",
+        "backdrop:bg-ink-950/50",
+        "motion-safe:animate-pop motion-safe:backdrop:animate-fade-in",
+      )}
     >
-      <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-3">
-        <h2 id={titleId} className="text-base font-semibold">
+      <div className="flex items-center justify-between gap-4 border-b border-ink-200/80 px-5 py-3">
+        <h2 id={titleId} className="text-base">
           {title}
         </h2>
-        <Button variant="ghost" onClick={onClose} aria-label={t("common.close")}>
-          ✕
-        </Button>
+        <IconButton onClick={onClose} disabled={locked} aria-label={t("common.close")} className="-me-1.5">
+          <CloseIcon className="size-4.5" />
+        </IconButton>
       </div>
-      <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{children}</div>
+      <div className="max-h-[75vh] overflow-y-auto px-5 py-5">{children}</div>
     </dialog>
   );
 }

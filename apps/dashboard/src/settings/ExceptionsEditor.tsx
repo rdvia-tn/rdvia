@@ -10,7 +10,21 @@ import { collection, orderBy, query, type Timestamp } from "firebase/firestore";
 import { useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useLoadedBusiness } from "../business/BusinessProvider";
-import { Alert, Button, Card, Spinner, TextField } from "../components/ui";
+import { CalendarIcon, CloseIcon, PencilIcon, PlusIcon, TrashIcon } from "../components/icons";
+import {
+  Alert,
+  Badge,
+  Button,
+  EmptyState,
+  FORM_PANEL,
+  IconButton,
+  LIST_ROW,
+  ROW_ICON,
+  Radio,
+  Spinner,
+  TextField,
+  TIME_INPUT,
+} from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
@@ -74,8 +88,10 @@ function ExceptionForm({ item, onDone }: { item?: Exception; onDone: () => void 
   };
 
   return (
-    <Card className="border-brand/40">
-      <h3 className="mb-4 font-semibold">{t(item ? "exceptions.editTitle" : "exceptions.newTitle")}</h3>
+    <section className={FORM_PANEL}>
+      <h3 className="mb-4 text-base font-medium text-ink-900">
+        {t(item ? "exceptions.editTitle" : "exceptions.newTitle")}
+      </h3>
       <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
         <TextField
           label={t("exceptions.label")}
@@ -112,33 +128,25 @@ function ExceptionForm({ item, onDone }: { item?: Exception; onDone: () => void 
         </div>
         <fieldset className="flex flex-col gap-2">
           <legend className="sr-only">{t("exceptions.special")}</legend>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              className="accent-brand"
-              checked={draft.closed}
-              onChange={() => {
-                set({ closed: true, intervals: [] });
-              }}
-            />
-            {t("exceptions.closed")}
-          </label>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              className="accent-brand"
-              checked={!draft.closed}
-              onChange={() => {
-                set({ closed: false, intervals: draft.intervals.length ? draft.intervals : [nextInterval([])] });
-              }}
-            />
-            {t("exceptions.special")}
-          </label>
+          <Radio
+            label={t("exceptions.closed")}
+            checked={draft.closed}
+            onChange={() => {
+              set({ closed: true, intervals: [] });
+            }}
+          />
+          <Radio
+            label={t("exceptions.special")}
+            checked={!draft.closed}
+            onChange={() => {
+              set({ closed: false, intervals: draft.intervals.length ? draft.intervals : [nextInterval([])] });
+            }}
+          />
         </fieldset>
         {!draft.closed && (
           <div className="flex flex-col gap-2">
             {draft.intervals.map((interval, i) => (
-              <div key={i} className="flex flex-wrap items-center gap-2">
+              <div key={i} className="flex flex-wrap items-center gap-1 sm:gap-2">
                 <label className="sr-only" htmlFor={`exc-${String(i)}-start`}>
                   {t("hours.from")}
                 </label>
@@ -151,9 +159,11 @@ function ExceptionForm({ item, onDone }: { item?: Exception; onDone: () => void 
                   onChange={(e) => {
                     setInterval(i, { start: e.target.value });
                   }}
-                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                  className={TIME_INPUT}
                 />
-                <span aria-hidden>–</span>
+                <span aria-hidden className="text-ink-300">
+                  –
+                </span>
                 <label className="sr-only" htmlFor={`exc-${String(i)}-end`}>
                   {t("hours.to")}
                 </label>
@@ -166,29 +176,30 @@ function ExceptionForm({ item, onDone }: { item?: Exception; onDone: () => void 
                   onChange={(e) => {
                     setInterval(i, { end: e.target.value });
                   }}
-                  className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                  className={TIME_INPUT}
                 />
-                <Button
-                  variant="ghost"
+                <IconButton
                   aria-label={t("hours.removeInterval")}
                   onClick={() => {
                     set({ intervals: draft.intervals.filter((_, j) => j !== i) });
                   }}
                 >
-                  ✕
-                </Button>
+                  <CloseIcon className="size-4" />
+                </IconButton>
               </div>
             ))}
             {draft.intervals.length < 4 && (
               <div>
                 <Button
                   variant="ghost"
-                  className="text-brand"
+                  size="sm"
+                  className="text-brand hover:text-brand-dark"
+                  icon={<PlusIcon className="size-4" />}
                   onClick={() => {
                     set({ intervals: [...draft.intervals, nextInterval(draft.intervals)] });
                   }}
                 >
-                  + {t("hours.addInterval")}
+                  {t("hours.addInterval")}
                 </Button>
               </div>
             )}
@@ -207,7 +218,7 @@ function ExceptionForm({ item, onDone }: { item?: Exception; onDone: () => void 
           <Button onClick={onDone}>{t("common.cancel")}</Button>
         </div>
       </form>
-    </Card>
+    </section>
   );
 }
 
@@ -238,11 +249,15 @@ export function ExceptionsEditor() {
   return (
     <div className="flex flex-col gap-3">
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
-      {list.data.length === 0 && <p className="text-sm text-slate-600">{t("exceptions.empty")}</p>}
-      <ul className="flex flex-col divide-y divide-slate-200">
+      {list.data.length === 0 && editing !== "new" && (
+        <EmptyState compact icon={<CalendarIcon className="size-6" />} title={t("exceptions.emptyTitle")}>
+          {t("exceptions.empty")}
+        </EmptyState>
+      )}
+      <ul className="flex flex-col gap-2">
         {list.data.map((e) =>
           editing !== "new" && editing?.id === e.id ? (
-            <li key={e.id} className="py-2">
+            <li key={e.id}>
               <ExceptionForm
                 item={e}
                 onDone={() => {
@@ -251,28 +266,42 @@ export function ExceptionsEditor() {
               />
             </li>
           ) : (
-            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="flex flex-col">
-                <span className="text-sm font-medium">{e.label}</span>
-                <span className="text-xs text-slate-600">
-                  {t("exceptions.range", { from: formatDay(e.from, locale), to: formatDay(e.to, locale) })} ·{" "}
-                  <span dir="ltr">
-                    {e.closed
-                      ? t("exceptions.closedSummary")
-                      : e.intervals.map((i) => `${i.start}–${i.end}`).join(", ")}
-                  </span>
+            <li key={e.id} className={`${LIST_ROW} flex-wrap`}>
+              <span aria-hidden className={ROW_ICON}>
+                <CalendarIcon className="size-4.5" />
+              </span>
+              <span className="me-auto flex min-w-0 flex-col gap-0.5">
+                <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink-900">
+                  {e.label}
+                  {e.closed ? (
+                    <Badge tone="danger">{t("exceptions.closedSummary")}</Badge>
+                  ) : (
+                    <Badge tone="info">
+                      <span dir="ltr">{e.intervals.map((i) => `${i.start}–${i.end}`).join(", ")}</span>
+                    </Badge>
+                  )}
+                </span>
+                <span className="text-xs text-ink-500">
+                  {t("exceptions.range", { from: formatDay(e.from, locale), to: formatDay(e.to, locale) })}
                 </span>
               </span>
-              <span className="flex gap-2">
+              <span className="flex gap-1.5">
                 <Button
                   variant="ghost"
+                  size="sm"
+                  icon={<PencilIcon className="size-4" />}
                   onClick={() => {
                     setEditing(e);
                   }}
                 >
                   {t("common.edit")}
                 </Button>
-                <Button variant="danger" onClick={() => void remove(e.id)}>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  icon={<TrashIcon className="size-4" />}
+                  onClick={() => void remove(e.id)}
+                >
                   {t("exceptions.delete")}
                 </Button>
               </span>
@@ -289,7 +318,7 @@ export function ExceptionsEditor() {
       ) : (
         <div>
           <Button
-            variant="primary"
+            icon={<PlusIcon className="size-4" />}
             onClick={() => {
               setEditing("new");
             }}

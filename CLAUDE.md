@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3), WhatsApp voice calls (`voiceAgent` + the Pipecat worker in `services/voice`, Phase 4), the Expo owner app with push through the Expo Push Service (`apps/mobile`, `pushOnAttention`, `pushOnBooking`, `sendPush`, Phase 5), production readiness (Terraform monitoring/SLOs/backups in `infra/terraform`, staging-first `deploy.yml` with smoke tests, `api` rate limits, runbooks, privacy register, Phase 6), pilot launch (account and business deletion, ownership transfer, on-time reminder SLO, deploys on WIF, pilot onboarding kit in `infra/whatsapp` + `docs/runbooks/pilot-onboarding.md`, Phase 7). See `README.md`, `docs/architecture.md` and `docs/adr/`.
+Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phone, bookings, reminders, deposits). Live: the waitlist landing page (EN/FR/AR) on Firebase Hosting + Firestore. Built locally, not deployed: owner dashboard (agenda, inbox, team), `api` command function, scheduling engine (Phase 1), WhatsApp webhook + `processInbound` task queue and the receptionist agent (Phase 2), reminders + deposits via Flouci (`sweep`, `sendReminder`, `flouciWebhook`, `processPayment`, Phase 3), WhatsApp voice calls (`voiceAgent` + the Pipecat worker in `services/voice`, Phase 4), the Expo owner app with push through the Expo Push Service (`apps/mobile`, `pushOnAttention`, `pushOnBooking`, `sendPush`, Phase 5), production readiness (Terraform monitoring/SLOs/backups in `infra/terraform`, staging-first `deploy.yml` with smoke tests, `api` rate limits, runbooks, privacy register, Phase 6), pilot launch (account and business deletion, ownership transfer, on-time reminder SLO, deploys on WIF, pilot onboarding kit in `infra/whatsapp` + `docs/runbooks/pilot-onboarding.md`, Phase 7), billing (plans, trial, invoices paid online through Flouci or recorded by Rdvia operators, AI paused when unpaid, Phase 8, ADR-0015). See `README.md`, `docs/architecture.md` and `docs/adr/`. Interim test environment (ADR-0016): the dashboard deploys to `rdvia-b824f` (preview per PR, live on `main`); the functions are deployed there by hand (`docs/runbooks/test-environment.md`). One address (ADR-0018): the landing page's Hosting site serves the dashboard at `/app/` (`infra/scripts/assemble-site.mjs` copies the build into `apps/landing/app/` before each deploy).
 
 ## Layout
 
@@ -28,12 +28,36 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - Never invent third-party API details (WhatsApp Cloud API, payment gateways, Firebase limits): check the official docs and link them.
 - No secrets in the repo. The Firebase web config is public; service-account keys go in GitHub Secrets, runtime keys in Secret Manager. Document every variable in a `.env.example`.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `ci:`, `docs:`, `refactor:`), one logical change each. One branch and PR per phase (`feat/phase-N-…`).
+- Branch names: `<type>/<topic>` with a Conventional Commits type (`feat/`, `fix/`, `chore/`, `docs/`, `ci/`, `test/`, `refactor/`). Never create or push a `claude/…` branch, including the one a cloud session starts on: before the first push, `git checkout -b <type>/<topic>` and push that. This rule is the user's standing permission to push there. A `PreToolUse` hook (`.claude/hooks/block-claude-branches.sh`) refuses `claude/…` branches.
 - Ask before anything costly or hard to undo: creating Firebase projects or databases, billing, `firebase deploy` to prod, GitHub settings or secrets, deleting files that are not moved.
+- Agent skills (`.claude/skills/`, pinned in `skills-lock.json`, vendored as-is): `terraform-test` is used with `command = plan` and mock providers only, never `apply`. The repo uses pnpm, not npm: run `systematic-debugging`'s `find-polluter.sh` only after swapping its `npm test` for `pnpm --filter <pkg> exec vitest run`, and don't edit the vendored copy.
+- `ui-ux-pro-max` is for discovery only: never pass `--persist` or `--output-dir` with a path outside `docs/design/`; the `@theme` tokens in `apps/dashboard/src/app.css` and the components in `components/ui.tsx` win over its generated palettes, fonts and styles; never run `npx shadcn` or install a dependency from its output.
+- `unslop`: the `@theme` tokens in `apps/dashboard/src/app.css`, the components in `components/ui.tsx` and the landing page's existing styles win over its `references/tokens.md`; it keeps the product's features, copy languages and RTL support. Run its `scripts/snapshot.mjs` or `scripts/story.mjs` only with my separate approval, and ask before it generates images with an outside tool.
+
+## Workflow
+
+### Skill-first workflow (applies to every task: feature, fix, refactor, docs, CI, infra, review)
+
+Before writing or changing any code, do a skill check:
+
+1. List the project skills in .claude/skills/ plus the plugin skills and built-in commands available in the session.
+2. If one or more fit the task, say which and why in one line, load them, and follow them during the implementation.
+3. If none fit, say "Skill check: none relevant" in one line and continue. Don't hunt for skills on trivial edits such as a typo or a rename.
+4. If the task is non-trivial and no installed skill covers it:
+   - Before searching for new skills, read docs/skills-log.md and skip anything already rejected.
+   - Search without asking: the skills.sh leaderboard, then `npx skills find <query>`, then the web (WebSearch).
+   - Vet each candidate: installs (prefer 1K+), source reputation, repo stars, the skills.sh audits (Snyk, Socket, Agent Trust Hub). Read its SKILL.md and every bundled script.
+   - Reject skills that run shell or network commands, ask for API keys, use `@latest`, or conflict with this repo's pinning rules.
+   - Present a short shortlist: name, source, installs, stars, audits, what it does, risk notes, and the install command. Then STOP and wait for my explicit approval. Don't install, run or follow a new skill before I approve it.
+5. After approval, install project-scoped on a branch (`npx skills add <owner/repo> -p -a claude-code -s <skill> --copy -y`), never with -g. If the skill doesn't load in the current session, read its SKILL.md directly and follow it. Commit it with skills-lock.json in its own PR.
+6. Never execute a script bundled with a third-party skill unless I approve it separately.
+
+Start every task reply with the skill-check line (which skills will be used, or "none relevant").
 
 ## Commands
 
 - `pnpm install`
-- `pnpm dev`: emulators + functions watcher + dashboard (dashboard http://127.0.0.1:5173, landing http://127.0.0.1:5000, UI http://127.0.0.1:4000)
+- `pnpm dev`: emulators + functions watcher + dashboard (dashboard http://127.0.0.1:5173/app/, landing http://127.0.0.1:5000, UI http://127.0.0.1:4000)
 - `pnpm test`: Vitest, functions integration tests and Firestore rules tests (emulators; needs Java 21+)
 - `pnpm --filter @rdvia/e2e e2e`: Playwright smoke flows of the dashboard on the emulators (starts `pnpm dev` unless it runs; `apps/e2e/README.md`)
 - `pnpm --filter @rdvia/functions simulate -- --number <phoneNumberId> "text"`: signed webhook to the emulator
@@ -43,6 +67,14 @@ Rdvia monorepo: AI receptionist for small businesses in Tunisia (WhatsApp + phon
 - `pnpm lint` / `pnpm typecheck` / `pnpm check` / `pnpm build` / `pnpm format:check`
 - `cd infra/terraform && terraform init -backend=false && terraform test`: Terraform checks (no credentials). `terraform apply` against a real project: ask first.
 - `pnpm --filter @rdvia/infra smoke -- --project <id>`: read-only smoke tests of a deployed environment
+- `pnpm --filter @rdvia/infra platform-admin -- grant|revoke <email> --project <id> [--yes]`, `… -- list --project <id>`: Rdvia operator role for billing (`--yes` on a real project: ask first); keyless from GitHub: Actions → Platform admin (`.github/workflows/platform-admin.yml`)
+- `pnpm --filter @rdvia/infra billing-demo`: emulator-only demo owner, operator and open invoice to try manual and online payments (`docs/runbooks/billing-payments.md`)
+- `pnpm --filter @rdvia/infra demo-data`: after `billing-demo`, fills its business with staff, services, hours, appointments and WhatsApp conversations (emulator only)
 - `pnpm --filter @rdvia/infra pilot-readiness -- --project <id> --business <businessId> [--waba <id>]`: read-only readiness check of a pilot business
 - `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`: WhatsApp template status (`--submit --yes` sends missing ones to Meta for review: ask first on prod)
 - One package: `pnpm --filter @rdvia/<name> <task>`
+
+## PR workflow
+
+After implementing a feature and creating/pushing the PR, always run /review-pr <pr-number> before reporting the task as done.
+To review a backlog of open PRs, run /review-backlog (review-only, never pushes).
