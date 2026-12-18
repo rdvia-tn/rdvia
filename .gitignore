@@ -31,3 +31,7 @@ __pycache__/
 
 # google-github-actions/auth credentials (CI only)
 gha-creds-*.json
+
+# Local reports of /review-pr and /review-backlog (.claude/commands); never committed
+/review.md
+/backlog.md
