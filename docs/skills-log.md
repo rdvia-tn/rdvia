@@ -32,6 +32,18 @@ All are project-scoped copies in `.claude/skills/`.
 
 ³ 12.9K installs, 31.2K stars. Gen Agent Trust Hub Pass, Socket Pass, Snyk Warn: its `snapshot.mjs` and `story.mjs` drive a local browser through Playwright, and `story.mjs` also runs `ffmpeg`. They make no outside calls other than loading the page's own stylesheets, and they need no keys. Run them only with separate approval (see `CLAUDE.md`).
 
+## Plugins
+
+Claude Code plugins declared in `.claude/settings.json` (`extraKnownMarketplaces` + `enabledPlugins`). The marketplace `ref` pins an exact commit, and a plugin served from the marketplace repo is pinned with it ([marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference.md)). To move a pin, vet the new commit the same way and update `ref` in the same PR as this table.
+
+| Plugin      | Source                           | Pinned commit | Added      | PR  |
+| ----------- | -------------------------------- | ------------- | ---------- | --- |
+| `egm@egm` ⁵ | google/elephant-goldfish-model ⁴ | `fcbf336`     | 2026-12-18 | TBD |
+
+⁴ Elephant-Goldfish Model v0.2.0, Google LLC, Apache-2.0. Develops design docs with context and reviews them with fresh-context subagents. The Claude plugin is markdown only: 9 skills and 10 read-only reviewer agents (plus two orchestrators that spawn agents and write files). No hooks, no MCP servers, no scripts run by the plugin. The repo's `.py`/`.ts` files are its own CI and release tooling.
+
+⁵ Setup: after trusting the folder, run `claude plugin install egm@egm --scope project` once per clone ([install docs](https://code.claude.com/docs/en/plugins/install.md#choose-an-install-scope)). Needs Claude Code v2.1.324+ for the SHA pin. Cloud sessions don't add marketplaces from project settings, so the cloud environments install it in their setup script instead.
+
 ## Rejected or dropped
 
 Where the vetting report named only the owner, the source column shows only the owner.
