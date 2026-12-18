@@ -8,17 +8,46 @@ export const PASSWORD = "E2e-Local-Test-9137!";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const FIRESTORE_REST = "http://127.0.0.1:8080/v1/projects/demo-rdvia/databases/(default)/documents";
+const AUTH_REST = "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-rdvia";
+const ADMIN = { Authorization: "Bearer owner" }; // the emulators accept it as an admin token
 
 /** Short unique id so reruns on the same emulator never collide (e-mails, business names, phone numbers). */
 export const uniqueId = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export async function signUp(page: Page, email: string): Promise<void> {
-  await page.goto("/");
+  await page.goto("./"); // relative: the dashboard lives under /app/
   await page.getByRole("button", { name: "No account yet? Create one" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding/);
+}
+
+/**
+ * What a Rdvia operator does on the operator page (ADR-0019): a new account sets up a business only once approved.
+ * Written straight into the Firestore emulator, like the functions' own tests do, so the suite needs no operator login.
+ */
+export async function approveAccount(email: string): Promise<void> {
+  const list = await fetch(`${AUTH_REST}/accounts:batchGet?maxResults=1000`, { headers: ADMIN });
+  if (!list.ok) throw new Error(`The Auth emulator answered ${String(list.status)} when listing the accounts.`);
+  const { users } = (await list.json()) as { users?: { localId: string; email?: string }[] };
+  const uid = users?.find((user) => user.email === email)?.localId;
+  if (!uid) throw new Error(`account ${email} not found in the Auth emulator`);
+
+  const now = new Date().toISOString();
+  const res = await fetch(`${FIRESTORE_REST}/accountRequests/${uid}`, {
+    method: "PATCH",
+    headers: { ...ADMIN, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fields: {
+        status: { stringValue: "approved" },
+        requestedAt: { timestampValue: now },
+        decidedAt: { timestampValue: now },
+        decidedBy: { stringValue: "e2e-operator" },
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`The Firestore emulator answered ${String(res.status)} when approving ${email}.`);
 }
 
 /** The four onboarding steps with one service and one staff member, then lands on the agenda. */
@@ -41,20 +70,23 @@ export async function completeOnboarding(page: Page, businessName: string): Prom
   await expect(page).toHaveURL(/\/agenda/);
 }
 
-/** A day the default opening hours cover (Monday to Saturday), at least two days ahead, and how many weeks ahead of the current agenda week it falls. */
-export function bookableDay(): { iso: string; weeksAhead: number } {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const today = dayStart(new Date());
-  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+const TUNIS = "Africa/Tunis";
+const DAY_MS = 86_400_000;
+
+/**
+ * A day the default opening hours cover (Monday to Saturday), at least two days ahead, and how many weeks ahead of the
+ * agenda's current week it falls. Days are counted in Tunis time, the time zone of a new business: the machine running
+ * the suite (a CI runner is on UTC) may be on another date around midnight.
+ */
+export function bookableDay(now: Date = new Date()): { iso: string; weeksAhead: number } {
+  const todayInTunis = new Intl.DateTimeFormat("en-CA", { timeZone: TUNIS }).format(now); // YYYY-MM-DD
+  const today = Date.parse(`${todayInTunis}T00:00:00Z`);
+  // Whole days from here on, in UTC: no daylight-saving hour can shift them.
+  const daysSinceMonday = (new Date(today).getUTCDay() + 6) % 7;
   for (let offset = 2; offset < 9; offset++) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
-    if (d.getDay() === 0) continue;
-    return {
-      iso: `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-      // Whole days first (a daylight-saving change makes a day 23 or 25 hours), then whole weeks.
-      weeksAhead: Math.floor(Math.round((dayStart(d).getTime() - monday.getTime()) / 86_400_000) / 7),
-    };
+    const day = new Date(today + offset * DAY_MS);
+    if (day.getUTCDay() === 0) continue; // Sunday: closed
+    return { iso: day.toISOString().slice(0, 10), weeksAhead: Math.floor((daysSinceMonday + offset) / 7) };
   }
   throw new Error("unreachable: a week always has a bookable day");
 }
@@ -78,13 +110,24 @@ export async function bookFirstSlot(page: Page, clientName: string, phone: strin
   return weeksAhead;
 }
 
+interface BusinessesPage {
+  documents?: { name: string; fields?: { name?: { stringValue?: string } } }[];
+  nextPageToken?: string;
+}
+
 /** Id of the business with this name, read from the Firestore emulator (its REST API accepts the owner token). */
 export async function businessIdByName(name: string): Promise<string> {
-  const res = await fetch(`${FIRESTORE_REST}/businesses?pageSize=300`, { headers: { Authorization: "Bearer owner" } });
-  const body = (await res.json()) as { documents?: { name: string; fields?: { name?: { stringValue?: string } } }[] };
-  const found = body.documents?.find((d) => d.fields?.name?.stringValue === name);
-  if (!found) throw new Error(`business "${name}" not found in the Firestore emulator`);
-  return found.name.split("/").pop() ?? "";
+  let pageToken = "";
+  do {
+    const url = `${FIRESTORE_REST}/businesses?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+    const res = await fetch(url, { headers: ADMIN });
+    if (!res.ok) throw new Error(`The Firestore emulator answered ${String(res.status)} when listing the businesses.`);
+    const page = (await res.json()) as BusinessesPage;
+    const found = page.documents?.find((doc) => doc.fields?.name?.stringValue === name);
+    if (found) return found.name.split("/").pop() ?? "";
+    pageToken = page.nextPageToken ?? "";
+  } while (pageToken);
+  throw new Error(`business "${name}" not found in the Firestore emulator`);
 }
 
 /** Run one of the repo's own scripts against the emulators. */

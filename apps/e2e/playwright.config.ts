@@ -2,6 +2,9 @@ import { defineConfig, devices } from "@playwright/test";
 
 const CI = Boolean(process.env.CI);
 
+/** The dashboard is served under /app/ (ADR-0018). The trailing slash lets pages be opened with relative paths. */
+const BASE_URL = (process.env.E2E_BASE_URL ?? "http://127.0.0.1:5173/app/").replace(/\/?$/, "/");
+
 /**
  * Smoke suite for the dashboard against the local emulators.
  *
@@ -20,7 +23,7 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   reporter: CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:5173",
+    baseURL: BASE_URL,
     locale: "en-US",
     trace: "off",
     screenshot: "only-on-failure",
@@ -34,7 +37,7 @@ export default defineConfig({
   webServer: {
     command: "pnpm dev",
     cwd: "../..",
-    url: "http://127.0.0.1:5173",
+    url: BASE_URL,
     reuseExistingServer: !CI,
     timeout: 300_000,
     stdout: "ignore",

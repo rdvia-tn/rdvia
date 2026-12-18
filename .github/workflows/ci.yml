@@ -4,6 +4,11 @@ name: CI
 
 on:
   workflow_call:
+    inputs:
+      e2e:
+        description: Also run the dashboard browser tests (Playwright). Only the PR workflow asks for it.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,6 +51,7 @@ jobs:
 
   e2e:
     name: dashboard e2e (Playwright)
+    if: inputs.e2e
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -68,7 +74,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ hashFiles('apps/e2e/package.json') }} # the Playwright version is pinned there
       - run: pnpm install --frozen-lockfile
       - name: Install the browser
         run: pnpm --filter @rdvia/e2e exec playwright install --with-deps chromium

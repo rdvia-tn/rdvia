@@ -41,6 +41,8 @@ Chosen option: **pnpm workspaces + Turborepo**.
 
 Workspace layout: `apps/*`, `packages/*`, `services/*`, `infra`. Internal packages are named `@rdvia/<name>`.
 
+`apps/e2e` holds the Playwright smoke suite of the dashboard (tests only, run on the emulators, `@playwright/test` pinned exactly). It ships nothing.
+
 The landing page (`apps/landing`) is a workspace package only for its `check` and `lint` tasks: no TypeScript, no bundler, no Prettier (it is in `.prettierignore`), so its served bytes never change because of tooling.
 
 ### Consequences

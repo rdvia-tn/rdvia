@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   bookFirstSlot,
+  approveAccount,
   businessIdByName,
   completeOnboarding,
   linkWhatsappNumber,
@@ -34,6 +35,8 @@ test.afterAll(async () => {
 
 test("sign up and onboarding lead to the agenda", async () => {
   await signUp(page, email);
+  // A new account waits for a Rdvia operator: approve it, and the set-up opens by itself.
+  await approveAccount(email);
   await completeOnboarding(page, businessName);
   await expect(page.getByRole("heading", { name: "Agenda" })).toBeVisible();
   await expect(page.getByText(businessName)).toBeVisible();
@@ -91,15 +94,23 @@ test("an owner exports a client's data and deletes the client", async () => {
   const exported = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
   expect(Object.keys(exported).sort()).toEqual(["appointments", "calls", "client", "conversations", "payments"]);
   expect(exported.appointments).toHaveLength(1);
-  await expect(page.getByText("The export was downloaded.")).toBeVisible();
+  await expect(page.getByText(/saved to your downloads/)).toBeVisible();
 
   await page.getByRole("button", { name: `Delete: ${clientName}` }).click();
   const dialog = page.getByRole("dialog", { name: "Delete this client?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Delete the client" }).click();
-  await expect(page.getByText(/Client deleted: 1 appointments made anonymous/)).toBeVisible();
+  await expect(page.getByText(/Client deleted\. Appointments made anonymous: 1\./)).toBeVisible();
   await expect(page.getByText(clientName)).toBeHidden();
 });
+
+/** Whether the side menu sits in the right half of the window (the menu is a vertical list, so compare its position). */
+async function menuIsOnTheRight(page: Page): Promise<boolean> {
+  const menu = await page.getByRole("navigation").first().boundingBox();
+  const window = page.viewportSize();
+  if (!menu || !window) throw new Error("the menu or the window has no size");
+  return menu.x + menu.width / 2 > window.width / 2;
+}
 
 test("Arabic switches the dashboard to right-to-left", async () => {
   await page.getByRole("link", { name: "Agenda" }).click();
@@ -109,12 +120,14 @@ test("Arabic switches the dashboard to right-to-left", async () => {
   await expect(page.locator("html")).toHaveAttribute("lang", "ar");
   await expect(page.getByRole("heading", { name: "المواعيد" })).toBeVisible();
 
-  // In RTL the first navigation link is the right-most one.
-  const links = page.getByRole("navigation").getByRole("link");
-  const first = await links.first().boundingBox();
-  const last = await links.last().boundingBox();
-  expect(first && last && first.x > last.x).toBe(true);
+  // The side menu is mirrored: on the right in RTL.
+  await expect(async () => {
+    expect(await menuIsOnTheRight(page)).toBe(true);
+  }).toPass();
 
   await page.locator("header select").selectOption("en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await expect(async () => {
+    expect(await menuIsOnTheRight(page)).toBe(false);
+  }).toPass();
 });

@@ -5,7 +5,7 @@ const FIRESTORE_URL = "http://127.0.0.1:8080/";
 async function ready(url: string): Promise<boolean> {
   try {
     const res = await fetch(url);
-    return res.status < 500;
+    return res.ok;
   } catch {
     return false;
   }
