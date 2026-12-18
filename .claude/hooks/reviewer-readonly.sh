@@ -28,7 +28,9 @@ cmd=${cmd//$'\\\n'/ } # line continuations
 if grep -Eq '\b(ba|z|da)?sh[[:space:]]+-[a-z]*c\b|\beval\b' <<<"$cmd"; then
   scan=$cmd
 else
-  scan=$(sed -E "s/'[^']*'//g; s/\"([^\"\\\\]|\\\\.)*\"//g" <<<"$cmd")
+  # Redirect targets are unquoted first (> "review.md" is still a write), then the other quoted strings dropped.
+  scan=$(sed -E "s/(>[|]?[[:space:]]*)\"([^\"]*)\"/\1\2/g; s/(>[|]?[[:space:]]*)'([^']*)'/\1\2/g" <<<"$cmd" |
+    sed -E "s/'[^']*'//g; s/\"([^\"\\\\]|\\\\.)*\"//g")
 fi
 has() { grep -Eq "$1" <<<"$scan"; }
 
@@ -54,11 +56,16 @@ while read -r refspec; do
 done < <(grep -E "${g}fetch${end}" <<<"$scan" | grep -oE '[[:space:]][+]?[^[:space:]:-][^[:space:]:]*:[^[:space:]]+' | tr -d ' ' || true)
 
 # ---------- GitHub ----------
-# Matched on the whole command: quoted values (--method='DELETE') matter here.
+# Allowlist: reviewers only read PRs, runs and the REST API. Anything else (gh pr update-branch, gh repo deploy-key,
+# gh ssh-key, gh extension install, gh auth token ...) is refused.
 o='([[:space:]]+(-R|--repo)([[:space:]]+|=)[^[:space:]]+)*'
-if grep -Eq "\bgh${o}[[:space:]]+(pr|issue|release|repo|label|secret|variable|workflow|run|gist|cache|ruleset|project)[[:space:]]+(comment|review|merge|close|reopen|edit|create|delete|ready|lock|unlock|checkout|set|enable|disable|cancel|rerun|run|upload|fork|sync|archive|unarchive|rename|transfer|pin|unpin|develop)([[:space:]]|$)" <<<"$cmd"; then
-  deny "GitHub write"
-fi
+read_gh='^(pr (view|diff|checks|list|status)|issue (view|list|status)|(run|workflow|release) (view|list)|repo view|search .*|api.*|auth status|(--)?version|(--)?help)$'
+while read -r sub; do
+  [[ -z "$sub" ]] && continue
+  grep -Eq "$read_gh" <<<"$sub" || deny "gh $sub"
+done < <(grep -oE "\bgh${o}([[:space:]]+[a-z-]+){1,2}" <<<"$scan" | sed -E "s/^gh${o}[[:space:]]+//; s/[[:space:]]+/ /g" || true)
+has "\bgh${o}[[:space:]]+auth[[:space:]]+status\b[^;&|]*[[:space:]](-[a-z]*t|--show-token)\b" && deny "gh token output"
+# gh api: GET only, no request fields. Matched on the whole command: quoted values (--method='DELETE') matter here.
 if grep -Eiq "\bgh${o}[[:space:]]+api\b[^;&|]*[[:space:]](-X|--method)([[:space:]]*|=)['\"]?(POST|PATCH|PUT|DELETE)" <<<"$cmd" ||
   grep -Eq "\bgh${o}[[:space:]]+api\b[^;&|]*[[:space:]](-[fF]|--field|--raw-field|--input)" <<<"$cmd"; then
   deny "GitHub API write"
@@ -78,13 +85,13 @@ has "\bpnpm${p}[[:space:]]+(run[[:space:]]+)?format([[:space:]]|$)" && deny "for
 has "\b(pnpm|npm|yarn)${p}[[:space:]]+(add|remove|rm|uninstall|update|up|upgrade|link|unlink|publish|dlx|patch|patch-commit)([[:space:]]|$)" &&
   deny "dependency change"
 has "\b(pnpm|npm|yarn)${p}[[:space:]]+(install|i)[[:space:]]+[^-[:space:];&|]" && deny "dependency change"
-# Output redirection to anything but /dev/null, the standard streams or /tmp.
+# Output redirection (>, >>, &>, 2>) to anything but /dev/null, the standard streams or /tmp.
 while read -r target; do
   [[ -z "$target" ]] && continue
   case "$target" in
     /dev/null | /dev/stdout | /dev/stderr | /dev/fd/* | /tmp/* | '$TMPDIR'*) ;;
     *) deny "redirection to $target" ;;
   esac
-done < <(grep -oE '(^|[^<0-9&>=-])[0-9]?>{1,2}[|]?[[:space:]]*[^[:space:]&;|<>()]+' <<<"$scan" | sed -E 's/^.*>[|]?[[:space:]]*//' || true)
+done < <(grep -oE '(^|[^<0-9>=-])(&|[0-9])?>{1,2}[|]?[[:space:]]*[^[:space:]&;|<>()]+' <<<"$scan" | sed -E 's/^.*>[|]?[[:space:]]*//' || true)
 
 exit 0
