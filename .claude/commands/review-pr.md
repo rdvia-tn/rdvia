@@ -42,6 +42,8 @@ In ONE message, launch these agents (Agent tool, `subagent_type` = agent name) s
 - `code-reviewer`, `security-reviewer`, `test-reviewer`, `perf-reviewer`
 - plus `ux-reviewer` and `a11y-reviewer` only if frontend changed.
 
+If an agent type is not found (project agents load when a session starts, so a session older than `.claude/agents/` lacks them), launch `general-purpose` instead with: `You are the <name> agent: read .claude/agents/<name>.md and follow it exactly. Read-only.` plus the same prompt.
+
 Wait for all of them. Do not review the diff yourself in parallel.
 
 ## 3. Merge into `review.md` (repo root, never committed)
