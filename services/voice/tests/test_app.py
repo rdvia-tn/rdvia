@@ -75,3 +75,28 @@ def test_rejects_unsigned_or_invalid_requests() -> None:
         assert client.post("/v1/calls/connect", content=raw, headers={SIGNATURE_HEADER: header}).status_code == 401
         assert post(client, "/v1/calls/connect", {**CALL, "sdpOffer": ""}).status_code == 400
         assert post(client, "/v1/calls/terminate", {}).status_code == 400
+
+
+def test_terminate_rejects_unsigned_or_invalid_requests() -> None:
+    sessions: list[FakeSession] = []
+
+    def factory(call: IncomingCall, _: Log) -> CallSession:
+        sessions.append(FakeSession(call))
+        return cast(CallSession, sessions[-1])
+
+    with TestClient(create_app(SETTINGS, session_factory=factory)) as client:
+        assert post(client, "/v1/calls/connect", CALL).status_code == 202
+        body = {"callId": "c1"}
+        raw = json.dumps(body).encode()
+
+        assert post(client, "/v1/calls/terminate", body, secret="wrong").status_code == 401
+        assert client.post("/v1/calls/terminate", content=raw).status_code == 401
+        # A signature for another endpoint is not valid here.
+        header = sign(SECRET, "/v1/calls/connect", raw, int(time.time() * 1000))
+        assert client.post("/v1/calls/terminate", content=raw, headers={SIGNATURE_HEADER: header}).status_code == 401
+        # An expired signature (outside the 5-minute window) is rejected.
+        header = sign(SECRET, "/v1/calls/terminate", raw, int(time.time() * 1000) - 301_000)
+        assert client.post("/v1/calls/terminate", content=raw, headers={SIGNATURE_HEADER: header}).status_code == 401
+
+        assert sessions[0].stopped == []
+        assert client.get("/health").json()["calls"] == 1

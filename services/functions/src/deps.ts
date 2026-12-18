@@ -84,7 +84,9 @@ export interface Caller {
   authTime?: number;
 }
 
-export type Actor = { type: "member"; uid: string } | { type: "ai" } | { type: "system" };
+/** `operator`: a Rdvia platform admin running an operator command on a business they are not a member of. */
+export type Actor =
+  { type: "member"; uid: string } | { type: "operator"; uid: string } | { type: "ai" } | { type: "system" };
 
 /** Context for domain functions shared by the command API, the agent tools and the webhook pipeline. */
 export interface DomainCtx extends Deps {

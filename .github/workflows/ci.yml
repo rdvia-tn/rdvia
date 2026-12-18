@@ -39,6 +39,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Formatting
         run: pnpm format:check
+      - name: Reviewer agents' read-only hook (.claude/hooks)
+        run: pnpm test:hooks
       - name: Lint, typecheck, checks, tests, build
         run: pnpm turbo run lint typecheck check test build
 

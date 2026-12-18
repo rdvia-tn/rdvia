@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportFileName, exportJson, matchesSearch } from "./logic";
+import { exportFileName, exportJson, hasActiveAppointment, matchesSearch } from "./logic";
 
 const client = { name: "Hélène Ben Salah", phone: "+21620123456" };
 
@@ -35,5 +35,12 @@ describe("clients logic", () => {
 
   it("writes the export as indented JSON", () => {
     expect(exportJson({ a: 1 })).toBe('{\n  "a": 1\n}');
+  });
+
+  it("counts an appointment as active when it is confirmed or waiting for its deposit", () => {
+    expect(hasActiveAppointment([{ status: "confirmed" }])).toBe(true);
+    expect(hasActiveAppointment([{ status: "cancelled" }, { status: "pending_deposit" }])).toBe(true);
+    expect(hasActiveAppointment([{ status: "cancelled" }, { status: "completed" }, { status: "no_show" }])).toBe(false);
+    expect(hasActiveAppointment([])).toBe(false);
   });
 });

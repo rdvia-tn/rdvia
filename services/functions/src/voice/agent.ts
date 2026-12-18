@@ -29,8 +29,13 @@ import {
 } from "../messaging/conversations.js";
 import { runAgent } from "../messaging/inbound.js";
 import { deliver, recordOutbound } from "../messaging/outbound.js";
-import { globalPaths, paths } from "../paths.js";
-import { VOICE_SIGNATURE_HEADER, verifyVoiceRequest } from "./auth.js";
+import { globalPaths, paths, sha256 } from "../paths.js";
+import {
+  VOICE_SIGNATURE_HEADER,
+  VOICE_SIGNATURE_TOLERANCE_S,
+  verifyVoiceRequest,
+  voiceSignatureNonce,
+} from "./auth.js";
 import type { CallDoc, VoiceCallDoc } from "./calls.js";
 
 /** Logical path covered by the signature (the function URL itself differs per project and emulator). */
@@ -96,6 +101,9 @@ export interface VoiceHttpResponse {
 
 const json = (status: number, body: unknown): VoiceHttpResponse => ({ status, body });
 
+/** Keep a used signature until its timestamp can no longer pass verification (± tolerance around now). */
+const NONCE_RETENTION_MS = 2 * VOICE_SIGNATURE_TOLERANCE_S * 1000;
+
 /**
  * Internal endpoint for the voice worker (ADR-0011): verify the HMAC signature on the raw body, then resolve the
  * business from the call id stored by the webhook. The worker never chooses a business, and the model never
@@ -111,9 +119,21 @@ export async function handleVoiceAgent(
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
   const header = req.headers[VOICE_SIGNATURE_HEADER];
   const signature = Array.isArray(header) ? header[0] : header;
-  if (!verifyVoiceRequest(secret, VOICE_AGENT_PATH, req.rawBody, signature, deps.now())) {
+  if (signature === undefined || !verifyVoiceRequest(secret, VOICE_AGENT_PATH, req.rawBody, signature, deps.now())) {
     log.warn("voice request signature rejected", { hasSignature: signature !== undefined });
     return json(401, { error: "invalid_signature" });
+  }
+  // A valid signature works once: a captured request can't be replayed inside the timestamp window.
+  try {
+    await globalPaths(deps.db)
+      .voiceNonces.doc(sha256(voiceSignatureNonce(signature)))
+      .create({ expireAt: Timestamp.fromMillis(deps.now() + NONCE_RETENTION_MS) });
+  } catch (err) {
+    if ((err as { code?: number }).code === 6) {
+      log.warn("voice request replay rejected");
+      return json(401, { error: "replayed" });
+    }
+    throw err;
   }
   let parsed: VoiceRequest;
   try {
