@@ -46,9 +46,9 @@ Chosen option: "B", because it reaches the clients text reminders miss, stays in
 **Who is called.** A client is called once, never twice, when all of these hold:
 
 - the business turned outbound calls on (`settings.voice.outboundCalls`, off by default) and its plan includes voice (`features.voice`, ADR-0015) and is not suspended;
-- the appointment is `confirmed`, its 24-hour reminder was sent, and the client has not confirmed, cancelled or moved it 3 hours later. This needs the confirmed state of #30;
+- the appointment is `confirmed`, the business's earliest reminder was sent (the one furthest ahead, `settings.reminderOffsetsMin`, ADR-0009; 24 hours by default) and it was at least 12 hours before the start, and the client has not confirmed, cancelled or moved it 3 hours later. A business whose earliest reminder is under 12 hours ahead gets no calls (open question 3). This needs the confirmed state of #30;
 - the client has a call permission that Meta still reports as granted (call permission state endpoint, checked right before dialing);
-- it is between 09:00 and 20:00 in the business's timezone, and the appointment is still more than 2 hours ahead.
+- it is between 09:00 and 20:00 in the business's timezone, and the appointment is still more than 2 hours ahead. If the client becomes eligible outside that window (a reminder sent at 19:00 makes them eligible at 22:00), the call waits for the next 09:00 if the appointment is then still more than 2 hours ahead; otherwise the appointment is flagged in the inbox instead.
 
 Everyone else who did not confirm is flagged in the inbox (`needsAttention`), as in option A.
 
@@ -61,8 +61,10 @@ Everyone else who did not confirm is flagged in the inbox (`needsAttention`), as
 **The call.**
 
 - One attempt; no retry. An unanswered call counts toward the 4 that revoke permission, so the next appointment falls back to the inbox flag.
-- The voice worker gains an outbound mode: it creates the SDP offer and places the call; the `connect` webhook with Meta's SDP answer goes through `whatsappWebhook` and `forwardCall` (ADR-0011) to the worker.
-- Each turn runs in `voiceAgent` with an outbound reminder context: say who is calling and why, then confirm, cancel or move the appointment with the existing tools. The outcome is recorded on the appointment as for a reply to the reminder (#30).
+- **Dialing.** A task (not the `sweep` itself, and not inside a transaction) checks the permission with Meta, then writes `voiceCalls/{id}` with `direction: "outbound"` and the `businessId`, `conversationId` and `appointmentId` taken from the appointment record, before it asks the worker to dial. The worker's dial endpoint is a separate HMAC-signed, path-bound `/v1/...` route whose body carries the call id and the number to dial, never a `businessId`: the tenant always comes from the index the functions wrote.
+- **Meta's answer.** Today the webhook adapter drops business-initiated calls and any `connect` that isn't an SDP offer (`parseCalls`), and `handleCallEvent` always creates an inbound call. The adapter gets a new `CallEvent` variant for a business-initiated `connect` with an SDP answer, and `handleCallEvent` branches on the stored outbound index (matched by the provider call id; direction from the index, never from the payload), keeping the `index.businessId` check, then `forwardCall` (ADR-0011) passes the answer to the worker.
+- **The worker** gains an outbound mode: it creates the SDP offer, places the call through the Calls API and applies Meta's answer.
+- Each turn runs in `voiceAgent` with an outbound reminder context, loaded server-side from `index.appointmentId` once per call: say who is calling and why, then confirm, cancel or move the appointment with the existing tools. The outcome is recorded on the appointment as for a reply to the reminder (#30).
 - A `CALLING_TIER_UPDATE` restriction or a `RED` quality rating stops outbound calls for that number until the team turns them on again.
 
 **Cost per call** (to fill in from Meta's USD calling rate card for "Rest of Africa" before acceptance):
@@ -79,17 +81,23 @@ An unanswered call has no duration; we expect no call charge for it, to be confi
 ### Consequences
 
 - Good, because only clients who said yes are called, once, and only when the text reminder failed.
-- Good, because nothing new on the agent side: same prompt rules, tools and tenancy as inbound calls.
+- Good, because the agent keeps the same prompt rules, tools and tenancy as inbound calls; only its turn context is new.
 - Good, because the cost is bounded: at most one call per appointment, and only for a subset of clients.
 - Bad, because it depends on four things that are not done: reminder confirmation (#30), the voice worker deployed (#37), the 2,000 messaging-limit prerequisite on a real number (#47), and counsel's answer on recording (#50).
 - Bad, because many clients will not grant permission, so the inbox flag stays the main fallback.
 - Bad, because Arabic TTS speaks MSA, not Derja (ADR-0011), which may sound stiff on a call the client did not start.
-- Bad, because the worker needs an outbound mode (creating the SDP offer, placing the call), which is new code on the VM.
+- Bad, because the call path is new code in four places: the worker's outbound mode and dial route, the webhook adapter (business-initiated `connect` with an SDP answer), `handleCallEvent` (outbound index) and `voiceAgent` (reminder context).
 
 ### Confirmation
 
 - Product answers the open questions below and the rate is read from Meta's rate card; then this ADR moves to `accepted`.
-- Implementation issues are opened (permission request and `consent.calls` with rules tests, eligibility in the sweep, worker outbound mode, outbound turn context, settings toggle with en/fr/ar strings), each with integration tests on the emulators.
+- Implementation issues are opened, each naming its tests:
+  - permission request and `consent.calls`: rules tests; webhook integration tests for "permission webhook rejects a bad signature" (401, `consent.calls` unchanged), "a duplicate permission or status event is a no-op" (same event id twice, one write) and "an automatic revoke clears `consent.calls`";
+  - eligibility: Vitest on the pure rules ("eligibility window boundaries": 08:59, 20:00 and exactly 2 hours ahead excluded, 09:00 included; "earliest reminder under 12 hours: no call"), and the sweep's query pages like the reminder dispatch (`DISPATCH_BATCH`), with a composite index if needed;
+  - dialing task: integration test "permission revoked at dial time: no call, inbox flag set";
+  - outbound `connect` and call statuses (`RINGING`, `ACCEPTED`, `REJECTED`, `COMPLETED`) and `CALLING_TIER_UPDATE`: webhook integration tests, including a bad signature and a duplicate event;
+  - worker outbound mode: pytest "outbound mode builds an SDP offer and posts connect";
+  - outbound turn context and the settings toggle (en/fr/ar strings).
 - `docs/privacy/processing-register.md` gets the call permission in the same PR that stores it.
 
 ## Pros and cons of the options
@@ -118,7 +126,7 @@ An unanswered call has no duration; we expect no call charge for it, to be confi
 
 1. Is outbound calling a plan feature of its own, or part of `features.voice`?
 2. Only for appointments with a deposit or a long service, or for any appointment?
-3. Is "no reply 3 hours after the 24-hour reminder" the right trigger, and is 09:00 to 20:00 the right calling window?
+3. Is "no reply 3 hours after the earliest reminder, if it was at least 12 hours ahead" the right trigger, and is 09:00 to 20:00 (waiting for the next morning when needed) the right calling window?
 4. Should the agent ask for permanent or temporary permission by default?
 
 ## More information
