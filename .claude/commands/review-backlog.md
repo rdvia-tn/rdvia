@@ -30,12 +30,12 @@ For each PR, in ascending number order, one at a time (never several PRs in para
 
 - Follow `.claude/commands/review-pr.md` for `<number> --review-only`: check out, detect frontend, run the reviewers in parallel, write `review.md`, post the comment. Skip step 5 entirely.
 - Record from that `review.md`: number, author, title, base, blocker/major/minor counts, recommendation, and whether checks failed or did not run.
-- If one PR fails (checkout conflict, empty diff, agent error), record `error: <reason>` for it and continue with the next.
+- If one PR fails (checkout conflict, empty diff, agent error), record `error: <reason>` for it and continue with the next. A PR stopped by the untrusted PR gate (step 0 of `review-pr.md`) is recorded as `skipped: <reason>`, never checked out.
 - Return to `START` between PRs so each checkout starts clean.
 
 ## 4. Write `backlog.md` (repo root, never committed)
 
-Sort by risk: blockers desc, then majors desc, then minors desc, then PR number. Errors last.
+Sort by risk: blockers desc, then majors desc, then minors desc, then PR number. Skipped and errors last.
 
 ```markdown
 ## PR backlog review (<date>)

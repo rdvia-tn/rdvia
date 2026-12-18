@@ -8,23 +8,27 @@ Review pull request `$ARGUMENTS` of `rdvia-tn/rdvia`.
 ## 0. Parse arguments and check out
 
 - `PR` = the first number in `$ARGUMENTS`. `FIX` = `--fix` present. `REVIEW_ONLY` = `--review-only` present (wins over everything: `/review-backlog` passes it).
-- Stop if the working tree has tracked changes: `git status --porcelain --untracked-files=no` must be empty. Remember the current branch: `START=$(git branch --show-current)`.
-- Check out and read PR metadata. Try the `gh` porcelain first; Claude Code on the web refuses GraphQL, so on any error use the REST fallback:
+- Stop if the working tree has tracked changes: `git status --porcelain --untracked-files=no` must be empty. Remember the current branch: `START=$(git branch --show-current)`, and `ME=$(gh api user -q .login)`.
+- Read PR metadata and changed files over REST **before** any checkout (once checked out, the PR's own `.claude/hooks/*` run on every Bash call). `.base.ref` is what `gh pr view "$PR" --json baseRefName -q .baseRefName` returns; Claude Code on the web refuses that GraphQL call.
 
 ```bash
-gh pr checkout "$PR"
-BASE=$(gh pr view "$PR" --json baseRefName -q .baseRefName)
-```
-
-```bash
-# REST fallback
 META=$(gh api "repos/rdvia-tn/rdvia/pulls/$PR")
-BASE=$(jq -r .base.ref <<<"$META"); HEAD_REF=$(jq -r .head.ref <<<"$META")
+BASE=$(jq -r .base.ref <<<"$META"); HEAD_REF=$(jq -r .head.ref <<<"$META"); HEAD_SHA=$(jq -r .head.sha <<<"$META")
 AUTHOR=$(jq -r .user.login <<<"$META"); SAME_REPO=$(jq -r '.head.repo.full_name == .base.repo.full_name' <<<"$META")
-git fetch origin "pull/$PR/head" && git checkout -B "$HEAD_REF" FETCH_HEAD
+gh api "repos/rdvia-tn/rdvia/pulls/$PR/files?per_page=100&page=1" -q '.[].filename'  # next page while 100 come back
 ```
 
-- Always set `BASE`, `HEAD_REF`, `AUTHOR`, `SAME_REPO` (from REST if the porcelain path skipped them). `BASE` may be another feature branch (stacked PRs): never assume `main`. Then `git fetch origin "$BASE" --quiet`.
+- `BASE` may be another feature branch (stacked PRs): never assume `main`.
+- **Untrusted PR gate**: `TRUSTED` = (`AUTHOR == ME`). If not trusted and a changed file is under `.claude/` or `.github/`, or is `CLAUDE.md`: do not check out; stop and ask the user (in `/review-backlog`: skip it as `skipped: changes .claude/.github/CLAUDE.md, review manually`). Local checks execute the PR's code, so they run only when `TRUSTED`; otherwise test-reviewer reports CI results for `HEAD_SHA`.
+- Check out into a scratch branch, never over an existing local branch:
+
+```bash
+gh pr checkout "$PR" --branch "review/pr-$PR" --force
+# on a GraphQL refusal:
+git fetch origin "pull/$PR/head" && git checkout -B "review/pr-$PR" FETCH_HEAD
+git fetch origin "$BASE" --quiet
+```
+
 - If `gh` itself is missing or unauthenticated (`gh api user` fails): continue with the local branch only if the user already checked it out, else stop and say so.
 
 ## 1. Detect frontend changes
@@ -33,7 +37,7 @@ git fetch origin "pull/$PR/head" && git checkout -B "$HEAD_REF" FETCH_HEAD
 
 ## 2. Run reviewers in parallel
 
-In ONE message, launch these agents (Agent tool, `subagent_type` = agent name) so they run concurrently. Prompt each with: `PR #$PR, BASE=$BASE. Review only git diff origin/$BASE...HEAD. Follow your agent instructions and output format.`
+In ONE message, launch these agents (Agent tool, `subagent_type` = agent name) so they run concurrently. Prompt each with: `PR #$PR, BASE=$BASE, HEAD_SHA=$HEAD_SHA, RUN_CHECKS=<TRUSTED>. Review only git diff origin/$BASE...HEAD. Follow your agent instructions and output format.`
 
 - `code-reviewer`, `security-reviewer`, `test-reviewer`, `perf-reviewer`
 - plus `ux-reviewer` and `a11y-reviewer` only if frontend changed.
@@ -81,9 +85,9 @@ Empty sections say `None`. Never include secrets, phone numbers or message bodie
 ## 5. Fix (conditional)
 
 - `ME=$(gh api user -q .login)`. Fix mode only if `REVIEW_ONLY` is false AND (`AUTHOR == ME` OR `FIX`) AND `SAME_REPO` is true (a fork branch cannot be pushed: say so). Otherwise: review-only, push nothing, go to step 6.
-- In fix mode: fix blocker and major findings only, following `CLAUDE.md`. Re-run the failing/affected checks (`pnpm turbo run lint typecheck test --filter="...[origin/$BASE]"`, `pnpm format:check`). Stage files explicitly (`git add <path> …`, never `git add -A` / `.`; never `review.md` or `backlog.md`), commit `review: address findings`, then `git push origin "$HEAD_REF"` (no force). A `claude/*` head branch is refused by `.claude/hooks/block-claude-branches.sh`: report it, do not work around it.
+- In fix mode: fix blocker and major findings only, following `CLAUDE.md`. Re-run the failing/affected checks (`pnpm turbo run lint typecheck test --filter="...[origin/$BASE]"`, `pnpm format:check`). Stage files explicitly (`git add <path> …`, never `git add -A` / `.`; never `review.md` or `backlog.md`), commit `review: address findings`, then `git push origin "HEAD:$HEAD_REF"` from `review/pr-$PR` (no force). A `claude/*` head branch is refused by `.claude/hooks/block-claude-branches.sh`: report it, do not work around it.
 - A fix you cannot make safely stays listed as open.
 
 ## 6. Report
 
-In chat: the recommendation and counts, what was fixed (commit SHA) if anything, and the findings left for a human: remaining minors in fix mode, or **all** findings in review-only mode. Do not fix minors. Finally `git checkout "$START"` if it was set and differs.
+In chat: the recommendation and counts, what was fixed (commit SHA) if anything, and the findings left for a human: remaining minors in fix mode, or **all** findings in review-only mode. Do not fix minors. Finally `git checkout "$START"` and `git branch -D "review/pr-$PR"`.
