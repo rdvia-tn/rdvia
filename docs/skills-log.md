@@ -36,9 +36,9 @@ All are project-scoped copies in `.claude/skills/`.
 
 Claude Code plugins declared in `.claude/settings.json` (`extraKnownMarketplaces` + `enabledPlugins`). The marketplace `ref` pins an exact commit, and a plugin served from the marketplace repo is pinned with it ([marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference.md)). To move a pin, vet the new commit the same way and update `ref` in the same PR as this table.
 
-| Plugin      | Source                           | Pinned commit | Added      | PR  |
-| ----------- | -------------------------------- | ------------- | ---------- | --- |
-| `egm@egm` ⁵ | google/elephant-goldfish-model ⁴ | `fcbf336`     | 2026-12-18 | TBD |
+| Plugin      | Source                           | Pinned commit | Added      | PR                                                 |
+| ----------- | -------------------------------- | ------------- | ---------- | -------------------------------------------------- |
+| `egm@egm` ⁵ | google/elephant-goldfish-model ⁴ | `fcbf336`     | 2026-12-18 | [#132](https://github.com/rdvia-tn/rdvia/pull/132) |
 
 ⁴ Elephant-Goldfish Model v0.2.0, Google LLC, Apache-2.0. Develops design docs with context and reviews them with fresh-context subagents. The Claude plugin is markdown only: 9 skills and 10 read-only reviewer agents (plus two orchestrators that spawn agents and write files). No hooks, no MCP servers, no scripts run by the plugin. The repo's `.py`/`.ts` files are its own CI and release tooling.
 
