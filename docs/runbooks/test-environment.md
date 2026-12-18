@@ -141,12 +141,12 @@ Lets the team message the assistant from their own phones before a real WhatsApp
    - `WHATSAPP_VERIFY_TOKEN`: keep the random value from section 1.4. Read it for step 6 in Cloud Console → Secret Manager.
 5. **Deploy** the backend (section 2). A deploy pins each function to the secret versions that exist at that moment: a new version is only used after the next deploy.
 6. **Webhook.** In the app's WhatsApp → Configuration, set the callback URL to the `whatsappWebhook` URL printed by the deploy and the verify token from step 4, then subscribe to the `messages` field ([webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint)).
-7. **Subscribe the app to the WhatsApp Business Account.** Without this, Meta verifies the webhook but delivers no messages ([manage webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/manage-webhooks)). In your own terminal, so the token stays out of the shell history:
+7. **Subscribe the app to the WhatsApp Business Account.** Without this, Meta verifies the webhook but delivers no messages ([manage webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/manage-webhooks)). In your own terminal. The token goes to curl through standard input, so it stays out of the shell history and out of the process list:
    ```bash
    read -rs WA_TOKEN   # paste the system user token, then Enter
    ```
    ```bash
-   curl -X POST "https://graph.facebook.com/v26.0/<WABA id>/subscribed_apps" -H "Authorization: Bearer $WA_TOKEN"
+   printf 'Authorization: Bearer %s\n' "$WA_TOKEN" | curl -X POST "https://graph.facebook.com/v26.0/<WABA id>/subscribed_apps" -H @-; unset WA_TOKEN
    ```
    It answers `{"success":true}`.
 8. **Link the number to the test business.** Sign in once with your Google account (application default credentials, no key file):
@@ -158,11 +158,11 @@ Lets the team message the assistant from their own phones before a real WhatsApp
    ```
    Find the business id in the Firebase console (Firestore → `businesses`), then:
    ```bash
-   FIREBASE_PROJECT_ID=rdvia-b824f pnpm --filter @rdvia/infra link-whatsapp <businessId> <phone number id> <+display number> --yes
+   FIREBASE_PROJECT_ID=rdvia-b824f pnpm --filter @rdvia/infra link-whatsapp <businessId> <phone number id> <+15551234567> --yes
    ```
-   It prints `linked <phone number id> to business <businessId>`.
+   The display number is in international format with no spaces or dashes (API Setup shows `+1 555-…`; type `+1555…`). It prints `linked <phone number id> to business <businessId>`.
 9. **Check both directions.** Send a message from a team phone to the test number: it shows up in the dashboard inbox. Then answer it from the inbox: the reply reaches the phone and isn't marked as not delivered.
 
-**Assistant replies.** The model is chosen by `LLM_PROVIDER` in `services/functions/.env.rdvia-b824f` (`offline` hands every conversation to the team; `gemini` needs the `GEMINI_API_KEY` secret, ADR-0021). After changing it, deploy again (section 2).
+**Assistant replies.** `LLM_PROVIDER` in `services/functions/.env.rdvia-b824f` chooses the model; `offline` hands every conversation to the team. The other values, and the secret each one needs, are in `services/functions/.env.example`. After changing it, deploy again (section 2).
 
 **Old secret versions.** After a deploy, versions that no deployed function uses can be removed with `pnpm --filter @rdvia/infra exec firebase functions:secrets:prune --project rdvia-b824f`. It lists them and asks before destroying; destroying can't be undone.
