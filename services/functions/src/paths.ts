@@ -25,6 +25,7 @@ export function paths(db: Firestore, businessId: string) {
     payments: business.collection(COLLECTIONS.payments),
     calls: business.collection(COLLECTIONS.calls),
     invoices: business.collection(COLLECTIONS.invoices),
+    supportAccess: business.collection(COLLECTIONS.supportAccess),
   };
 }
 export type TenantPaths = ReturnType<typeof paths>;

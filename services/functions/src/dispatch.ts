@@ -6,7 +6,7 @@ import {
   type CommandResults,
   type CommandType,
 } from "@rdvia/shared";
-import { requirePlatformAdmin, requireRole } from "./authz.js";
+import { requireAccess, requirePlatformAdmin } from "./authz.js";
 import type { Caller, Ctx, Deps } from "./deps.js";
 import { invalidArgument, toHttpsError } from "./errors.js";
 import { createAppointment, getAvailability, setAppointmentStatus } from "./handlers/appointments.js";
@@ -32,6 +32,7 @@ import { callRecordingUrl } from "./handlers/calls.js";
 import { registerDevice, setNotifications, unregisterDevice } from "./handlers/devices.js";
 import { markPaymentRefunded } from "./handlers/payments.js";
 import { markConversationRead, replyToConversation, setConversationMode } from "./handlers/conversations.js";
+import { closeSupport, listBusinesses, listUsers, openSupport } from "./handlers/operator.js";
 import { acceptInvitation, createInvitation, removeMember, revokeInvitation } from "./handlers/team.js";
 import { deleteException, upsertException, upsertService, upsertStaff } from "./handlers/config.js";
 import { createLogger, type Logger } from "./log.js";
@@ -78,6 +79,10 @@ const handlers: Handlers = {
   "account.requestAccess": requestAccess,
   "accountRequest.list": listAccountRequests,
   "accountRequest.decide": decideAccountRequest,
+  "operator.listBusinesses": listBusinesses,
+  "operator.listUsers": listUsers,
+  "support.open": openSupport,
+  "support.close": closeSupport,
 };
 
 /**
@@ -113,7 +118,12 @@ export async function dispatch(
       log,
     };
     if (operator) await requirePlatformAdmin(ctx);
-    else if ("businessId" in cmd) await requireRole(ctx, cmd.businessId, cmd.type);
+    else if ("businessId" in cmd && (await requireAccess(ctx, cmd.businessId, cmd.type)) === "operator") {
+      // An operator working in a business they opened (ADR-0022): audit entries and logs say so.
+      log = log.with({ support: true });
+      ctx.actor = { type: "operator", uid: caller.uid };
+      ctx.log = log;
+    }
 
     const run = handlers[cmd.type] as (ctx: Ctx, cmd: Command) => Promise<unknown>;
     const result = await run(ctx, cmd);

@@ -11,6 +11,8 @@ export interface LogContext {
   callId?: string;
   /** Push event id (hashed trigger event id). */
   pushId?: string;
+  /** True for a command a Rdvia operator runs in a business opened with support access (ADR-0022). */
+  support?: boolean;
 }
 
 export type LogFields = Record<string, string | number | boolean | null | undefined>;

@@ -1,0 +1,236 @@
+// Support access (ADR-0022): Rdvia operators list every business and account, and open a business to work in it like
+// its owner for an hour. Each opening is in the business's audit log.
+import { Timestamp } from "firebase-admin/firestore";
+import { describe, expect, it } from "vitest";
+import { SUPPORT_ACCESS_MINUTES, type OperatorBusinessView, type OperatorUserView } from "@rdvia/shared";
+import type { Caller } from "../src/deps.js";
+import { addStaffMember, auth, book, call, db, expectError, makeDeps, newUser, NOW, setupBusiness } from "./helpers.js";
+
+const HOUR = SUPPORT_ACCESS_MINUTES * 60_000;
+
+async function operator(): Promise<Caller> {
+  const admin = await newUser();
+  await db.doc(`platformAdmins/${admin.uid}`).set({ email: admin.email, createdAt: Timestamp.now() });
+  await auth.setCustomUserClaims(admin.uid, { pa: true });
+  return admin;
+}
+
+const open = (admin: Caller, businessId: string, d = makeDeps()) =>
+  call<{ ok: true; expiresAt: string }>(admin, { type: "support.open", businessId }, d);
+
+const service = (businessId: string) => ({
+  type: "service.upsert",
+  businessId,
+  service: {
+    name: { fr: "Blanchiment" },
+    durationMin: 30,
+    bufferMin: 0,
+    priceMillimes: 90_000,
+    deposit: { type: "none" },
+    active: true,
+  },
+});
+
+async function auditActions(businessId: string) {
+  const snap = await db.collection(`businesses/${businessId}/auditLog`).get();
+  return snap.docs.map((d) => d.data() as { action: string; actor: { type: string; uid?: string } });
+}
+
+async function findUser(admin: Caller, uid: string): Promise<OperatorUserView | undefined> {
+  let pageToken: string | undefined;
+  // The Auth emulator keeps the accounts of every test file: look through the pages.
+  for (let page = 0; page < 200; page++) {
+    const res = await call<{ users: OperatorUserView[]; nextPageToken: string | null }>(admin, {
+      type: "operator.listUsers",
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const found = res.users.find((u) => u.uid === uid);
+    if (found || !res.nextPageToken) return found;
+    pageToken = res.nextPageToken;
+  }
+  return undefined;
+}
+
+describe("operator lists", () => {
+  it("lists every business with its owner, team size and subscription", async () => {
+    const b = await setupBusiness();
+    await addStaffMember(b.businessId);
+    const admin = await operator();
+    const res = await call<{ businesses: OperatorBusinessView[]; truncated: boolean }>(admin, {
+      type: "operator.listBusinesses",
+    });
+    expect(res.businesses.find((x) => x.businessId === b.businessId)).toEqual({
+      businessId: b.businessId,
+      name: "Cabinet El Menzah",
+      type: "dentist",
+      onboarded: false,
+      createdAt: new Date(NOW).toISOString(),
+      owner: { uid: b.owner.uid, email: b.owner.email },
+      members: 2,
+      subscription: {
+        plan: expect.any(String) as string,
+        status: "trialing",
+        coveredUntil: expect.any(String) as string,
+      },
+    });
+  });
+
+  it("lists accounts with the businesses they belong to", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    expect(await findUser(admin, b.owner.uid)).toMatchObject({
+      uid: b.owner.uid,
+      email: b.owner.email,
+      providers: ["password"],
+      disabled: false,
+      operator: false,
+      memberships: [{ businessId: b.businessId, role: "owner" }],
+    });
+    expect(await findUser(admin, admin.uid)).toMatchObject({ operator: true, memberships: [] });
+  });
+
+  it("is closed to everyone but operators", async () => {
+    const b = await setupBusiness();
+    for (const caller of [b.owner, await newUser()]) {
+      await expectError(call(caller, { type: "operator.listBusinesses" }), "permission-denied");
+      await expectError(call(caller, { type: "operator.listUsers" }), "permission-denied");
+      await expectError(call(caller, { type: "support.open", businessId: b.businessId }), "permission-denied");
+      await expectError(call(caller, { type: "support.close", businessId: b.businessId }), "permission-denied");
+    }
+  });
+});
+
+describe("support access", () => {
+  it("is refused until the operator opens the business", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    await expectError(call(admin, service(b.businessId)), "permission-denied");
+    await expectError(book(admin, b, "2026-12-07T10:00"), "permission-denied");
+  });
+
+  it("opens for an hour and records the opening", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    expect(await open(admin, b.businessId)).toEqual({ ok: true, expiresAt: new Date(NOW + HOUR).toISOString() });
+
+    const access = (await db.doc(`businesses/${b.businessId}/supportAccess/${admin.uid}`).get()).data();
+    expect(Object.keys(access ?? {}).sort()).toEqual(["expireAt", "openedAt"]);
+    expect((access?.expireAt as Timestamp).toMillis()).toBe(NOW + HOUR);
+    expect(await auditActions(b.businessId)).toContainEqual(
+      expect.objectContaining({ action: "support.open", actor: { type: "operator", uid: admin.uid } }),
+    );
+    await expectError(open(admin, "noSuchBusiness"), "not-found", "not_found");
+  });
+
+  it("lets the operator work like the owner, recorded as an operator", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    await open(admin, b.businessId);
+
+    await expect(call(admin, service(b.businessId))).resolves.toHaveProperty("serviceId");
+    const { appointmentId } = await book(admin, b, "2026-12-07T10:00");
+    const appointment = (await db.doc(`businesses/${b.businessId}/appointments/${appointmentId}`).get()).data();
+    expect(appointment).toMatchObject({ status: "confirmed", createdBy: { type: "operator", uid: admin.uid } });
+    await expect(
+      call(admin, { type: "invitation.create", businessId: b.businessId, email: null }),
+    ).resolves.toHaveProperty("token");
+
+    const byOperator = (await auditActions(b.businessId)).filter((e) => e.actor.type === "operator");
+    expect(byOperator.map((e) => e.action).sort()).toEqual([
+      "appointment.create",
+      "client.create",
+      "invitation.create",
+      "service.create",
+      "support.open",
+    ]);
+    expect(byOperator.every((e) => e.actor.uid === admin.uid)).toBe(true);
+  });
+
+  it("keeps closing and handing over the business with its owner", async () => {
+    const b = await setupBusiness();
+    const staff = await addStaffMember(b.businessId);
+    const admin = await operator();
+    await open(admin, b.businessId);
+    const fresh = { ...admin, authTime: Math.floor(NOW / 1000) };
+    await expectError(
+      call(fresh, { type: "business.delete", businessId: b.businessId, confirmName: "Cabinet El Menzah" }),
+      "permission-denied",
+    );
+    await expectError(
+      call(fresh, { type: "business.transferOwnership", businessId: b.businessId, uid: staff.uid }),
+      "permission-denied",
+    );
+    await expectError(
+      call(admin, {
+        type: "member.setNotifications",
+        businessId: b.businessId,
+        notifications: { attention: false, bookings: false },
+      }),
+      "permission-denied",
+    );
+    expect((await db.doc(`businesses/${b.businessId}`).get()).get("ownerUid")).toBe(b.owner.uid);
+  });
+
+  it("opens one business only", async () => {
+    const a = await setupBusiness();
+    const other = await setupBusiness();
+    const admin = await operator();
+    await open(admin, a.businessId);
+    await expectError(call(admin, service(other.businessId)), "permission-denied");
+    // Another operator has not opened it.
+    await expectError(call(await operator(), service(a.businessId)), "permission-denied");
+  });
+
+  it("ends after an hour, and opening again starts the hour over", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    const d = makeDeps();
+    await open(admin, b.businessId, d);
+
+    d.setNow(NOW + HOUR - 1);
+    await expect(call(admin, service(b.businessId), d)).resolves.toHaveProperty("serviceId");
+    d.setNow(NOW + HOUR);
+    await expectError(call(admin, service(b.businessId), d), "permission-denied");
+
+    expect(await open(admin, b.businessId, d)).toEqual({ ok: true, expiresAt: new Date(NOW + 2 * HOUR).toISOString() });
+    await expect(call(admin, service(b.businessId), d)).resolves.toHaveProperty("serviceId");
+  });
+
+  it("ends when the operator leaves", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    await open(admin, b.businessId);
+    expect(await call(admin, { type: "support.close", businessId: b.businessId })).toEqual({ ok: true });
+    expect((await db.doc(`businesses/${b.businessId}/supportAccess/${admin.uid}`).get()).exists).toBe(false);
+    await expectError(call(admin, service(b.businessId)), "permission-denied");
+
+    // Leaving twice changes nothing and writes no second entry.
+    await call(admin, { type: "support.close", businessId: b.businessId });
+    expect((await auditActions(b.businessId)).filter((e) => e.action === "support.close")).toHaveLength(1);
+  });
+
+  it("ends at once when the operator role is revoked", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    await open(admin, b.businessId);
+    await db.doc(`platformAdmins/${admin.uid}`).delete();
+    await expectError(call(admin, service(b.businessId)), "permission-denied");
+    await expectError(open(admin, b.businessId), "permission-denied");
+  });
+
+  it("gives an operator who is staff of the business the owner's commands only while it is open", async () => {
+    const b = await setupBusiness();
+    const staff = await addStaffMember(b.businessId);
+    await db.doc(`platformAdmins/${staff.uid}`).set({ email: staff.email, createdAt: Timestamp.now() });
+    await expectError(call(staff, service(b.businessId)), "permission-denied");
+
+    await open(staff, b.businessId);
+    await expect(call(staff, service(b.businessId))).resolves.toHaveProperty("serviceId");
+    // What their own role allows is still done as a member.
+    const { appointmentId } = await book(staff, b, "2026-12-07T11:00");
+    expect((await db.doc(`businesses/${b.businessId}/appointments/${appointmentId}`).get()).get("createdBy")).toEqual({
+      type: "member",
+      uid: staff.uid,
+    });
+  });
+});

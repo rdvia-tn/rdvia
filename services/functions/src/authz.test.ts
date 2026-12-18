@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRun } from "./authz.js";
+import { canRun, canRunWithSupport } from "./authz.js";
 
 describe("canRun", () => {
   it("lets owners run everything", () => {
@@ -16,5 +16,19 @@ describe("canRun", () => {
   });
   it("denies non-members", () => {
     expect(canRun(null, "availability.get")).toBe(false);
+  });
+});
+
+describe("canRunWithSupport", () => {
+  it("lets an operator with support access work like the owner", () => {
+    expect(canRunWithSupport("appointment.create")).toBe(true);
+    expect(canRunWithSupport("service.upsert")).toBe(true);
+    expect(canRunWithSupport("member.remove")).toBe(true);
+    expect(canRunWithSupport("client.export")).toBe(true);
+  });
+  it("keeps closing and handing over the business with its owner", () => {
+    expect(canRunWithSupport("business.delete")).toBe(false);
+    expect(canRunWithSupport("business.transferOwnership")).toBe(false);
+    expect(canRunWithSupport("member.setNotifications")).toBe(false);
   });
 });

@@ -84,7 +84,10 @@ export interface Caller {
   authTime?: number;
 }
 
-/** `operator`: a Rdvia platform admin running an operator command on a business they are not a member of. */
+/**
+ * `operator`: a Rdvia platform admin running an operator command, or a command of a business they opened with
+ * support access (ADR-0022), on a business they are not a member of.
+ */
 export type Actor =
   { type: "member"; uid: string } | { type: "operator"; uid: string } | { type: "ai" } | { type: "system" };
 
@@ -95,7 +98,12 @@ export interface DomainCtx extends Deps {
   log: Logger;
 }
 
-/** Context of a command from a signed-in member. */
+/** Context of a command from a signed-in member, or from a Rdvia operator. */
 export interface Ctx extends DomainCtx {
   caller: Caller;
+}
+
+/** The person behind a dashboard command, for records that keep who did it (appointments, messages). */
+export function callerActor(ctx: Ctx): { type: "member" | "operator"; uid: string } {
+  return { type: ctx.actor.type === "operator" ? "operator" : "member", uid: ctx.caller.uid };
 }
