@@ -18,7 +18,7 @@ import { localized, useLoadedBusiness } from "../business/BusinessProvider";
 import { bannerFor, businessEntitlements, formatDate } from "../billing/logic";
 import { useNow } from "../billing/useNow";
 import { BellIcon, CalendarIcon, CardIcon, ChatIcon } from "../components/icons";
-import { cx, IconButton, Spinner } from "../components/ui";
+import { Alert, cx, IconButton, Spinner } from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery, type Doc } from "../lib/live";
@@ -45,6 +45,8 @@ export interface Notifications {
   items: ActivityItem[] | undefined;
   attention: Doc<ConversationRecord<Timestamp>>[] | undefined;
   bookings: Doc<AppointmentRecord<Timestamp>>[] | undefined;
+  /** A live source could not be read: say so rather than "nothing new". */
+  failed: boolean;
   seen: Seen;
   unread: number;
   markRead: () => void;
@@ -92,8 +94,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       ),
     [db, businessId, since],
   );
-  const attention = useLiveQuery<ConversationRecord<Timestamp>>(attentionQuery).data;
-  const bookings = useLiveQuery<AppointmentRecord<Timestamp>>(bookingsQuery).data;
+  const attentionLive = useLiveQuery<ConversationRecord<Timestamp>>(attentionQuery);
+  const bookingsLive = useLiveQuery<AppointmentRecord<Timestamp>>(bookingsQuery);
+  const attention = attentionLive.data;
+  const bookings = bookingsLive.data;
+  const failed = Boolean(attentionLive.error ?? bookingsLive.error);
 
   const entitlements = role === "owner" ? businessEntitlements(business.subscription, now) : null;
   const banner = entitlements ? bannerFor(entitlements, now) : null;
@@ -130,8 +135,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, [items, unread, t]);
 
   const value = useMemo(
-    () => ({ items, attention, bookings, seen: current, unread, markRead }),
-    [items, attention, bookings, current, unread, markRead],
+    () => ({ items, attention, bookings, failed, seen: current, unread, markRead }),
+    [items, attention, bookings, failed, current, unread, markRead],
   );
   return (
     <Context.Provider value={value}>
@@ -151,7 +156,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
  */
 export function NotificationBell({ variant }: { variant: "icon" | "row" }) {
   const { t } = useTranslation();
-  const { items, seen, unread, markRead } = useNotifications();
+  const { items, failed, seen, unread, markRead } = useNotifications();
   const now = useNow();
   const [open, setOpen] = useState<{ seen: Seen } | null>(null);
   const wrapper = useRef<HTMLDivElement>(null);
@@ -233,7 +238,7 @@ export function NotificationBell({ variant }: { variant: "icon" | "row" }) {
           {unread > 0 && (
             <span
               aria-hidden
-              className="min-w-5 rounded-full bg-bloom-600 px-1.5 py-0.5 text-center text-xs leading-none font-medium text-white tabular-nums motion-safe:animate-pop"
+              className="min-w-5 rounded-full bg-bloom-600 px-1.5 py-0.5 text-center text-xs leading-none font-medium text-on-bloom tabular-nums motion-safe:animate-pop"
             >
               {count}
             </span>
@@ -260,6 +265,7 @@ export function NotificationBell({ variant }: { variant: "icon" | "row" }) {
         {open && (
           <List
             items={items}
+            failed={failed}
             seen={open.seen}
             now={now}
             onNavigate={() => {
@@ -276,7 +282,7 @@ function Dot({ count }: { count: string }) {
   return (
     <span
       aria-hidden
-      className="absolute -end-0.5 -top-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-bloom-600 px-1 text-[0.6875rem] leading-none font-medium text-white ring-2 ring-surface tabular-nums motion-safe:animate-pop"
+      className="absolute -end-0.5 -top-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-bloom-600 px-1 text-[0.6875rem] leading-none font-medium text-on-bloom ring-2 ring-surface tabular-nums motion-safe:animate-pop"
     >
       {count}
     </span>
@@ -292,11 +298,13 @@ const ICON_TONES = {
 
 function List({
   items,
+  failed,
   seen,
   now,
   onNavigate,
 }: {
   items: ActivityItem[] | undefined;
+  failed: boolean;
   seen: Seen;
   now: number;
   onNavigate: () => void;
@@ -306,6 +314,13 @@ function List({
     return (
       <div className="grid place-items-center py-8">
         <Spinner label={t("app.loading")} />
+      </div>
+    );
+  }
+  if (failed && items.length === 0) {
+    return (
+      <div className="p-3">
+        <Alert>{t("errors.generic")}</Alert>
       </div>
     );
   }

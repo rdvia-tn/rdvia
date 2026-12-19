@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { activityItems, isUnread, NOTHING_SEEN, readSeen, seenNow, timeAgo, writeSeen } from "./activity";
+import { activityItems, isUnread, NOTHING_SEEN, readSeen, seenNow, timeAgo, todaySummary, writeSeen } from "./activity";
 
 const ts = (ms: number) => ({ toMillis: () => ms });
 const H = 3_600_000;
@@ -91,5 +91,36 @@ describe("timeAgo", () => {
     expect(timeAgo(NOW - 5 * 60_000, NOW, "en")).toBe("5 min. ago");
     expect(timeAgo(NOW - 3 * H, NOW, "en")).toBe("3 hr. ago");
     expect(timeAgo(NOW - 30 * H, NOW, "en")).toBe("yesterday");
+  });
+});
+
+describe("todaySummary", () => {
+  const at = (h: number, m = 0) => (h * 60 + m) * 60_000;
+  const appt = (id: string, h: number, status = "confirmed") =>
+    ({ id, status, startAt: ts(at(h)), endAt: ts(at(h) + 45 * 60_000) }) as never as {
+      id: string;
+      status: "confirmed" | "completed" | "cancelled" | "no_show" | "pending_deposit";
+      startAt: { toMillis(): number };
+      endAt: { toMillis(): number };
+    };
+
+  it("takes the first appointment that has not started as the next one", () => {
+    const s = todaySummary([appt("a", 9, "completed"), appt("b", 10), appt("c", 11)], at(10, 15));
+    expect(s.next?.id).toBe("c");
+    expect(s.upcoming.map((a) => a.id)).toEqual(["b", "c"]);
+  });
+
+  it("falls back to the one in progress", () => {
+    expect(todaySummary([appt("b", 10)], at(10, 15)).next?.id).toBe("b");
+  });
+
+  it("leaves out cancelled ones, and done or no-show ones from what is to come", () => {
+    const s = todaySummary([appt("a", 9, "cancelled"), appt("b", 11, "no_show"), appt("c", 12)], at(8));
+    expect(s.todays.map((a) => a.id)).toEqual(["b", "c"]);
+    expect(s.upcoming.map((a) => a.id)).toEqual(["c"]);
+  });
+
+  it("has no next one once the day is over", () => {
+    expect(todaySummary([appt("a", 9)], at(20)).next).toBeUndefined();
   });
 });

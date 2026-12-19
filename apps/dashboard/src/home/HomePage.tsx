@@ -17,6 +17,7 @@ import {
   type IconProps,
 } from "../components/icons";
 import {
+  Alert,
   Avatar,
   Badge,
   Button,
@@ -33,7 +34,7 @@ import { conversationTitle } from "../inbox/logic";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery } from "../lib/live";
 import { formatLongDate, formatTime, instantRange, todayIn } from "../lib/time";
-import { byAssistant, isolate, timeAgo } from "./activity";
+import { byAssistant, isolate, timeAgo, todaySummary } from "./activity";
 import { useNotifications } from "./notifications";
 
 const STATUS_TONE = {
@@ -85,7 +86,7 @@ function useCountUp(value: number | undefined, ms = 700): number | undefined {
 export function HomePage() {
   const { t } = useTranslation();
   const { businessId, business, services, staff } = useLoadedBusiness();
-  const { attention, bookings } = useNotifications();
+  const { attention, bookings, failed } = useNotifications();
   const { db } = firebaseServices();
   const zone = business.timezone;
   const lang = currentLanguage();
@@ -105,13 +106,15 @@ export function HomePage() {
       ),
     [db, businessId, range.start, range.end],
   );
-  const appointments = useLiveQuery<AppointmentRecord<Timestamp>>(todayQuery).data;
-  const todays = appointments?.filter((a) => a.status !== "cancelled");
-  const upcoming = todays?.filter(
-    (a) => a.endAt.toMillis() > now && a.status !== "completed" && a.status !== "no_show",
-  );
-  const next = upcoming?.find((a) => a.startAt.toMillis() >= now) ?? upcoming?.[0];
-  const booked = bookings?.filter((a) => byAssistant(a) && a.status !== "cancelled");
+  const todayLive = useLiveQuery<AppointmentRecord<Timestamp>>(todayQuery);
+  // A failed read shows an error and a dash, never "no appointments" or 0.
+  const todayFailed = Boolean(todayLive.error);
+  const summary = todayLive.data && !todayFailed ? todaySummary(todayLive.data, now) : undefined;
+  const todays = summary?.todays;
+  const upcoming = summary?.upcoming;
+  const next = summary?.next;
+  const booked = failed ? undefined : bookings?.filter((a) => byAssistant(a) && a.status !== "cancelled");
+  const waiting = failed ? undefined : attention;
 
   const serviceName = (id: string) => {
     const s = services.find((x) => x.id === id);
@@ -155,6 +158,7 @@ export function HomePage() {
             tone="brand"
             label={t("home.todayCount")}
             value={todays?.length}
+            text={todayFailed ? "–" : undefined}
             hint={upcoming ? t("home.todayLeft", { count: upcoming.length }) : undefined}
           />
           <Stat
@@ -163,7 +167,15 @@ export function HomePage() {
             icon={ClockIcon}
             tone="bloom"
             label={t("home.next")}
-            text={todays === undefined ? undefined : next ? formatTime(next.startAt.toMillis(), zone, locale) : "–"}
+            text={
+              todayFailed
+                ? "–"
+                : todays === undefined
+                  ? undefined
+                  : next
+                    ? formatTime(next.startAt.toMillis(), zone, locale)
+                    : "–"
+            }
             hint={
               todays === undefined
                 ? undefined
@@ -181,8 +193,9 @@ export function HomePage() {
             icon={ChatIcon}
             tone="amber"
             label={t("home.attention")}
-            value={attention?.length}
-            hint={attention ? (attention.length ? t("home.attentionHint") : t("home.attentionNone")) : undefined}
+            value={waiting?.length}
+            text={failed ? "–" : undefined}
+            hint={waiting ? (waiting.length ? t("home.attentionHint") : t("home.attentionNone")) : undefined}
           />
           <Stat
             index={3}
@@ -191,6 +204,7 @@ export function HomePage() {
             tone="emerald"
             label={t("home.booked")}
             value={booked?.length}
+            text={failed ? "–" : undefined}
             hint={t("home.bookedHint")}
           />
         </ul>
@@ -209,7 +223,9 @@ export function HomePage() {
               </Link>
             }
           />
-          {todays === undefined ? (
+          {todayFailed ? (
+            <Alert>{t("errors.generic")}</Alert>
+          ) : todays === undefined ? (
             <Rows />
           ) : todays.length === 0 ? (
             <EmptyState compact icon={<CalendarIcon />} title={t("home.scheduleEmpty")}>
@@ -221,24 +237,22 @@ export function HomePage() {
                 const past = a.endAt.toMillis() <= now;
                 const isNext = a.id === next?.id;
                 return (
-                  <li
-                    key={a.id}
-                    className={cx(
-                      "flex items-center gap-3 border-t border-ink-100 py-3 first:border-t-0",
-                      past && "opacity-60",
-                    )}
-                  >
+                  <li key={a.id} className="flex items-center gap-3 border-t border-ink-100 py-3 first:border-t-0">
                     <span
                       className={cx(
                         "w-14 shrink-0 font-mono text-sm tabular-nums",
-                        isNext ? "font-medium text-brand-700" : "text-ink-500",
+                        // Over: the lightest text colour that still reads (4.5:1), not a faded row.
+                        isNext ? "font-medium text-brand-700" : past ? "text-ink-400" : "text-ink-500",
                       )}
                     >
                       {formatTime(a.startAt.toMillis(), zone, locale)}
                     </span>
                     <span
                       aria-hidden
-                      className={cx("h-8 w-[3px] shrink-0 rounded-full", isNext ? "bg-bloom-600" : "bg-ink-200")}
+                      className={cx(
+                        "h-8 w-[3px] shrink-0 rounded-full",
+                        isNext ? "bg-bloom-600" : past ? "bg-ink-100" : "bg-ink-200",
+                      )}
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-ink-900">
@@ -272,7 +286,9 @@ export function HomePage() {
               </Link>
             }
           />
-          {attention === undefined ? (
+          {failed && !attention?.length ? (
+            <Alert>{t("errors.generic")}</Alert>
+          ) : attention === undefined ? (
             <Rows />
           ) : attention.length === 0 ? (
             <EmptyState compact icon={<ChatIcon />} title={t("home.repliesEmpty")}>

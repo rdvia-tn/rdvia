@@ -37,6 +37,24 @@ export function byAssistant(a: Pick<AppointmentRecord<unknown>, "createdBy">): b
   return a.createdBy.type === "ai" || a.createdBy.type === "client";
 }
 
+interface Millis {
+  toMillis(): number;
+}
+
+/**
+ * Today's figures for the home page: the appointments that still count (not cancelled), those still to come (not over,
+ * not done, not a no-show) and the next one: the first that has not started, else the one in progress.
+ */
+export function todaySummary<A extends Pick<AppointmentRecord<Millis>, "status" | "startAt" | "endAt">>(
+  appointments: readonly A[],
+  now: number,
+): { todays: A[]; upcoming: A[]; next: A | undefined } {
+  const todays = appointments.filter((a) => a.status !== "cancelled");
+  const upcoming = todays.filter((a) => a.endAt.toMillis() > now && a.status !== "completed" && a.status !== "no_show");
+  const next = upcoming.find((a) => a.startAt.toMillis() >= now) ?? upcoming[0];
+  return { todays, upcoming, next };
+}
+
 /** Notifications, newest first: the billing reminder (owners), clients waiting for a reply, new bookings. */
 export function activityItems(
   attention: readonly Conversation[],

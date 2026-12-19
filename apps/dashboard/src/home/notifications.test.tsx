@@ -23,6 +23,7 @@ function show(value: Partial<Notifications> = {}) {
     items: ITEMS,
     attention: [],
     bookings: [],
+    failed: false,
     seen: { at: NOW - 3_600_000, billing: null } satisfies Seen,
     unread: 1,
     markRead,
