@@ -438,6 +438,7 @@ export const fr: Messages<typeof en> = {
     noEmail: "Sans e-mail",
     remove: "Retirer",
     removeConfirm: "Retirer {{email}} de l'équipe ? L'accès est coupé immédiatement.",
+    removeTitle: "Retirer de l’équipe",
     invite: "Inviter un membre",
     inviteEmail: "E-mail",
     inviteEmailHint: "Facultatif. Si renseigné, seul cet e-mail peut utiliser le lien.",
@@ -479,6 +480,7 @@ export const fr: Messages<typeof en> = {
     deleteAccountOwner: "Vous êtes propriétaire d'une entreprise : transférez-la ou supprimez-la d'abord.",
     deleteAccountButton: "Supprimer mon compte",
     deleteAccountConfirm: "Supprimer votre compte ? Action irréversible.",
+    deletedTitle: "Compte supprimé",
     deleted: "Votre compte a été supprimé.",
   },
   profile: {

@@ -1,11 +1,12 @@
 import { COLLECTIONS, type MemberRecord } from "@rdvia/shared";
 import { collection, orderBy, query, type Timestamp } from "firebase/firestore";
-import { useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { RefreshIcon, StoreIcon, TrashIcon } from "../components/icons";
-import { Alert, Button, Card, PageHeader, SelectField, Spinner, TextField, cx } from "../components/ui";
+import { Alert, Button, Card, Modal, PageHeader, SelectField, Spinner, TextField, cx } from "../components/ui";
 import { describeError, run, type ShownError } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery } from "../lib/live";
@@ -148,12 +149,16 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
   const [password, setPassword] = useState("");
   const { busy, error, act, needsPassword } = useConfirmedAction();
   const target = staff.find((m) => m.id === uid);
+  const [confirming, setConfirming] = useState(false);
 
   function submit(e: SyntheticEvent) {
     e.preventDefault();
+    if (target) setConfirming(true);
+  }
+
+  function transfer() {
+    setConfirming(false);
     if (!target) return;
-    const confirmText = t("account.transferConfirm", { email: target.email ?? target.id, business: businessName });
-    if (!window.confirm(confirmText)) return;
     void act(password, async () => {
       await run({ type: "business.transferOwnership", businessId, uid: target.id });
       await refreshRoles(); // now staff: owner pages disappear
@@ -195,6 +200,17 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
             </Button>
           </div>
         </form>
+      )}
+      {confirming && target && (
+        <ConfirmDialog
+          title={t("account.transferTitle")}
+          message={t("account.transferConfirm", { email: target.email ?? target.id, business: businessName })}
+          confirmLabel={t("account.transferButton")}
+          onConfirm={transfer}
+          onCancel={() => {
+            setConfirming(false);
+          }}
+        />
       )}
     </ActionCard>
   );
@@ -254,14 +270,29 @@ function DeleteAccountCard({ ownsBusiness }: { ownsBusiness: boolean }) {
   const { signOut } = useAuth();
   const [password, setPassword] = useState("");
   const { busy, error, act, needsPassword } = useConfirmedAction();
+  const [confirming, setConfirming] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const noticeId = useId();
+  // The account no longer exists but the sign-in token stays valid for up to an hour: sign out once, whether the user
+  // closes the notice or leaves the page (Back, a link) without closing it.
+  const signedOut = useRef(false);
+  const leave = useCallback(() => {
+    if (signedOut.current) return;
+    signedOut.current = true;
+    void signOut();
+  }, [signOut]);
+  useEffect(() => (deleted ? leave : undefined), [deleted, leave]);
 
   function submit(e: SyntheticEvent) {
     e.preventDefault();
-    if (!window.confirm(t("account.deleteAccountConfirm"))) return;
+    setConfirming(true);
+  }
+
+  function deleteAccount() {
+    setConfirming(false);
     void act(password, async () => {
       await run({ type: "account.delete" });
-      window.alert(t("account.deleted"));
-      await signOut(); // the user no longer exists; clear the local session
+      setDeleted(true); // the notice below signs out when it is closed: the user no longer exists
     });
   }
 
@@ -284,6 +315,32 @@ function DeleteAccountCard({ ownsBusiness }: { ownsBusiness: boolean }) {
             </Button>
           </div>
         </form>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title={t("account.deleteAccountTitle")}
+          message={t("account.deleteAccountConfirm")}
+          confirmLabel={t("account.deleteAccountButton")}
+          danger
+          onConfirm={deleteAccount}
+          onCancel={() => {
+            setConfirming(false);
+          }}
+        />
+      )}
+      {deleted && (
+        <Modal title={t("account.deletedTitle")} onClose={leave} describedBy={noticeId}>
+          <div className="flex flex-col gap-4">
+            <p id={noticeId} className="text-sm">
+              {t("account.deleted")}
+            </p>
+            <div className="flex justify-end">
+              <Button variant="primary" onClick={leave}>
+                {t("nav.signOut")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </ActionCard>
   );

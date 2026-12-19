@@ -428,6 +428,7 @@ export const ar: Messages<typeof en> = {
     noEmail: "بدون بريد",
     remove: "إزالة",
     removeConfirm: "إزالة {{email}} من الفريق؟ سيفقد الوصول فورًا.",
+    removeTitle: "إزالة من الفريق",
     invite: "دعوة عضو",
     inviteEmail: "البريد الإلكتروني",
     inviteEmailHint: "اختياري. إن وُضع، لا يستعمل الرابط إلا هذا البريد.",
@@ -467,6 +468,7 @@ export const ar: Messages<typeof en> = {
     deleteAccountOwner: "أنت مالك نشاط تجاري: انقل ملكيته أو احذفه أولًا.",
     deleteAccountButton: "حذف حسابي",
     deleteAccountConfirm: "هل تريد حذف حسابك؟ لا يمكن التراجع عن ذلك.",
+    deletedTitle: "تم حذف الحساب",
     deleted: "تم حذف حسابك.",
   },
   profile: {

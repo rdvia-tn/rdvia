@@ -428,6 +428,7 @@ export const en = {
     noEmail: "No email",
     remove: "Remove",
     removeConfirm: "Remove {{email}} from the team? They lose access right away.",
+    removeTitle: "Remove from the team",
     invite: "Invite a staff member",
     inviteEmail: "Email",
     inviteEmailHint: "Optional. If set, only this email can use the link.",
@@ -467,6 +468,7 @@ export const en = {
     deleteAccountOwner: "You own a business: transfer it or delete it first.",
     deleteAccountButton: "Delete my account",
     deleteAccountConfirm: "Delete your account? This cannot be undone.",
+    deletedTitle: "Account deleted",
     deleted: "Your account was deleted.",
   },
   profile: {
