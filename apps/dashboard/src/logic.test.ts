@@ -26,7 +26,7 @@ describe("roles from custom claims", () => {
 
 describe("support session kept in the tab (ADR-0022)", () => {
   const now = 1_800_000_000_000;
-  const session = { uid: "op1", businessId: "b1", expiresAt: now + 60_000 };
+  const session = { uid: "op1", businessId: "b1", name: "Salon Yasmine", expiresAt: now + 60_000 };
 
   it("is read back while it lasts", () => {
     expect(parseSupport(JSON.stringify(session), now)).toEqual(session);
@@ -42,6 +42,7 @@ describe("support session kept in the tab (ADR-0022)", () => {
     expect(parseSupport("null", now)).toBeNull();
     expect(parseSupport(JSON.stringify({ ...session, uid: 1 }), now)).toBeNull();
     expect(parseSupport(JSON.stringify({ ...session, businessId: undefined }), now)).toBeNull();
+    expect(parseSupport(JSON.stringify({ ...session, name: undefined }), now)).toBeNull();
     expect(parseSupport(JSON.stringify({ ...session, expiresAt: "later" }), now)).toBeNull();
   });
 });

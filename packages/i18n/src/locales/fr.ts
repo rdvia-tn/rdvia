@@ -552,6 +552,10 @@ export const fr: Messages<typeof en> = {
     banner: "Accès assistance : vous travaillez dans {{name}} en tant qu'assistance Rdvia, jusqu'à {{time}}.",
     leave: "Quitter",
     role: "Assistance Rdvia",
+    ending: "Votre accès assistance à {{name}} se termine à {{time}}.",
+    extend: "Rester une heure de plus",
+    ended: "Votre accès assistance à {{name}} a pris fin à {{time}}. Ouvrez l'entreprise à nouveau pour continuer.",
+    lost: "Votre accès assistance à {{name}} a pris fin plus tôt : cette entreprise ne peut plus vous être affichée.",
     businesses: {
       title: "Entreprises",
       intro: "Toutes les entreprises sur Rdvia. Ouvrez-en une pour la voir comme son propriétaire et aider son équipe.",

@@ -7,7 +7,8 @@ import { Layout } from "./Layout";
 const mocks = vi.hoisted(() => ({
   auth: { platformAdmin: false, displayName: null as string | null, signOut: vi.fn(() => Promise.resolve()) },
   role: "owner",
-  support: null as { uid: string; businessId: string; expiresAt: number } | null,
+  support: null as { uid: string; businessId: string; name: string; expiresAt: number } | null,
+  enterSupport: vi.fn(),
   leaveSupport: vi.fn(),
   run: vi.fn(() => Promise.resolve({ ok: true })),
 }));
@@ -26,6 +27,7 @@ vi.mock("./business/BusinessProvider", () => {
     business: { name: "Salon Yasmine", type: "salon" },
     role: mocks.role,
     support: mocks.support,
+    enterSupport: mocks.enterSupport,
     leaveSupport: mocks.leaveSupport,
   });
   return { useBusiness: context, useLoadedBusiness: context };
@@ -62,11 +64,12 @@ describe("Layout", () => {
     mocks.auth.signOut.mockClear();
     mocks.support = null;
     mocks.leaveSupport.mockClear();
+    mocks.enterSupport.mockClear();
     mocks.run.mockClear();
   });
 
   describe("support access (ADR-0022)", () => {
-    const SUPPORT = { uid: "op1", businessId: "b1", expiresAt: Date.UTC(2026, 11, 18, 15, 30) };
+    const SUPPORT = { uid: "op1", businessId: "b1", name: "Salon Yasmine", expiresAt: Date.now() + 3_600_000 };
 
     it("says nothing in the person's own business", () => {
       open();
@@ -85,6 +88,20 @@ describe("Layout", () => {
       const profile = screen.getByRole("link", { name: /^Profile: / });
       expect(profile).toHaveTextContent("Rdvia support");
       expect(profile).not.toHaveTextContent("Owner");
+      // Plenty of time left: no warning yet.
+      expect(screen.queryByRole("button", { name: "Stay one more hour" })).not.toBeInTheDocument();
+    });
+
+    it("warns five minutes before the end, and opens the business for one more hour on request", async () => {
+      const later = "2026-12-19T18:00:00.000Z";
+      mocks.auth.platformAdmin = true;
+      mocks.support = { ...SUPPORT, expiresAt: Date.now() + 2 * 60_000 };
+      mocks.run.mockResolvedValueOnce({ ok: true, expiresAt: later } as never);
+      open();
+      expect(await screen.findByText(/^Your support access to Salon Yasmine ends at \d/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Stay one more hour" }));
+      expect(mocks.run).toHaveBeenCalledWith({ type: "support.open", businessId: "b1" });
+      expect(mocks.enterSupport).toHaveBeenCalledWith("b1", "Salon Yasmine", Date.parse(later));
     });
 
     it("ends the access on the server and goes back to the operator page when they leave", async () => {

@@ -6,10 +6,21 @@ import { OperatorPage } from "./OperatorPage";
 
 // The operator page's own part: the businesses list, opening one with support access (ADR-0022) and reaching its
 // billing. The account requests and the users list have their own tests.
-const mocks = vi.hoisted(() => ({ run: vi.fn(), enterSupport: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  run: vi.fn(),
+  enterSupport: vi.fn(),
+  dismissSupportEnded: vi.fn(),
+  supportEnded: null as { name: string; reason: "expired" | "lost"; expiresAt: number } | null,
+}));
 vi.mock("../lib/firebase", () => ({ services: () => ({}) }));
 vi.mock("../lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), run: mocks.run }));
-vi.mock("../business/BusinessProvider", () => ({ useBusiness: () => ({ enterSupport: mocks.enterSupport }) }));
+vi.mock("../business/BusinessProvider", () => ({
+  useBusiness: () => ({
+    enterSupport: mocks.enterSupport,
+    supportEnded: mocks.supportEnded,
+    dismissSupportEnded: mocks.dismissSupportEnded,
+  }),
+}));
 vi.mock("./AccountRequests", () => ({ AccountRequests: () => null }));
 vi.mock("../operator/Users", () => ({ Users: () => null }));
 
@@ -50,6 +61,8 @@ function show() {
 describe("OperatorPage", () => {
   beforeEach(() => {
     mocks.enterSupport.mockReset();
+    mocks.dismissSupportEnded.mockReset();
+    mocks.supportEnded = null;
     mocks.run.mockReset();
     mocks.run.mockImplementation((cmd: { type: string }) => {
       if (cmd.type === "operator.listBusinesses") return Promise.resolve({ businesses: [SALON], truncated: false });
@@ -76,7 +89,7 @@ describe("OperatorPage", () => {
 
     await userEvent.click(open);
     expect(mocks.run).toHaveBeenCalledWith({ type: "support.open", businessId: "b1" });
-    expect(mocks.enterSupport).toHaveBeenCalledWith("b1", Date.parse(EXPIRES));
+    expect(mocks.enterSupport).toHaveBeenCalledWith("b1", "Salon Yasmine", Date.parse(EXPIRES));
     expect(await screen.findByRole("heading", { name: "agenda page" })).toBeInTheDocument();
   });
 
@@ -102,5 +115,25 @@ describe("OperatorPage", () => {
     expect(screen.getByLabelText("Business id")).toHaveValue("b1");
     // Focus follows to the billing part, past the rest of the list (WCAG 2.4.3).
     expect(screen.getByRole("region", { name: "Plan and invoices of a business" })).toHaveFocus();
+  });
+
+  it("says when support access ended by itself, until the operator closes the notice", async () => {
+    mocks.supportEnded = { name: "Salon Yasmine", reason: "expired", expiresAt: Date.parse(EXPIRES) };
+    show();
+    expect(
+      screen.getByText(/^Your support access to Salon Yasmine ended at \d.*\. Open it again to go on\.$/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(mocks.dismissSupportEnded).toHaveBeenCalledOnce();
+  });
+
+  it("says when support access ended early because the business could no longer be shown", () => {
+    mocks.supportEnded = { name: "Salon Yasmine", reason: "lost", expiresAt: Date.parse(EXPIRES) };
+    show();
+    expect(
+      screen.getByText(
+        "Your support access to Salon Yasmine ended early: this business can no longer be shown to you.",
+      ),
+    ).toBeInTheDocument();
   });
 });

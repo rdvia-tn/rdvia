@@ -29,6 +29,7 @@ import {
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { formatMillimes } from "../lib/money";
+import { formatTime } from "../lib/time";
 import { Businesses } from "../operator/Businesses";
 import { businessNames } from "../operator/logic";
 import { Users } from "../operator/Users";
@@ -55,7 +56,7 @@ function reducedMotion(): boolean {
 export function OperatorPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { enterSupport } = useBusiness();
+  const { enterSupport, supportEnded, dismissSupportEnded } = useBusiness();
   const [list, setList] = useState<{ businesses: OperatorBusinessView[]; truncated: boolean } | null>(null);
   const [listError, setListError] = useState<ShownError | null>(null);
   const [listBusy, setListBusy] = useState(false);
@@ -135,7 +136,7 @@ export function OperatorPage() {
     setListError(null);
     try {
       const res = await run({ type: "support.open", businessId: b.businessId });
-      enterSupport(b.businessId, Date.parse(res.expiresAt));
+      enterSupport(b.businessId, b.name, Date.parse(res.expiresAt));
       void navigate("/agenda");
     } catch (err) {
       setListError(describeError(err));
@@ -146,6 +147,24 @@ export function OperatorPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <PageHeader title={t("billing.operator.title")} description={t("billing.operator.intro")} />
+      {supportEnded && (
+        // The dashboard left a business by itself (ADR-0022): say which and why, instead of a silent switch.
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <Alert tone="warning">
+              {supportEnded.reason === "expired"
+                ? t("support.ended", {
+                    name: supportEnded.name,
+                    time: formatTime(supportEnded.expiresAt, Intl.DateTimeFormat().resolvedOptions().timeZone, locale),
+                  })
+                : t("support.lost", { name: supportEnded.name })}
+            </Alert>
+          </div>
+          <Button size="sm" variant="ghost" onClick={dismissSupportEnded}>
+            {t("common.close")}
+          </Button>
+        </div>
+      )}
       <AccountRequests />
       <Businesses
         businesses={list?.businesses ?? null}

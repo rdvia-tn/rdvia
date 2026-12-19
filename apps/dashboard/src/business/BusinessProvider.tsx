@@ -8,6 +8,7 @@ import {
 } from "@rdvia/shared";
 import { collection, doc, type Timestamp } from "firebase/firestore";
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveDoc, useLiveQuery, type Doc } from "../lib/live";
@@ -21,6 +22,16 @@ export interface SupportSession {
   /** The operator who opened it: a session left in the browser is not picked up by another account. */
   uid: string;
   businessId: string;
+  /** Its name when it was opened: said when the access ends, even if the business can no longer be read then. */
+  name: string;
+  expiresAt: number;
+}
+
+/** Why the dashboard left a business opened with support access by itself (not with "Leave"). */
+export interface SupportEnd {
+  name: string;
+  /** `expired`: the hour is over. `lost`: the business could no longer be read before that (role or access revoked). */
+  reason: "expired" | "lost";
   expiresAt: number;
 }
 
@@ -31,10 +42,13 @@ export interface BusinessContextValue {
   role: Role | null;
   /** Set while a Rdvia operator works in a business they opened, instead of their own. */
   support: SupportSession | null;
-  /** After `support.open` succeeded: show that business until the access ends. */
-  enterSupport: (businessId: string, expiresAt: number) => void;
+  /** After `support.open` succeeded: show that business until the access ends. Again with a new end: one more hour. */
+  enterSupport: (businessId: string, name: string, expiresAt: number) => void;
   /** Back to the operator's own dashboard. */
   leaveSupport: () => void;
+  /** Set when the access ended by itself, for the Operator page to say so; cleared by the next opening. */
+  supportEnded: SupportEnd | null;
+  dismissSupportEnded: () => void;
   /** `undefined` while loading, `null` if missing. */
   business: Business | null | undefined;
   services: Service[] | undefined;
@@ -47,6 +61,8 @@ const STORAGE_KEY = "rdvia.businessId";
 /** Kept for the tab only (sessionStorage): a reload stays in the opened business, a new tab starts at home. */
 const SUPPORT_KEY = "rdvia.support";
 const NO_ROLES: Readonly<Record<string, Role>> = {};
+/** A read refused this close to the end is the end itself, not a lost access. */
+const END_MARGIN_MS = 60_000;
 
 /** The support session saved in the tab, if it is well formed and not over. */
 export function parseSupport(raw: string | null, now: number): SupportSession | null {
@@ -56,12 +72,13 @@ export function parseSupport(raw: string | null, now: number): SupportSession | 
     if (
       typeof value?.uid !== "string" ||
       typeof value.businessId !== "string" ||
+      typeof value.name !== "string" ||
       typeof value.expiresAt !== "number" ||
       value.expiresAt <= now
     ) {
       return null;
     }
-    return { uid: value.uid, businessId: value.businessId, expiresAt: value.expiresAt };
+    return { uid: value.uid, businessId: value.businessId, name: value.name, expiresAt: value.expiresAt };
   } catch {
     return null;
   }
@@ -101,25 +118,31 @@ function savedBusiness(): string | null {
 export function BusinessProvider({ children }: { children: ReactNode }) {
   const { state } = useAuth();
   const { db } = firebaseServices();
+  const navigate = useNavigate();
   const roles = useMemo(() => (state.status === "signedIn" ? state.roles : NO_ROLES), [state]);
   const [opened, setOpened] = useState(savedSupport);
+  const [supportEnded, setSupportEnded] = useState<SupportEnd | null>(null);
   // Only for the operator who opened it; the server checks every read and every command again.
   const operatorUid = state.status === "signedIn" && state.platformAdmin ? state.user.uid : null;
   const support = opened?.uid === operatorUid ? opened : null;
   const businessId = support?.businessId ?? pickBusiness(roles, savedBusiness());
 
   const enterSupport = useCallback(
-    (id: string, expiresAt: number) => {
+    (id: string, name: string, expiresAt: number) => {
       if (!operatorUid) return;
-      const session = { uid: operatorUid, businessId: id, expiresAt };
+      const session = { uid: operatorUid, businessId: id, name, expiresAt };
       saveSupport(session);
       setOpened(session);
+      setSupportEnded(null);
     },
     [operatorUid],
   );
   const leaveSupport = useCallback(() => {
     saveSupport(null);
     setOpened(null);
+  }, []);
+  const dismissSupportEnded = useCallback(() => {
+    setSupportEnded(null);
   }, []);
 
   const refs = useMemo(() => {
@@ -137,16 +160,26 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
   const staff = useLiveQuery<StaffRecord<Timestamp>>(refs.staff);
   const error = business.error ?? services.error ?? staff.error;
 
-  // The access ends on the server at `expiresAt`: go back to the operator's own dashboard then, and as soon as the
-  // business can no longer be read (access revoked, business deleted).
+  // The access ends on the server at `expiresAt`: go back to the Operator page then, and as soon as the business can
+  // no longer be read (access or operator role revoked, business deleted). The Operator page says why (WCAG 2.2.1):
+  // otherwise an operator with a business of their own would carry on in it without noticing the switch.
   const lost = Boolean(support) && (error !== null || business.data === null);
   useEffect(() => {
     if (!support) return;
-    const id = setTimeout(leaveSupport, lost ? 0 : Math.max(0, support.expiresAt - Date.now()));
+    const { name, expiresAt } = support;
+    const id = setTimeout(
+      () => {
+        const early = lost && Date.now() < expiresAt - END_MARGIN_MS;
+        setSupportEnded({ name, reason: early ? "lost" : "expired", expiresAt });
+        leaveSupport();
+        void navigate("/operator");
+      },
+      lost ? 0 : Math.max(0, expiresAt - Date.now()),
+    );
     return () => {
       clearTimeout(id);
     };
-  }, [support, lost, leaveSupport]);
+  }, [support, lost, leaveSupport, navigate]);
 
   const value = useMemo<BusinessContextValue>(
     () => ({
@@ -155,13 +188,28 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       support,
       enterSupport,
       leaveSupport,
+      supportEnded,
+      dismissSupportEnded,
       // While the lost access is being left, keep loading instead of flashing an error.
       business: lost ? undefined : business.data,
       services: services.data?.toSorted(byName),
       staff: staff.data?.toSorted((a, b) => a.name.localeCompare(b.name)),
       error: lost ? null : error,
     }),
-    [businessId, roles, support, enterSupport, leaveSupport, lost, business, services, staff, error],
+    [
+      businessId,
+      roles,
+      support,
+      enterSupport,
+      leaveSupport,
+      supportEnded,
+      dismissSupportEnded,
+      lost,
+      business,
+      services,
+      staff,
+      error,
+    ],
   );
   return <BusinessContext value={value}>{children}</BusinessContext>;
 }

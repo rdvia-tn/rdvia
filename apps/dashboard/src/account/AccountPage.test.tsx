@@ -57,7 +57,10 @@ describe("what the page offers", () => {
 
   it("keeps both with the owner when a Rdvia operator works in the business (ADR-0022)", () => {
     mocks.auth.state = signedIn("password");
-    mocks.business = { ...OWNED, support: { uid: "op1", businessId: "b1", expiresAt: Date.now() + 60_000 } };
+    mocks.business = {
+      ...OWNED,
+      support: { uid: "op1", businessId: "b1", name: "Salon", expiresAt: Date.now() + 60_000 },
+    };
     render(<AccountPage />);
     expect(heading("Transfer the business")).not.toBeInTheDocument();
     expect(heading("Delete the business")).not.toBeInTheDocument();

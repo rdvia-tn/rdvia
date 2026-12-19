@@ -539,6 +539,10 @@ export const en = {
     banner: "Support access: you are working in {{name}} as Rdvia support, until {{time}}.",
     leave: "Leave",
     role: "Rdvia support",
+    ending: "Your support access to {{name}} ends at {{time}}.",
+    extend: "Stay one more hour",
+    ended: "Your support access to {{name}} ended at {{time}}. Open it again to go on.",
+    lost: "Your support access to {{name}} ended early: this business can no longer be shown to you.",
     businesses: {
       title: "Businesses",
       intro: "Every business on Rdvia. Open one to see it as its owner does and help its team.",
