@@ -228,10 +228,11 @@ describe("support access commands (ADR-0022)", () => {
       expect(PLATFORM_ADMIN_COMMANDS.has(type)).toBe(true);
     }
   });
-  it("keep closing or handing over a business with its owner", () => {
+  it("keep closing, handing over and inviting to a business with its owner", () => {
     expect([...SUPPORT_BLOCKED_COMMANDS].sort()).toEqual([
       "business.delete",
       "business.transferOwnership",
+      "invitation.create",
       "member.setNotifications",
     ]);
     // An operator command is never blocked or owner-only: it is checked on the operator list alone.

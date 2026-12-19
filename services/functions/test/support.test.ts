@@ -131,22 +131,18 @@ describe("support access", () => {
     const { appointmentId } = await book(admin, b, "2026-12-07T10:00");
     const appointment = (await db.doc(`businesses/${b.businessId}/appointments/${appointmentId}`).get()).data();
     expect(appointment).toMatchObject({ status: "confirmed", createdBy: { type: "operator", uid: admin.uid } });
-    await expect(
-      call(admin, { type: "invitation.create", businessId: b.businessId, email: null }),
-    ).resolves.toHaveProperty("token");
 
     const byOperator = (await auditActions(b.businessId)).filter((e) => e.actor.type === "operator");
     expect(byOperator.map((e) => e.action).sort()).toEqual([
       "appointment.create",
       "client.create",
-      "invitation.create",
       "service.create",
       "support.open",
     ]);
     expect(byOperator.every((e) => e.actor.uid === admin.uid)).toBe(true);
   });
 
-  it("keeps closing and handing over the business with its owner", async () => {
+  it("keeps closing, handing over and inviting to the business with its owner", async () => {
     const b = await setupBusiness();
     const staff = await addStaffMember(b.businessId);
     const admin = await operator();
@@ -168,7 +164,13 @@ describe("support access", () => {
       }),
       "permission-denied",
     );
+    // An invitation link would let the operator join the team and keep access after the hour (ADR-0022).
+    await expectError(
+      call(admin, { type: "invitation.create", businessId: b.businessId, email: null }),
+      "permission-denied",
+    );
     expect((await db.doc(`businesses/${b.businessId}`).get()).get("ownerUid")).toBe(b.owner.uid);
+    expect((await db.collection(`businesses/${b.businessId}/invitations`).get()).size).toBe(0);
   });
 
   it("opens one business only", async () => {

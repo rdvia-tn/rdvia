@@ -26,9 +26,10 @@ describe("canRunWithSupport", () => {
     expect(canRunWithSupport("member.remove")).toBe(true);
     expect(canRunWithSupport("client.export")).toBe(true);
   });
-  it("keeps closing and handing over the business with its owner", () => {
+  it("keeps closing, handing over and inviting to the business with its owner", () => {
     expect(canRunWithSupport("business.delete")).toBe(false);
     expect(canRunWithSupport("business.transferOwnership")).toBe(false);
+    expect(canRunWithSupport("invitation.create")).toBe(false);
     expect(canRunWithSupport("member.setNotifications")).toBe(false);
   });
 });

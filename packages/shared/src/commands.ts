@@ -256,11 +256,14 @@ export const PLATFORM_ADMIN_COMMANDS: ReadonlySet<CommandType> = new Set<Command
 
 /**
  * Commands a Rdvia operator cannot run in a business opened with support access (ADR-0022). Closing a business or
- * handing it to someone else stays with its owner, and notification preferences belong to a member.
+ * handing it to someone else stays with its owner, and notification preferences belong to a member. Inviting stays
+ * with the owner too: the operator would get the link and could join the team with it, keeping access after the
+ * hour and after losing the operator role.
  */
 export const SUPPORT_BLOCKED_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
   "business.transferOwnership",
   "business.delete",
+  "invitation.create",
   "member.setNotifications",
 ]);
 
