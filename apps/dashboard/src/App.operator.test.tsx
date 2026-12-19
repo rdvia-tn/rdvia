@@ -107,7 +107,7 @@ describe("a Rdvia operator", () => {
       expect(heading("Set up your business")).toBeInTheDocument();
       expect(screen.queryByTestId("approval-gate")).toBeNull(); // operators need no approval
 
-      await userEvent.click(screen.getByRole("link", { name: "Operator" }));
+      await userEvent.click(screen.getByRole("link", { name: "Super admin" }));
       expect(heading("operator page")).toBeInTheDocument();
     });
   });
@@ -121,7 +121,7 @@ describe("a Rdvia operator", () => {
 
     it("goes to the operator page and back", async () => {
       open("/onboarding", OPERATOR, business(false));
-      await userEvent.click(screen.getByRole("link", { name: "Operator" }));
+      await userEvent.click(screen.getByRole("link", { name: "Super admin" }));
       expect(heading("operator page")).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("link", { name: "Set up your business" }));
@@ -135,18 +135,18 @@ describe("a Rdvia operator", () => {
       expect(heading("agenda page")).toBeInTheDocument();
 
       const menu = screen.getByRole("navigation", { name: "Main navigation" });
-      await userEvent.click(within(menu).getByRole("link", { name: "Operator" }));
+      await userEvent.click(within(menu).getByRole("link", { name: "Super admin" }));
 
       expect(heading("operator page")).toBeInTheDocument();
       expect(window.location.pathname).toBe("/operator");
-      expect(within(menu).getByRole("link", { name: "Operator" })).toHaveAttribute("aria-current", "page");
+      expect(within(menu).getByRole("link", { name: "Super admin" })).toHaveAttribute("aria-current", "page");
       expect(within(menu).getByRole("link", { name: "Agenda" })).toBeInTheDocument(); // still inside the dashboard
     });
 
     it("has the menu entry as a staff member too", () => {
       open("/agenda", OPERATOR, business(true, "staff"));
       const menu = screen.getByRole("navigation", { name: "Main navigation" });
-      expect(within(menu).getByRole("link", { name: "Operator" })).toBeInTheDocument();
+      expect(within(menu).getByRole("link", { name: "Super admin" })).toBeInTheDocument();
       expect(within(menu).queryByRole("link", { name: "Plan & billing" })).toBeNull();
     });
 
@@ -163,7 +163,7 @@ describe("someone who is not an operator", () => {
     open("/", NOT_OPERATOR, NO_BUSINESS);
     expect(heading("Set up your business")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/onboarding");
-    expect(link("Operator")).toBeNull();
+    expect(link("Super admin")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(auth.signOut).toHaveBeenCalled();
@@ -187,7 +187,7 @@ describe("someone who is not an operator", () => {
     open("/operator", NOT_OPERATOR, business(true));
     expect(heading("agenda page")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/agenda");
-    expect(link("Operator")).toBeNull();
+    expect(link("Super admin")).toBeNull();
   });
 
   it("sees the usual error when their business cannot load", () => {

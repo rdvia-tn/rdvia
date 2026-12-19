@@ -336,7 +336,9 @@ Rdvia operators see every business and account on the `/operator` page, and can 
 | `support.open`            | operator | `supportAccess/{uid}` for 60 minutes, audit entry `support.open`; opening again starts it over |
 | `support.close`           | operator | deletes it, audit entry `support.close`                                                        |
 
-While a business is open, the rules let the operator read what its owner reads, and the `api` function runs its commands for them, except `business.transferOwnership`, `business.delete`, `invitation.create` and `member.setNotifications`. Both check three things on every request: the `pa` claim, `platformAdmins/{uid}`, and an unexpired `supportAccess/{uid}`; revoking the operator role ends the access at once. What the operator does is recorded as `operator` (audit entries, `createdBy` of appointments, `sender` of messages). The dashboard shows a "Support access" banner with **Leave** on every page.
+Super admins also manage accounts (ADR-0023): `operator.deleteAccount` (fresh sign-in; refused while the account owns a business), `operator.setAccountDisabled` (block or unblock; blocking revokes refresh tokens) and `operator.setPlatformAdmin` (the `platformAdmins` document and `pa` claim). Never on their own account, never blocking or deleting another super admin. Each of these, and a business deleted by a super admin, is recorded in the server-only `operatorAudit` collection (ids only, 12 months).
+
+While a business is open, the rules let the operator read what its owner reads, and the `api` function runs its commands for them, the owner's included (deleting the business, handing it over, inviting: ADR-0023), except `member.setNotifications`. Both check three things on every request: the `pa` claim, `platformAdmins/{uid}`, and an unexpired `supportAccess/{uid}`; revoking the operator role ends the access at once. What the operator does is recorded as `operator` (audit entries, `createdBy` of appointments, `sender` of messages). The dashboard shows a "Support access" banner with **Leave** on every page.
 
 ## Cross-cutting rules
 

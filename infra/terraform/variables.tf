@@ -72,6 +72,7 @@ variable "ttl_collection_groups" {
     "auditLog",
     "rateLimits",
     "supportAccess",
+    "operatorAudit",
   ]
 }
 

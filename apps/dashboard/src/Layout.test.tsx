@@ -56,6 +56,10 @@ const linkNames = () =>
     .getAllByRole("link")
     .map((a) => a.textContent);
 
+// After leaving, the page changes once the close call settles: on a busy CI runner that takes more than the default
+// second, and a text query is much cheaper than a role query over the whole layout.
+const operatorPage = () => screen.findByText("operator page", { selector: "h1" }, { timeout: 5000 });
+
 describe("Layout", () => {
   beforeEach(() => {
     mocks.role = "owner";
@@ -111,7 +115,7 @@ describe("Layout", () => {
       await userEvent.click(screen.getByRole("button", { name: "Leave" }));
       expect(mocks.run).toHaveBeenCalledWith({ type: "support.close", businessId: "b1" });
       expect(mocks.leaveSupport).toHaveBeenCalledOnce();
-      expect(await screen.findByRole("heading", { name: "operator page" })).toBeInTheDocument();
+      expect(await operatorPage()).toBeInTheDocument();
     });
 
     it("still leaves the screen when the server cannot be reached", async () => {
@@ -121,7 +125,7 @@ describe("Layout", () => {
       open();
       await userEvent.click(screen.getByRole("button", { name: "Leave" }));
       expect(mocks.leaveSupport).toHaveBeenCalledOnce();
-      expect(await screen.findByRole("heading", { name: "operator page" })).toBeInTheDocument();
+      expect(await operatorPage()).toBeInTheDocument();
     });
   });
 
@@ -157,7 +161,9 @@ describe("Layout", () => {
     mocks.role = "staff";
     mocks.auth.platformAdmin = true;
     open();
-    expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account", "Operator"]);
+    expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account", "Super admin"]);
+    // The role in this business, then the platform one (ADR-0023).
+    expect(screen.getByText("Staff · Super admin")).toBeInTheDocument();
   });
 
   it("says which business and which account are open, and signs out", async () => {

@@ -27,7 +27,7 @@ export const fr: Messages<typeof en> = {
     reminders: "Rappels et acomptes",
     calls: "Appels",
     billing: "Abonnement",
-    operator: "Opérateur",
+    operator: "Super admin",
     language: "Langue",
     signOut: "Se déconnecter",
   },
@@ -38,6 +38,7 @@ export const fr: Messages<typeof en> = {
     setup: "Réglages",
     business: "Gestion",
     rdvia: "Équipe Rdvia",
+    superAdmin: "Super admin",
   },
   welcome: {
     eyebrow: "Votre réceptionniste IA, toujours là",
@@ -127,6 +128,10 @@ export const fr: Messages<typeof en> = {
       plan_limit: "Votre formule ne permet pas d'en ajouter plus. Choisissez une formule supérieure dans Abonnement.",
       no_subscription: "Cette entreprise n'a pas encore d'abonnement. Contactez Rdvia.",
       account_not_approved: "Votre compte attend la validation de l'équipe Rdvia.",
+      own_account: "Vous ne pouvez pas faire cela sur votre propre compte.",
+      super_admin_account: "Ce compte est super admin. Retirez-lui d'abord ce rôle.",
+      account_owns_business:
+        "Ce compte possède une entreprise. Supprimez l'entreprise ou confiez-la à un autre propriétaire d'abord.",
     },
   },
   auth: {
@@ -469,6 +474,13 @@ export const fr: Messages<typeof en> = {
     transferNone: "Invitez d'abord un membre : seuls les membres de l'équipe peuvent devenir propriétaires.",
     transferButton: "Transférer la propriété",
     transferConfirm: "Faire de {{email}} le propriétaire de {{business}} ? Vous devenez membre de l'équipe.",
+    supportIntro:
+      "Vous travaillez dans {{business}} en tant qu'assistance Rdvia : ces actions la modifient pour son propriétaire.",
+    transferIntroSupport:
+      "Confiez la propriété à un membre de l'équipe. Il obtient tous les droits du propriétaire ; le propriétaire actuel reste dans l'équipe.",
+    transferConfirmSupport:
+      "Faire de {{email}} le propriétaire de {{business}} ? Le propriétaire actuel devient membre de l'équipe.",
+    transferred: "{{email}} est maintenant propriétaire de {{business}}.",
     deleteBusinessTitle: "Supprimer l'entreprise",
     deleteBusinessIntro:
       "Supprime {{business}} et tout son contenu : clients, rendez-vous, conversations, appels et enregistrements, paiements. Votre équipe perd l'accès. Action irréversible.",
@@ -556,6 +568,34 @@ export const fr: Messages<typeof en> = {
     extend: "Rester une heure de plus",
     ended: "Votre accès assistance à {{name}} a pris fin à {{time}}. Ouvrez l'entreprise à nouveau pour continuer.",
     lost: "Votre accès assistance à {{name}} a pris fin plus tôt : cette entreprise ne peut plus vous être affichée.",
+    deleted: "L'entreprise {{name}} a été supprimée.",
+    manage: {
+      adminTitle: "Super admin",
+      adminHint: "Voit toutes les entreprises et tous les comptes, et peut ouvrir n'importe quelle entreprise.",
+      makeAdmin: "Nommer super admin",
+      removeAdmin: "Retirer le rôle super admin",
+      makeAdminConfirm:
+        "Nommer {{email}} super admin ? Cette personne verra toutes les entreprises et tous les comptes, et pourra ouvrir n'importe quelle entreprise.",
+      removeAdminConfirm: "Retirer le rôle super admin à {{email}} ? Ce que cette personne a ouvert se ferme aussitôt.",
+      adminGiven: "{{email}} est maintenant super admin. Le rôle apparaît après une nouvelle connexion.",
+      adminRemoved: "{{email}} n'est plus super admin.",
+      adminFirst: "Retirez d'abord le rôle super admin.",
+      signInTitle: "Connexion",
+      blockHint: "Bloquer empêche ce compte de se connecter. Une session déjà ouverte se termine dans l'heure.",
+      blockedHint: "Ce compte est bloqué : il ne peut pas se connecter.",
+      block: "Bloquer",
+      unblock: "Débloquer",
+      blockConfirm: "Bloquer {{email}} ? Cette personne ne pourra plus se connecter tant que vous ne la débloquez pas.",
+      unblockConfirm: "Débloquer {{email}} ? Cette personne pourra se reconnecter tout de suite.",
+      blocked: "Le compte {{email}} est bloqué.",
+      unblocked: "Le compte {{email}} peut de nouveau se connecter.",
+      deleteTitle: "Supprimer le compte",
+      deleteHint: "Supprime la connexion et retire la personne de chaque équipe. Cette action est irréversible.",
+      deleteOwner:
+        "Ce compte possède une entreprise. Ouvrez l'entreprise, puis allez dans Compte pour la confier à quelqu'un d'autre ou la supprimer d'abord.",
+      deleteButton: "Supprimer le compte",
+      deleteConfirm: "Supprimer le compte {{email}} ? Cette action est irréversible.",
+    },
     businesses: {
       title: "Entreprises",
       intro: "Toutes les entreprises sur Rdvia. Ouvrez-en une pour la voir comme son propriétaire et aider son équipe.",
@@ -581,10 +621,13 @@ export const fr: Messages<typeof en> = {
       created: "Créé le {{date}}",
       lastSignIn: "Dernière connexion le {{date}}",
       neverSignedIn: "Jamais connecté",
-      operator: "Opérateur",
-      disabled: "Désactivé",
+      operator: "Super admin",
+      disabled: "Bloqué",
       noBusiness: "Aucune entreprise",
       more: "Afficher plus",
+      manage: "Gérer",
+      you: "Vous",
+      deleted: "Le compte {{email}} a été supprimé.",
     },
   },
   billing: {
@@ -682,9 +725,9 @@ export const fr: Messages<typeof en> = {
     operator: {
       openTitle: "Formule et factures d'une entreprise",
       openHint: "Choisissez Facturation dans la liste ci-dessus, ou collez l'identifiant de l'entreprise.",
-      title: "Opérateur",
+      title: "Super admin",
       intro:
-        "Réservé aux opérateurs Rdvia. Valider les nouveaux comptes, voir toutes les entreprises et tous les utilisateurs, ouvrir une entreprise pour aider son équipe, et gérer sa facturation.",
+        "Réservé aux super admins. Valider les nouveaux comptes, voir toutes les entreprises et tous les utilisateurs, ouvrir une entreprise pour y travailler, et gérer sa facturation.",
       businessId: "Identifiant de l'entreprise",
       load: "Afficher",
       owner: "Compte propriétaire : {{uid}}",

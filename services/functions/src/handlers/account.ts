@@ -8,7 +8,7 @@ import {
   type MemberRecord,
   type Role,
 } from "@rdvia/shared";
-import { audit } from "../audit.js";
+import { audit, operatorAudit } from "../audit.js";
 import type { Ctx } from "../deps.js";
 import { DomainError } from "../errors.js";
 import { globalPaths, paths } from "../paths.js";
@@ -63,7 +63,8 @@ async function deleteWhereBusiness(ctx: Ctx, collection: CollectionReference, bu
 
 /**
  * The owner hands the business to a staff member. The new owner gets every owner right; the caller stays on as
- * staff (they can leave later with `account.delete`, or be removed by the new owner).
+ * staff (they can leave later with `account.delete`, or be removed by the new owner). A super admin with support
+ * access (ADR-0023) hands it over the same way on the owner's behalf: the owner then stays on as staff.
  */
 export async function transferOwnership(
   ctx: Ctx,
@@ -71,7 +72,12 @@ export async function transferOwnership(
 ): Promise<CommandResults["business.transferOwnership"]> {
   requireRecentSignIn(ctx);
   const p = paths(ctx.db, cmd.businessId);
-  if (cmd.uid === ctx.caller.uid) throw new DomainError("cannot_transfer", "You already own this business");
+  const support = ctx.actor.type === "operator";
+  if (cmd.uid === ctx.caller.uid) throw new DomainError("cannot_transfer", "Not to yourself");
+  // On the owner's behalf, never to a super admin: support access must not turn into owning the business.
+  if (support && (await globalPaths(ctx.db).platformAdmins.doc(cmd.uid).get()).exists) {
+    throw new DomainError("cannot_transfer", "Not to a super admin");
+  }
 
   // The new owner must not go over the ownership limit (same rule as business.create).
   const target = await ctx.auth.getUser(cmd.uid).catch(() => null);
@@ -81,34 +87,34 @@ export async function transferOwnership(
     throw new DomainError("cannot_transfer", "This member cannot take over the business");
   }
 
-  await ctx.db.runTransaction(async (tx) => {
-    const [businessSnap, mineSnap, theirsSnap] = await Promise.all([
-      tx.get(p.business),
-      tx.get(p.member(ctx.caller.uid)),
-      tx.get(p.member(cmd.uid)),
-    ]);
-    const business = businessSnap.data() as BusinessRecord<Timestamp> | undefined;
-    const theirs = theirsSnap.data() as MemberRecord<Timestamp> | undefined;
-    if (business?.ownerUid !== ctx.caller.uid || !mineSnap.exists) {
+  const previousOwner = await ctx.db.runTransaction(async (tx) => {
+    const business = (await tx.get(p.business)).data() as BusinessRecord<Timestamp> | undefined;
+    // Support hands the business over from its current owner; anyone else only from themselves.
+    const fromUid = support ? business?.ownerUid : ctx.caller.uid;
+    if (!business || !fromUid || business.ownerUid !== fromUid) {
       throw new DomainError("cannot_transfer", "Only the owner can transfer the business");
     }
+    const [fromSnap, theirsSnap] = await Promise.all([tx.get(p.member(fromUid)), tx.get(p.member(cmd.uid))]);
+    const theirs = theirsSnap.data() as MemberRecord<Timestamp> | undefined;
+    if (!fromSnap.exists) throw new DomainError("cannot_transfer", "Only the owner can transfer the business");
     if (theirs?.role !== "staff") throw new DomainError("cannot_transfer", "Transfer to a member of the team");
     const now = Timestamp.fromMillis(ctx.now());
     tx.update(p.business, { ownerUid: cmd.uid, updatedAt: now });
     tx.update(theirsSnap.ref, { role: "owner" });
-    tx.update(mineSnap.ref, { role: "staff" });
+    tx.update(fromSnap.ref, { role: "staff" });
     audit(ctx, p, tx, "business.transferOwnership", { type: "member", id: cmd.uid });
+    return fromUid;
   });
 
   // Claims mirror membership for security rules; both users refresh their ID token (the app does it on success).
   await setRoleClaim(ctx, cmd.uid, cmd.businessId, "owner");
-  await setRoleClaim(ctx, ctx.caller.uid, cmd.businessId, "staff");
+  await setRoleClaim(ctx, previousOwner, cmd.businessId, "staff");
   ctx.log.info("business transferred", { newOwnerUid: cmd.uid });
   return { ok: true };
 }
 
 /**
- * The owner closes the business. Deleted: every document under businesses/{businessId} (clients, conversations,
+ * The owner, or a super admin with support access (ADR-0023), closes the business. Deleted: every document under businesses/{businessId} (clients, conversations,
  * appointments, payments, calls, audit log, …), call recordings, and the server-only indexes that point at it
  * (WhatsApp number routing, payment refs, voice calls, webhook and push events). Members lose access. Backups keep
  * a copy until they expire (docs/privacy/processing-register.md).
@@ -122,7 +128,8 @@ export async function deleteBusiness(
   const g = globalPaths(ctx.db);
   const business = (await p.business.get()).data() as BusinessRecord<Timestamp> | undefined;
   if (!business) throw new DomainError("not_found", "Business not found");
-  if (business.ownerUid !== ctx.caller.uid) throw new DomainError("not_found", "Business not found");
+  const support = ctx.actor.type === "operator";
+  if (!support && business.ownerUid !== ctx.caller.uid) throw new DomainError("not_found", "Business not found");
   if (cmd.confirmName.trim().toLowerCase() !== business.name.trim().toLowerCase()) {
     throw new DomainError("confirmation_mismatch", "Type the business name to confirm");
   }
@@ -153,22 +160,39 @@ export async function deleteBusiness(
       });
     }
   }
-  // The audit log went with the business: this line is the record of the deletion (ids and counts only).
+  // The audit log went with the business: this line is the record of the deletion (ids and counts only), and
+  // `operatorAudit` too when a super admin deleted it.
+  if (support) await operatorAudit(ctx, "business.delete", { type: "business", id: cmd.businessId });
   ctx.log.info("business deleted", { members: members.length, recordings: calls.size, indexes: indexed });
   return { ok: true, members: members.length };
 }
 
 /**
- * The caller deletes their account: membership in every business (with an audit entry there), their email on the
- * invitations they accepted, their push devices, then the Firebase Auth user. Refused while they own a business.
+ * The caller deletes their account: see `removeAccount`. Refused while they own a business.
  */
 export async function deleteAccount(ctx: Ctx): Promise<CommandResults["account.delete"]> {
   requireRecentSignIn(ctx);
-  const uid = ctx.caller.uid;
+  const ownsBusiness = () =>
+    new DomainError("owner_of_business", "Transfer or delete your businesses before deleting your account");
+  const { left, devices } = await removeAccount(ctx, ctx.caller.uid, "member.leave", ownsBusiness);
+  ctx.log.info("account deleted", { businessesLeft: left, devices });
+  return { ok: true, businessesLeft: left };
+}
+
+/**
+ * Delete an account: membership in every business (with an audit entry there, `member.leave` when the person leaves,
+ * `member.remove` when a super admin deletes the account), their email on the invitations they accepted, their push
+ * devices and account request, then the Firebase Auth user. Refused, with `ownsBusiness()`, while the account owns a
+ * business.
+ */
+export async function removeAccount(
+  ctx: Ctx,
+  uid: string,
+  action: "member.leave" | "member.remove",
+  ownsBusiness: () => DomainError,
+): Promise<{ left: number; devices: number }> {
   const owned = await ctx.db.collection(COLLECTIONS.businesses).where("ownerUid", "==", uid).limit(1).get();
-  if (!owned.empty) {
-    throw new DomainError("owner_of_business", "Transfer or delete your businesses before deleting your account");
-  }
+  if (!owned.empty) throw ownsBusiness();
 
   const user = await ctx.auth.getUser(uid);
   const roles = ((user.customClaims ?? {}) as { r?: RoleClaims }).r ?? {};
@@ -180,11 +204,9 @@ export async function deleteAccount(ctx: Ctx): Promise<CommandResults["account.d
     const batch = ctx.db.batch();
     for (const inv of accepted.docs) batch.update(inv.ref, { email: null, updatedAt: Timestamp.fromMillis(ctx.now()) });
     if (memberSnap.exists) {
-      if ((memberSnap.data() as MemberRecord<Timestamp>).role === "owner") {
-        throw new DomainError("owner_of_business", "Transfer or delete your businesses before deleting your account");
-      }
+      if ((memberSnap.data() as MemberRecord<Timestamp>).role === "owner") throw ownsBusiness();
       batch.delete(memberSnap.ref);
-      audit(ctx, p, batch, "member.leave", { type: "member", id: uid });
+      audit(ctx, p, batch, action, { type: "member", id: uid });
       left++;
     }
     await batch.commit();
@@ -194,6 +216,5 @@ export async function deleteAccount(ctx: Ctx): Promise<CommandResults["account.d
   const devices = await g.pushDevices.where("uid", "==", uid).get();
   await deleteRefs(ctx, [...devices.docs.map((d) => d.ref), g.accountRequests.doc(uid)]);
   await ctx.auth.deleteUser(uid);
-  ctx.log.info("account deleted", { businessesLeft: left, devices: devices.size });
-  return { ok: true, businessesLeft: left };
+  return { left, devices: devices.size };
 }

@@ -142,20 +142,88 @@ describe("support access", () => {
     expect(byOperator.every((e) => e.actor.uid === admin.uid)).toBe(true);
   });
 
-  it("keeps closing, handing over and inviting to the business with its owner", async () => {
+  it("invites to the team and hands the business over on the owner's behalf (ADR-0023)", async () => {
     const b = await setupBusiness();
     const staff = await addStaffMember(b.businessId);
+    await auth.setCustomUserClaims(staff.uid, { r: { [b.businessId]: "staff" } });
+    const admin = await operator();
+    await open(admin, b.businessId);
+    const fresh = { ...admin, authTime: Math.floor(NOW / 1000) };
+
+    await call(admin, { type: "invitation.create", businessId: b.businessId, email: null });
+    expect((await db.collection(`businesses/${b.businessId}/invitations`).get()).size).toBe(1);
+
+    // Like the owner's own transfer, it needs a fresh sign-in.
+    await expectError(
+      call(admin, { type: "business.transferOwnership", businessId: b.businessId, uid: staff.uid }),
+      "failed-precondition",
+      "recent_login_required",
+    );
+    await call(fresh, { type: "business.transferOwnership", businessId: b.businessId, uid: staff.uid });
+    expect((await db.doc(`businesses/${b.businessId}`).get()).get("ownerUid")).toBe(staff.uid);
+    const role = async (uid: string): Promise<unknown> =>
+      (await db.doc(`businesses/${b.businessId}/members/${uid}`).get()).get("role");
+    expect(await role(staff.uid)).toBe("owner");
+    expect(await role(b.owner.uid)).toBe("staff");
+    expect(await role(admin.uid)).toBeUndefined();
+    expect((await auth.getUser(staff.uid)).customClaims?.r).toEqual({ [b.businessId]: "owner" });
+    expect((await auth.getUser(b.owner.uid)).customClaims?.r).toEqual({ [b.businessId]: "staff" });
+    const audits = await auditActions(b.businessId);
+    for (const action of ["invitation.create", "business.transferOwnership"]) {
+      expect(audits).toContainEqual(expect.objectContaining({ action, actor: { type: "operator", uid: admin.uid } }));
+    }
+  });
+
+  it("never hands the business to the super admin or to another super admin (ADR-0023)", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    const other = await operator();
+    // Both joined the team (an invitation they created and accepted): support must still not make them owner.
+    for (const u of [admin, other]) {
+      await db
+        .doc(`businesses/${b.businessId}/members/${u.uid}`)
+        .set({ role: "staff", email: u.email, createdAt: Timestamp.now() });
+      await auth.setCustomUserClaims(u.uid, { pa: true, r: { [b.businessId]: "staff" } });
+    }
+    await open(admin, b.businessId);
+    const fresh = { ...admin, authTime: Math.floor(NOW / 1000) };
+    for (const uid of [admin.uid, other.uid]) {
+      await expectError(
+        call(fresh, { type: "business.transferOwnership", businessId: b.businessId, uid }),
+        "failed-precondition",
+        "cannot_transfer",
+      );
+    }
+    expect((await db.doc(`businesses/${b.businessId}`).get()).get("ownerUid")).toBe(b.owner.uid);
+  });
+
+  it("deletes the business, and keeps a record of it outside the business (ADR-0023)", async () => {
+    const b = await setupBusiness();
     const admin = await operator();
     await open(admin, b.businessId);
     const fresh = { ...admin, authTime: Math.floor(NOW / 1000) };
     await expectError(
-      call(fresh, { type: "business.delete", businessId: b.businessId, confirmName: "Cabinet El Menzah" }),
-      "permission-denied",
+      call(fresh, { type: "business.delete", businessId: b.businessId, confirmName: "Another name" }),
+      "failed-precondition",
+      "confirmation_mismatch",
     );
-    await expectError(
-      call(fresh, { type: "business.transferOwnership", businessId: b.businessId, uid: staff.uid }),
-      "permission-denied",
-    );
+    await call(fresh, { type: "business.delete", businessId: b.businessId, confirmName: "Cabinet El Menzah" });
+    expect((await db.doc(`businesses/${b.businessId}`).get()).exists).toBe(false);
+    expect((await auth.getUser(b.owner.uid)).customClaims?.r).toEqual({});
+    const records = await db.collection("operatorAudit").where("target.id", "==", b.businessId).get();
+    expect(records.docs.map((d) => d.data())).toEqual([
+      expect.objectContaining({
+        actor: { type: "operator", uid: admin.uid },
+        action: "business.delete",
+        target: { type: "business", id: b.businessId },
+      }),
+    ]);
+  });
+
+  it("still leaves a member's notification preferences to them", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    await open(admin, b.businessId);
     await expectError(
       call(admin, {
         type: "member.setNotifications",
@@ -164,13 +232,6 @@ describe("support access", () => {
       }),
       "permission-denied",
     );
-    // An invitation link would let the operator join the team and keep access after the hour (ADR-0022).
-    await expectError(
-      call(admin, { type: "invitation.create", businessId: b.businessId, email: null }),
-      "permission-denied",
-    );
-    expect((await db.doc(`businesses/${b.businessId}`).get()).get("ownerUid")).toBe(b.owner.uid);
-    expect((await db.collection(`businesses/${b.businessId}/invitations`).get()).size).toBe(0);
   });
 
   it("opens one business only", async () => {

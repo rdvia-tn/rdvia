@@ -104,7 +104,7 @@ function IdentityCard({ user, operator }: { user: ProfileUser; operator: boolean
                 {t(role === "owner" ? "team.owner" : "team.staffRole")}
               </Badge>
             )}
-            {operator && <Badge tone="info">{t("shell.rdvia")}</Badge>}
+            {operator && <Badge tone="info">{t("shell.superAdmin")}</Badge>}
           </div>
           {hasName && (
             <p className="truncate text-sm text-ink-500">

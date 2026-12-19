@@ -1,17 +1,20 @@
 import { formatLocale } from "@rdvia/i18n";
 import { DEFAULT_TIMEZONE, type OperatorUserView } from "@rdvia/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../auth/AuthProvider";
 import { formatDate } from "../billing/logic";
 import { TeamIcon } from "../components/icons";
 import { Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, Spinner, TextField } from "../components/ui";
 import { currentLanguage } from "../i18n";
 import { describeError, run, type ShownError } from "../lib/api";
 import { matchesUser } from "./logic";
+import { UserActions } from "./UserActions";
 
 /**
  * Operators: every account, with the businesses it belongs to (ADR-0022). Read through the `api` callable, a page at
- * a time; the search looks through the accounts already shown.
+ * a time; the search looks through the accounts already shown. "Manage" opens what a super admin can do to an
+ * account (ADR-0023), on every account but their own.
  */
 export function Users({ businessNames }: { businessNames: ReadonlyMap<string, string> }) {
   const { t } = useTranslation();
@@ -20,6 +23,15 @@ export function Users({ businessNames }: { businessNames: ReadonlyMap<string, st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ShownError | null>(null);
   const [search, setSearch] = useState("");
+  const [managing, setManaging] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState<string | null>(null);
+  // The deleted account's row took keyboard focus with it: move it to the message that says so (WCAG 2.4.3).
+  const deletedNotice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (deleted) deletedNotice.current?.focus();
+  }, [deleted]);
+  const { state } = useAuth();
+  const me = state.status === "signedIn" ? state.user.uid : null;
   const locale = formatLocale(currentLanguage());
   const date = (iso: string) => formatDate(Date.parse(iso), DEFAULT_TIMEZONE, locale);
 
@@ -69,6 +81,11 @@ export function Users({ businessNames }: { businessNames: ReadonlyMap<string, st
         hint={t("support.users.intro")}
       />
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
+      {deleted && (
+        <div ref={deletedNotice} tabIndex={-1} className="outline-none">
+          <Alert tone="success">{t("support.users.deleted", { email: deleted })}</Alert>
+        </div>
+      )}
       {shown === null ? (
         !error && <Spinner />
       ) : (
@@ -93,6 +110,7 @@ export function Users({ businessNames }: { businessNames: ReadonlyMap<string, st
                       <span className="truncate font-medium text-ink-900" dir="auto">
                         {u.name ?? u.email ?? t("team.noEmail")}
                       </span>
+                      {u.uid === me && <Badge>{t("support.users.you")}</Badge>}
                       {u.operator && <Badge tone="brand">{t("support.users.operator")}</Badge>}
                       {u.disabled && <Badge tone="danger">{t("support.users.disabled")}</Badge>}
                     </p>
@@ -124,6 +142,34 @@ export function Users({ businessNames }: { businessNames: ReadonlyMap<string, st
                       )}
                     </p>
                   </div>
+                  {u.uid !== me && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-expanded={managing === u.uid}
+                      aria-controls={`manage-${u.uid}`}
+                      onClick={() => {
+                        setManaging(managing === u.uid ? null : u.uid);
+                      }}
+                    >
+                      {t("support.users.manage")}
+                    </Button>
+                  )}
+                  {managing === u.uid && (
+                    <div id={`manage-${u.uid}`} className="w-full">
+                      <UserActions
+                        user={u}
+                        onChanged={(next) => {
+                          setUsers((list) => list?.map((x) => (x.uid === next.uid ? next : x)) ?? null);
+                        }}
+                        onDeleted={() => {
+                          setUsers((list) => list?.filter((x) => x.uid !== u.uid) ?? null);
+                          setManaging(null);
+                          setDeleted(u.email ?? u.name ?? u.uid);
+                        }}
+                      />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

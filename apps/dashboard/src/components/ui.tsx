@@ -3,6 +3,7 @@ import {
   useId,
   useRef,
   type ButtonHTMLAttributes,
+  type Ref,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -18,7 +19,8 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 
 /* ------------------------------------------------------------------ Buttons */
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+/** "danger": a red outline, next to other actions. "dangerSolid": the one confirming button of a destructive step. */
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "dangerSolid";
 type Size = "sm" | "md" | "lg";
 
 const VARIANTS: Record<Variant, string> = {
@@ -28,6 +30,7 @@ const VARIANTS: Record<Variant, string> = {
   danger:
     "border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50 " +
     "disabled:border-ink-200 disabled:text-ink-300",
+  dangerSolid: "bg-red-600 text-white hover:bg-red-700 disabled:bg-ink-100 disabled:text-ink-400",
 };
 
 const SIZES: Record<Size, string> = {
@@ -37,6 +40,7 @@ const SIZES: Record<Size, string> = {
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  ref?: Ref<HTMLButtonElement>;
   variant?: Variant;
   size?: Size;
   /** Decorative icon before the label. */

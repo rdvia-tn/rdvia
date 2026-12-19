@@ -36,6 +36,7 @@ const SERVER_ONLY_TOP_LEVEL = [
   "pushTickets",
   "rateLimits",
   "platformAdmins",
+  "operatorAudit",
 ];
 let env;
 
@@ -251,6 +252,10 @@ describe("support access (ADR-0022)", () => {
     }
     await assertFails(getDocs(collection(db, "businesses")));
     await assertFails(getDoc(doc(db, "platformAdmins", "op")));
+    // Super admins' own record of account actions (ADR-0023) is read in the console only.
+    await assertFails(getDoc(doc(db, "operatorAudit", "doc1")));
+    await assertFails(getDocs(collection(db, "operatorAudit")));
+    await assertFails(setDoc(doc(db, "operatorAudit", "x"), { action: "account.delete" }));
   });
   test("only the opened business is readable", async () => {
     await grant();

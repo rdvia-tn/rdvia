@@ -2,6 +2,7 @@ import { formatLocale } from "@rdvia/i18n";
 import { DEFAULT_TIMEZONE, type AccountRequestView } from "@rdvia/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useConfirm } from "../components/confirm";
 import { CheckIcon, RefreshIcon, UserIcon } from "../components/icons";
 import { Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, Spinner } from "../components/ui";
 import { currentLanguage } from "../i18n";
@@ -14,6 +15,7 @@ import { formatDate } from "./logic";
  */
 export function AccountRequests() {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const [requests, setRequests] = useState<AccountRequestView[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ShownError | null>(null);
@@ -49,9 +51,16 @@ export function AccountRequests() {
     };
   }, []);
 
-  function decide(request: AccountRequestView, decision: "approve" | "reject") {
+  async function decide(request: AccountRequestView, decision: "approve" | "reject") {
     const email = request.email ?? t("accountRequests.noEmail");
-    if (decision === "reject" && !window.confirm(t("accountRequests.rejectConfirm", { email }))) return;
+    if (decision === "reject") {
+      const sure = await confirm({
+        title: t("accountRequests.reject"),
+        message: t("accountRequests.rejectConfirm", { email }),
+        danger: true,
+      });
+      if (!sure) return;
+    }
     void act(async () => {
       await run({ type: "accountRequest.decide", uid: request.uid, decision });
       return t(decision === "approve" ? "accountRequests.approved" : "accountRequests.rejected", { email });
@@ -60,6 +69,7 @@ export function AccountRequests() {
 
   return (
     <Card className="flex flex-col gap-3">
+      {dialog}
       <CardHeader
         icon={<UserIcon className="size-4.5" />}
         title={
@@ -114,7 +124,7 @@ export function AccountRequests() {
                   icon={<CheckIcon className="size-4" />}
                   disabled={busy}
                   onClick={() => {
-                    decide(r, "approve");
+                    void decide(r, "approve");
                   }}
                 >
                   {t("accountRequests.approve")}
@@ -124,7 +134,7 @@ export function AccountRequests() {
                   size="sm"
                   disabled={busy}
                   onClick={() => {
-                    decide(r, "reject");
+                    void decide(r, "reject");
                   }}
                 >
                   {t("accountRequests.reject")}

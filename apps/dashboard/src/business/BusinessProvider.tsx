@@ -27,11 +27,14 @@ export interface SupportSession {
   expiresAt: number;
 }
 
-/** Why the dashboard left a business opened with support access by itself (not with "Leave"). */
+/** Why the dashboard left a business opened with support access other than with "Leave". */
 export interface SupportEnd {
   name: string;
-  /** `expired`: the hour is over. `lost`: the business could no longer be read before that (role or access revoked). */
-  reason: "expired" | "lost";
+  /**
+   * `expired`: the hour is over. `lost`: the business could no longer be read before that (role or access revoked).
+   * `deleted`: the super admin deleted it (ADR-0023).
+   */
+  reason: "expired" | "lost" | "deleted";
   expiresAt: number;
 }
 
@@ -44,9 +47,9 @@ export interface BusinessContextValue {
   support: SupportSession | null;
   /** After `support.open` succeeded: show that business until the access ends. Again with a new end: one more hour. */
   enterSupport: (businessId: string, name: string, expiresAt: number) => void;
-  /** Back to the operator's own dashboard. */
-  leaveSupport: () => void;
-  /** Set when the access ended by itself, for the Operator page to say so; cleared by the next opening. */
+  /** Back to the operator's own dashboard; with `ended`, the Super admin page then says why. */
+  leaveSupport: (ended?: SupportEnd) => void;
+  /** Set when the access ended other than with "Leave", for the Super admin page to say so; cleared by the next opening. */
   supportEnded: SupportEnd | null;
   dismissSupportEnded: () => void;
   /** `undefined` while loading, `null` if missing. */
@@ -137,9 +140,11 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     },
     [operatorUid],
   );
-  const leaveSupport = useCallback(() => {
+  const leaveSupport = useCallback((ended?: SupportEnd) => {
     saveSupport(null);
     setOpened(null);
+    // A business deleted with support access may have been noticed as lost first: the reason given here wins.
+    if (ended) setSupportEnded(ended);
   }, []);
   const dismissSupportEnded = useCallback(() => {
     setSupportEnded(null);
@@ -170,7 +175,10 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     const id = setTimeout(
       () => {
         const early = lost && Date.now() < expiresAt - END_MARGIN_MS;
-        setSupportEnded({ name, reason: early ? "lost" : "expired", expiresAt });
+        // A deletion told by leaveSupport just before this runs wins too: the business is gone, not hidden.
+        setSupportEnded((ended) =>
+          ended?.reason === "deleted" ? ended : { name, reason: early ? "lost" : "expired", expiresAt },
+        );
         leaveSupport();
         void navigate("/operator");
       },

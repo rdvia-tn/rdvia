@@ -6,6 +6,8 @@ decision-makers: [Rdvia tech lead]
 
 # Support access: operators see every business and account, and open a business for an hour
 
+> Amended by [ADR-0023](0023-super-admin-controls.md): with support access a super admin also deletes the business, hands it over and invites people; only `member.setNotifications` stays blocked. Super admins also delete, block and unblock accounts and give or take away the super admin role.
+
 ## Context and problem statement
 
 Rdvia operators (ADR-0015) approve new accounts, record payments and extend trials. They cannot see which businesses and accounts exist: to work on a business's billing they need its id from the Firestore console. They also cannot see what an owner sees, so helping an owner who is stuck means asking for screenshots or reading the database with a project-wide console role, which leaves no trace in Rdvia.

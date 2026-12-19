@@ -213,6 +213,28 @@ describe("businessSettingsSchema (reminders, deposit hold)", () => {
   });
 });
 
+describe("super admin account commands (ADR-0023)", () => {
+  it("take one account and a yes or no", () => {
+    expect(commandSchema.safeParse({ type: "operator.deleteAccount", uid: "u1" }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "operator.deleteAccount" }).success).toBe(false);
+    expect(commandSchema.safeParse({ type: "operator.setAccountDisabled", uid: "u1", disabled: true }).success).toBe(
+      true,
+    );
+    expect(commandSchema.safeParse({ type: "operator.setAccountDisabled", uid: "u1" }).success).toBe(false);
+    expect(commandSchema.safeParse({ type: "operator.setPlatformAdmin", uid: "u1", admin: false }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "operator.setPlatformAdmin", uid: "u1", admin: "yes" }).success).toBe(false);
+  });
+  it("are operator commands", () => {
+    for (const type of [
+      "operator.deleteAccount",
+      "operator.setAccountDisabled",
+      "operator.setPlatformAdmin",
+    ] as const) {
+      expect(PLATFORM_ADMIN_COMMANDS.has(type)).toBe(true);
+    }
+  });
+});
+
 describe("support access commands (ADR-0022)", () => {
   it("accepts the lists and opening or leaving a business", () => {
     expect(commandSchema.safeParse({ type: "operator.listBusinesses" }).success).toBe(true);
@@ -228,13 +250,8 @@ describe("support access commands (ADR-0022)", () => {
       expect(PLATFORM_ADMIN_COMMANDS.has(type)).toBe(true);
     }
   });
-  it("keep closing, handing over and inviting to a business with its owner", () => {
-    expect([...SUPPORT_BLOCKED_COMMANDS].sort()).toEqual([
-      "business.delete",
-      "business.transferOwnership",
-      "invitation.create",
-      "member.setNotifications",
-    ]);
+  it("leave only a member's own notification preferences out (ADR-0023)", () => {
+    expect([...SUPPORT_BLOCKED_COMMANDS]).toEqual(["member.setNotifications"]);
     // An operator command is never blocked or owner-only: it is checked on the operator list alone.
     for (const type of PLATFORM_ADMIN_COMMANDS) {
       expect(SUPPORT_BLOCKED_COMMANDS.has(type)).toBe(false);

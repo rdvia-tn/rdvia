@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { confirmPopup, popup } from "../test/popup";
 import { OperatorPage } from "./OperatorPage";
 
 // The operator page's own part: the businesses list, opening one with support access (ADR-0022) and reaching its
@@ -10,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   run: vi.fn(),
   enterSupport: vi.fn(),
   dismissSupportEnded: vi.fn(),
-  supportEnded: null as { name: string; reason: "expired" | "lost"; expiresAt: number } | null,
+  supportEnded: null as { name: string; reason: "expired" | "lost" | "deleted"; expiresAt: number } | null,
 }));
 vi.mock("../lib/firebase", () => ({ services: () => ({}) }));
 vi.mock("../lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), run: mocks.run }));
@@ -77,24 +78,25 @@ describe("OperatorPage", () => {
   });
 
   it("opens a business only after the operator confirms, then shows its agenda", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     show();
     const open = await screen.findByRole("button", { name: "Open" });
 
     await userEvent.click(open);
-    expect(confirm).toHaveBeenLastCalledWith(
+    const first = await popup();
+    expect(first.text).toContain(
       "Open Salon Yasmine? You will see its agenda, clients and messages for one hour. This is recorded.",
     );
+    await first.cancel();
     expect(mocks.run).not.toHaveBeenCalledWith(expect.objectContaining({ type: "support.open" }));
 
     await userEvent.click(open);
+    await confirmPopup();
     expect(mocks.run).toHaveBeenCalledWith({ type: "support.open", businessId: "b1" });
     expect(mocks.enterSupport).toHaveBeenCalledWith("b1", "Salon Yasmine", Date.parse(EXPIRES));
     expect(await screen.findByRole("heading", { name: "agenda page" })).toBeInTheDocument();
   });
 
   it("stays on the page and says why when the business cannot be opened", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mocks.run.mockImplementation((cmd: { type: string }) =>
       cmd.type === "operator.listBusinesses"
         ? Promise.resolve({ businesses: [SALON], truncated: false })
@@ -102,6 +104,7 @@ describe("OperatorPage", () => {
     );
     show();
     await userEvent.click(await screen.findByRole("button", { name: "Open" }));
+    await confirmPopup();
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(mocks.enterSupport).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Open" })).toBeEnabled();
@@ -135,5 +138,11 @@ describe("OperatorPage", () => {
         "Your support access to Salon Yasmine ended early: this business can no longer be shown to you.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("says the business was deleted when the super admin deleted it (ADR-0023)", () => {
+    mocks.supportEnded = { name: "Salon Yasmine", reason: "deleted", expiresAt: Date.parse(EXPIRES) };
+    show();
+    expect(screen.getByText("Salon Yasmine was deleted.")).toBeInTheDocument();
   });
 });
