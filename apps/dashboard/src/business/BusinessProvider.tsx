@@ -175,7 +175,10 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     const id = setTimeout(
       () => {
         const early = lost && Date.now() < expiresAt - END_MARGIN_MS;
-        setSupportEnded({ name, reason: early ? "lost" : "expired", expiresAt });
+        // A deletion told by leaveSupport just before this runs wins too: the business is gone, not hidden.
+        setSupportEnded((ended) =>
+          ended?.reason === "deleted" ? ended : { name, reason: early ? "lost" : "expired", expiresAt },
+        );
         leaveSupport();
         void navigate("/operator");
       },

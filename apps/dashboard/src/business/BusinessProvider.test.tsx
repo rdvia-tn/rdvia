@@ -38,7 +38,7 @@ const OWN = { data: { id: "own", name: "Cabinet Anas", onboarded: true }, error:
 
 /** What the dashboard sees, written out so the test reads it from the page. */
 function Probe({ expiresAt }: { expiresAt: number }) {
-  const { businessId, role, support, supportEnded, business, error, enterSupport } = useBusiness();
+  const { businessId, role, support, supportEnded, business, error, enterSupport, leaveSupport } = useBusiness();
   const { pathname } = useLocation();
   const shown = business === undefined ? "loading" : (business?.name ?? null);
   return (
@@ -54,6 +54,16 @@ function Probe({ expiresAt }: { expiresAt: number }) {
         }}
       >
         open
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          // The delete command returns while the lost access is about to be noticed: both land before the next render.
+          leaveSupport({ name: "Salon Yasmine", reason: "deleted", expiresAt: Date.now() });
+          vi.advanceTimersByTime(0);
+        }}
+      >
+        deleted
       </button>
     </>
   );
@@ -167,5 +177,14 @@ describe("BusinessProvider: support access (ADR-0022)", () => {
       vi.advanceTimersByTime(0);
     });
     expect(seen().supportEnded).toMatchObject({ reason: "expired" });
+  });
+
+  it("says the business was deleted, not that the access ended early, when both happen at once", () => {
+    mocks.docs["businesses/b9"] = { data: null, error: null };
+    show();
+    openBusiness();
+    fireEvent.click(screen.getByRole("button", { name: "deleted" }));
+    expect(seen()).toMatchObject({ support: null, supportEnded: { name: "Salon Yasmine", reason: "deleted" } });
+    expect(path()).toBe("/operator");
   });
 });
