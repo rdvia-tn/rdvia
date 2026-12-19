@@ -9,6 +9,7 @@ import {
   type AgentToolHandlers,
   type BusinessSnapshot,
   type LlmMessage,
+  type LlmUsage,
   type ToolName,
   type TurnSnapshot,
 } from "../dist/index.js";
@@ -171,6 +172,8 @@ async function runCase(provider: ClaudeProvider, c: EvalCase) {
   const calls: Call[] = [];
   const replies: string[] = [];
   let handoff = false;
+  const usage: LlmUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+  let model: string | null = null;
   for (const text of c.client) {
     history.push({ role: "user", content: [{ type: "text", text }] });
     const r = await runAgentTurn({
@@ -181,12 +184,16 @@ async function runCase(provider: ClaudeProvider, c: EvalCase) {
       history,
     });
     if (r.handoff) handoff = true;
+    usage.inputTokens += r.usage.inputTokens;
+    usage.outputTokens += r.usage.outputTokens;
+    usage.cacheReadTokens += r.usage.cacheReadTokens;
+    model = r.model ?? model;
     const reply = r.reply ?? "[fallback reply]";
     replies.push(reply);
     history.push({ role: "assistant", content: [{ type: "text", text: reply }] });
     if (r.handoff) break;
   }
-  return { id: c.id, failures: grade(c, calls, replies, handoff), calls, replies, handoff };
+  return { id: c.id, failures: grade(c, calls, replies, handoff), calls, replies, handoff, usage, model };
 }
 
 const only = process.argv.slice(2);
@@ -206,13 +213,24 @@ for (const c of cases) {
     );
   } catch (e) {
     console.error(`ERROR ${c.id}: ${e instanceof Error ? e.message : String(e)}`);
-    results.push({ id: c.id, failures: ["error"], calls: [], replies: [], handoff: false });
+    results.push({ id: c.id, failures: ["error"], calls: [], replies: [], handoff: false, usage: null, model: null });
   }
 }
 const passed = results.filter((r) => r.failures.length === 0).length;
+const total: LlmUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+for (const r of results) {
+  total.inputTokens += r.usage?.inputTokens ?? 0;
+  total.outputTokens += r.usage?.outputTokens ?? 0;
+  total.cacheReadTokens += r.usage?.cacheReadTokens ?? 0;
+}
+const models = [...new Set(results.map((r) => r.model).filter(Boolean))];
 console.log(`\n${String(passed)}/${String(results.length)} cases passed`);
+// Tokens, not money: prices change, so the cost per run is worked out from them in evals/baseline.md.
+console.log(
+  `tokens: ${String(total.inputTokens)} input, ${String(total.cacheReadTokens)} cache read, ${String(total.outputTokens)} output (${models.join(", ") || "no model"})`,
+);
 mkdirSync(new URL("results/", import.meta.url), { recursive: true });
 const file = new URL(`results/${new Date().toISOString().replace(/[:.]/g, "-")}.json`, import.meta.url);
-writeFileSync(file, JSON.stringify(results, null, 2));
+writeFileSync(file, JSON.stringify({ models, passed, total: results.length, usage: total, cases: results }, null, 2));
 console.log(`details: ${file.pathname}`);
 process.exitCode = passed === results.length ? 0 : 1;
