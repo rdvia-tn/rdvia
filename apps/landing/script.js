@@ -147,6 +147,31 @@ const OG_LOCALE = { en: "en_US", fr: "fr_FR", ar: "ar_TN" };
     })
   );
 
+  // ----- Light/dark switch (theme.js applied the saved choice before paint) -----
+  // Same key and values as the dashboard at /app/: "dark", "light", or nothing to follow the system.
+  const THEME_KEY = "rdvia.theme";
+  const themeBtn = $(".theme");
+  const systemDark = () => { try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) { return false; } };
+  function showTheme() {
+    const dark = document.documentElement.classList.contains("dark");
+    if (themeBtn) themeBtn.setAttribute("aria-pressed", String(dark));
+    const m = $('meta[name="theme-color"]');
+    if (m) m.setAttribute("content", dark ? "#0B1220" : "#F4F7FB");
+  }
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const dark = !document.documentElement.classList.contains("dark");
+      document.documentElement.classList.toggle("dark", dark);
+      // The same as the system: forget the choice, so the page follows the system again.
+      try {
+        if (dark === systemDark()) localStorage.removeItem(THEME_KEY);
+        else localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+      } catch (e) { /* storage blocked: this visit only */ }
+      showTheme();
+    });
+  }
+  showTheme();
+
   // ----- CTA clicks: track + focus first field after scrolling -----
   const phone = $("#f-whatsapp");
   $$("[data-cta]").forEach((el) =>
