@@ -242,6 +242,8 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
             </span>
             <span className="block text-xs text-ink-400">
               {t(support ? "support.role" : role === "owner" ? "team.owner" : "team.staffRole")}
+              {/* The role in this business, then the platform one: "Staff · Super admin" (ADR-0023). */}
+              {operator && !support && ` · ${t("shell.superAdmin")}`}
             </span>
           </span>
           <ChevronRightIcon className="size-4 shrink-0 text-ink-300 transition-colors group-hover:text-ink-600 rtl:-scale-x-100" />

@@ -148,17 +148,26 @@ export function OperatorPage() {
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <PageHeader title={t("billing.operator.title")} description={t("billing.operator.intro")} />
       {supportEnded && (
-        // The dashboard left a business by itself (ADR-0022): say which and why, instead of a silent switch.
+        // The dashboard left a business other than with "Leave" (ADR-0022, ADR-0023): say which and why, instead of
+        // a silent switch.
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <Alert tone="warning">
-              {supportEnded.reason === "expired"
-                ? t("support.ended", {
-                    name: supportEnded.name,
-                    time: formatTime(supportEnded.expiresAt, Intl.DateTimeFormat().resolvedOptions().timeZone, locale),
-                  })
-                : t("support.lost", { name: supportEnded.name })}
-            </Alert>
+            {supportEnded.reason === "deleted" ? (
+              <Alert tone="success">{t("support.deleted", { name: supportEnded.name })}</Alert>
+            ) : (
+              <Alert tone="warning">
+                {supportEnded.reason === "expired"
+                  ? t("support.ended", {
+                      name: supportEnded.name,
+                      time: formatTime(
+                        supportEnded.expiresAt,
+                        Intl.DateTimeFormat().resolvedOptions().timeZone,
+                        locale,
+                      ),
+                    })
+                  : t("support.lost", { name: supportEnded.name })}
+              </Alert>
+            )}
           </div>
           <Button size="sm" variant="ghost" onClick={dismissSupportEnded}>
             {t("common.close")}

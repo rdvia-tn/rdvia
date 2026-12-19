@@ -480,6 +480,7 @@ export const fr: Messages<typeof en> = {
       "Confiez la propriété à un membre de l'équipe. Il obtient tous les droits du propriétaire ; le propriétaire actuel reste dans l'équipe.",
     transferConfirmSupport:
       "Faire de {{email}} le propriétaire de {{business}} ? Le propriétaire actuel devient membre de l'équipe.",
+    transferred: "{{email}} est maintenant propriétaire de {{business}}.",
     deleteBusinessTitle: "Supprimer l'entreprise",
     deleteBusinessIntro:
       "Supprime {{business}} et tout son contenu : clients, rendez-vous, conversations, appels et enregistrements, paiements. Votre équipe perd l'accès. Action irréversible.",

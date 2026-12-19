@@ -465,6 +465,7 @@ export const en = {
     transferIntroSupport:
       "Give ownership to a staff member. They get every owner right; the current owner stays on the team as staff.",
     transferConfirmSupport: "Make {{email}} the owner of {{business}}? The current owner becomes staff.",
+    transferred: "{{email}} is now the owner of {{business}}.",
     deleteBusinessTitle: "Delete the business",
     deleteBusinessIntro:
       "Deletes {{business}} and everything in it: clients, appointments, conversations, calls and recordings, payments. Your team loses access. This cannot be undone.",

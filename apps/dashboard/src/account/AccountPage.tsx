@@ -2,102 +2,44 @@ import { COLLECTIONS, type MemberRecord } from "@rdvia/shared";
 import { collection, orderBy, query, type Timestamp } from "firebase/firestore";
 import { useMemo, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
 import { RefreshIcon, StoreIcon, TrashIcon } from "../components/icons";
 import { Alert, Button, Card, PageHeader, SelectField, Spinner, TextField, cx } from "../components/ui";
-import { describeError, run, type ShownError } from "../lib/api";
+import { run } from "../lib/api";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery } from "../lib/live";
-import { confirmFailure, hasPassword, nameMatches } from "./logic";
-
-type Shown = ShownError | NonNullable<ReturnType<typeof confirmFailure>>;
+import { ErrorAlert, PasswordField, useConfirmedAction } from "./confirm";
+import { nameMatches } from "./logic";
 
 /**
  * Account page (every member): delete my account; for the owner, transfer or delete the business (ADR-0014). Each
  * action asks for the password again: the server only accepts a sign-in from the last few minutes. An account
  * created with Google has no password and signs in with Google again instead (ADR-0017).
+ *
+ * A super admin working in a business they opened (ADR-0023) transfers or deletes it like its owner; their own
+ * account is not this business's concern, so deleting it stays on their own dashboard.
  */
 export function AccountPage() {
   const { t } = useTranslation();
   const { state } = useAuth();
   const { businessId, business, role, support } = useBusiness();
   const email = state.status === "signedIn" ? state.user.email : null;
-  // A Rdvia operator working in a business they opened (ADR-0022) does not own it: transferring or deleting it stays
-  // with its owner, and the page is then only about the operator's own account.
-  const isOwner = Boolean(businessId && business && role === "owner" && !support);
+  const managesBusiness = Boolean(businessId && business && role === "owner");
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <PageHeader title={t("account.title")} description={email ? t("account.signedInAs", { email }) : undefined} />
-      {isOwner && businessId && business && (
+      {support && business && <Alert tone="info">{t("account.supportIntro", { business: business.name })}</Alert>}
+      {managesBusiness && businessId && business && (
         <>
           <TransferCard businessId={businessId} businessName={business.name} />
           <DeleteBusinessCard businessId={businessId} businessName={business.name} />
         </>
       )}
-      <DeleteAccountCard ownsBusiness={isOwner} />
+      {!support && <DeleteAccountCard ownsBusiness={managesBusiness} />}
     </div>
-  );
-}
-
-/** True when the signed-in account has a password to ask for; otherwise the confirmation goes through Google. */
-function useNeedsPassword(): boolean {
-  const { state } = useAuth();
-  return state.status === "signedIn" && hasPassword(state.user);
-}
-
-/** Confirm the password (or with Google), run the action, and turn failures into a message. */
-function useConfirmedAction() {
-  const { confirmPassword, confirmWithGoogle } = useAuth();
-  const needsPassword = useNeedsPassword();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Shown | null>(null);
-  async function act(password: string, fn: () => Promise<void>) {
-    setBusy(true);
-    setError(null);
-    try {
-      if (needsPassword) await confirmPassword(password);
-      else if (!(await confirmWithGoogle())) return; // Google window closed: nothing is done
-      await fn();
-    } catch (err) {
-      setError(confirmFailure(err) ?? describeError(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { busy, error, act, needsPassword };
-}
-
-function ErrorAlert({ error }: { error: Shown | null }) {
-  const { t } = useTranslation();
-  const { state } = useAuth();
-  if (!error) return null;
-  if (error === "wrongPassword") return <Alert>{t("account.wrongPassword")}</Alert>;
-  if (error === "popupBlocked") return <Alert>{t("auth.errors.popupBlocked")}</Alert>;
-  if (error === "wrongGoogleAccount") {
-    const email = state.status === "signedIn" ? (state.user.email ?? "") : "";
-    return <Alert>{t("account.wrongGoogleAccount", { email })}</Alert>;
-  }
-  return <Alert reference={error.ref}>{t(error.key)}</Alert>;
-}
-
-function PasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { t } = useTranslation();
-  const needsPassword = useNeedsPassword();
-  if (!needsPassword) return <p className="text-sm text-ink-500">{t("account.googleConfirm")}</p>;
-  return (
-    <TextField
-      label={t("account.password")}
-      hint={t("account.passwordHint")}
-      type="password"
-      autoComplete="current-password"
-      required
-      value={value}
-      onChange={(e) => {
-        onChange(e.target.value);
-      }}
-    />
   );
 }
 
@@ -139,6 +81,7 @@ function ActionCard({
 function TransferCard({ businessId, businessName }: { businessId: string; businessName: string }) {
   const { t } = useTranslation();
   const { refreshRoles } = useAuth();
+  const { support } = useBusiness();
   const { db } = firebaseServices();
   const membersQuery = useMemo(
     () => query(collection(db, COLLECTIONS.businesses, businessId, COLLECTIONS.members), orderBy("createdAt")),
@@ -148,17 +91,29 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
   const staff = (members.data ?? []).filter((m) => m.role === "staff");
   const [uid, setUid] = useState("");
   const [password, setPassword] = useState("");
+  const [handedTo, setHandedTo] = useState<string | null>(null);
   const { busy, error, act, needsPassword } = useConfirmedAction();
   const target = staff.find((m) => m.id === uid);
 
   function submit(e: SyntheticEvent) {
     e.preventDefault();
     if (!target) return;
-    const confirmText = t("account.transferConfirm", { email: target.email ?? target.id, business: businessName });
+    const confirmText = t(support ? "account.transferConfirmSupport" : "account.transferConfirm", {
+      email: target.email ?? target.id,
+      business: businessName,
+    });
     if (!window.confirm(confirmText)) return;
+    setHandedTo(null);
     void act(password, async () => {
       await run({ type: "business.transferOwnership", businessId, uid: target.id });
-      await refreshRoles(); // now staff: owner pages disappear
+      if (support) {
+        // The super admin stays: say it worked. The list of staff updates by itself.
+        setHandedTo(target.email ?? target.id);
+        setUid("");
+        setPassword("");
+      } else {
+        await refreshRoles(); // now staff: owner pages disappear
+      }
     });
   }
 
@@ -166,7 +121,7 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
     <ActionCard
       icon={<RefreshIcon className="size-5" />}
       title={t("account.transferTitle")}
-      intro={t("account.transferIntro")}
+      intro={t(support ? "account.transferIntroSupport" : "account.transferIntro")}
     >
       {members.data === undefined ? (
         <Spinner />
@@ -175,6 +130,9 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
       ) : (
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <ErrorAlert error={error} />
+          {handedTo && (
+            <Alert tone="success">{t("account.transferred", { email: handedTo, business: businessName })}</Alert>
+          )}
           <SelectField
             label={t("account.transferTo")}
             required
@@ -205,6 +163,8 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
 function DeleteBusinessCard({ businessId, businessName }: { businessId: string; businessName: string }) {
   const { t } = useTranslation();
   const { refreshRoles } = useAuth();
+  const { support, leaveSupport } = useBusiness();
+  const navigate = useNavigate();
   const [typed, setTyped] = useState("");
   const [password, setPassword] = useState("");
   const { busy, error, act, needsPassword } = useConfirmedAction();
@@ -213,7 +173,13 @@ function DeleteBusinessCard({ businessId, businessName }: { businessId: string; 
     e.preventDefault();
     void act(password, async () => {
       await run({ type: "business.delete", businessId, confirmName: typed });
-      await refreshRoles(); // no business left: the app goes back to onboarding
+      if (support) {
+        // Back to the Super admin page, which says the business was deleted.
+        leaveSupport({ name: businessName, reason: "deleted", expiresAt: Date.now() });
+        void navigate("/operator");
+      } else {
+        await refreshRoles(); // no business left: the app goes back to onboarding
+      }
     });
   }
 

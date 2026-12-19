@@ -157,7 +157,9 @@ describe("Layout", () => {
     mocks.role = "staff";
     mocks.auth.platformAdmin = true;
     open();
-    expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account", "Operator"]);
+    expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account", "Super admin"]);
+    // The role in this business, then the platform one (ADR-0023).
+    expect(screen.getByText("Staff · Super admin")).toBeInTheDocument();
   });
 
   it("says which business and which account are open, and signs out", async () => {

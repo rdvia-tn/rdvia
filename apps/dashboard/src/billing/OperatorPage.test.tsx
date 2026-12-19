@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   run: vi.fn(),
   enterSupport: vi.fn(),
   dismissSupportEnded: vi.fn(),
-  supportEnded: null as { name: string; reason: "expired" | "lost"; expiresAt: number } | null,
+  supportEnded: null as { name: string; reason: "expired" | "lost" | "deleted"; expiresAt: number } | null,
 }));
 vi.mock("../lib/firebase", () => ({ services: () => ({}) }));
 vi.mock("../lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), run: mocks.run }));
@@ -135,5 +135,11 @@ describe("OperatorPage", () => {
         "Your support access to Salon Yasmine ended early: this business can no longer be shown to you.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("says the business was deleted when the super admin deleted it (ADR-0023)", () => {
+    mocks.supportEnded = { name: "Salon Yasmine", reason: "deleted", expiresAt: Date.parse(EXPIRES) };
+    show();
+    expect(screen.getByText("Salon Yasmine was deleted.")).toBeInTheDocument();
   });
 });

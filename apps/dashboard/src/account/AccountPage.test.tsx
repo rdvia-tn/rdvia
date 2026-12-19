@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type * as Api from "../lib/api";
 import { AccountPage } from "./AccountPage";
 
@@ -8,17 +8,24 @@ const mocks = vi.hoisted(() => {
   const state: unknown = { status: "signedOut" };
   // A member of no business: only "Delete my account" shows.
   const business: Record<string, unknown> = { businessId: null, business: null, role: null };
+  const members: { id: string; role: string; email: string | null }[] = [];
   return {
     auth: { state, signOut: vi.fn(), refreshRoles: vi.fn(), confirmPassword: vi.fn(), confirmWithGoogle: vi.fn() },
     run: vi.fn(),
+    navigate: vi.fn(),
+    leaveSupport: vi.fn(),
     business,
+    members,
   };
 });
 vi.mock("../auth/AuthProvider", () => ({ useAuth: () => mocks.auth }));
-vi.mock("../business/BusinessProvider", () => ({ useBusiness: () => mocks.business }));
-// The owner's cards list the team: an empty one is enough here.
+vi.mock("../business/BusinessProvider", () => ({
+  useBusiness: () => ({ leaveSupport: mocks.leaveSupport, ...mocks.business }),
+}));
+vi.mock("react-router", async (original) => ({ ...(await original<object>()), useNavigate: () => mocks.navigate }));
+// The owner's cards list the team: none unless a test adds members.
 vi.mock("../lib/firebase", () => ({ services: () => ({ db: {} }) }));
-vi.mock("../lib/live", () => ({ useLiveQuery: () => ({ data: [], error: null }) }));
+vi.mock("../lib/live", () => ({ useLiveQuery: () => ({ data: mocks.members, error: null }) }));
 vi.mock("firebase/firestore", () => ({ collection: vi.fn(), orderBy: vi.fn(), query: vi.fn() }));
 vi.mock("../lib/api", async (original) => ({ ...(await original<typeof Api>()), run: mocks.run }));
 
@@ -27,6 +34,7 @@ const signedIn = (...providers: string[]) => ({
   user: { email: "amina@example.tn", providerData: providers.map((providerId) => ({ providerId })) },
   roles: {},
 });
+let confirmSpy: MockInstance<typeof window.confirm>;
 const deleteButton = () => screen.getByRole("button", { name: "Delete my account" });
 
 beforeEach(() => {
@@ -34,8 +42,11 @@ beforeEach(() => {
   mocks.auth.confirmWithGoogle.mockReset().mockResolvedValue(true);
   mocks.auth.signOut.mockReset().mockResolvedValue(undefined);
   mocks.run.mockReset().mockResolvedValue({});
+  mocks.navigate.mockReset();
+  mocks.leaveSupport.mockReset();
+  mocks.members = [];
   mocks.business = { businessId: null, business: null, role: null };
-  vi.spyOn(window, "confirm").mockReturnValue(true);
+  confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
   vi.spyOn(window, "alert").mockImplementation(() => undefined);
 });
 
@@ -55,16 +66,64 @@ describe("what the page offers", () => {
     expect(heading("Delete the business")).toBeInTheDocument();
   });
 
-  it("keeps both with the owner when a Rdvia operator works in the business (ADR-0022)", () => {
+  it("lets a super admin working in the business transfer or delete it, not their own account (ADR-0023)", () => {
     mocks.auth.state = signedIn("password");
-    mocks.business = {
-      ...OWNED,
-      support: { uid: "op1", businessId: "b1", name: "Salon", expiresAt: Date.now() + 60_000 },
-    };
+    mocks.business = { ...OWNED, support: SUPPORT };
     render(<AccountPage />);
-    expect(heading("Transfer the business")).not.toBeInTheDocument();
-    expect(heading("Delete the business")).not.toBeInTheDocument();
-    expect(deleteButton()).toBeInTheDocument();
+    expect(
+      screen.getByText("You are working in Salon Yasmine as Rdvia support: these actions change it for its owner."),
+    ).toBeInTheDocument();
+    expect(heading("Transfer the business")).toBeInTheDocument();
+    expect(heading("Delete the business")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete my account" })).not.toBeInTheDocument();
+  });
+});
+
+const SUPPORT = { uid: "op1", businessId: "b1", name: "Salon Yasmine", expiresAt: Date.now() + 3_600_000 };
+
+describe("a super admin working in a business (ADR-0023)", () => {
+  const OPENED = { businessId: "b1", business: { name: "Salon Yasmine" }, role: "owner", support: SUPPORT };
+
+  it("hands it over on the owner's behalf and says so", async () => {
+    mocks.auth.state = signedIn("google.com");
+    mocks.business = OPENED;
+    mocks.members = [
+      { id: "owner1", role: "owner", email: "owner@example.tn" },
+      { id: "s1", role: "staff", email: "sami@example.tn" },
+    ];
+    render(<AccountPage />);
+    expect(
+      screen.getByText(
+        "Give ownership to a staff member. They get every owner right; the current owner stays on the team as staff.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("New owner"), "s1");
+    await userEvent.click(screen.getByRole("button", { name: "Transfer ownership" }));
+    expect(confirmSpy).toHaveBeenCalledWith(
+      "Make sami@example.tn the owner of Salon Yasmine? The current owner becomes staff.",
+    );
+    expect(await screen.findByText("sami@example.tn is now the owner of Salon Yasmine.")).toBeInTheDocument();
+    expect(mocks.run).toHaveBeenCalledWith({ type: "business.transferOwnership", businessId: "b1", uid: "s1" });
+    // The super admin's own roles did not change.
+    expect(mocks.auth.refreshRoles).not.toHaveBeenCalled();
+  });
+
+  it("deletes it, then goes back to the Super admin page, which says so", async () => {
+    mocks.auth.state = signedIn("google.com");
+    mocks.business = OPENED;
+    render(<AccountPage />);
+    await userEvent.type(screen.getByLabelText("Type the business name to confirm"), "Salon Yasmine");
+    await userEvent.click(screen.getByRole("button", { name: "Delete the business" }));
+    await waitFor(() => {
+      expect(mocks.navigate).toHaveBeenCalledWith("/operator");
+    });
+    expect(mocks.run).toHaveBeenCalledWith({ type: "business.delete", businessId: "b1", confirmName: "Salon Yasmine" });
+    expect(mocks.leaveSupport).toHaveBeenCalledWith({
+      name: "Salon Yasmine",
+      reason: "deleted",
+      expiresAt: expect.any(Number) as number,
+    });
+    expect(mocks.auth.refreshRoles).not.toHaveBeenCalled();
   });
 });
 

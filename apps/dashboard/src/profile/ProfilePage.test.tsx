@@ -78,7 +78,7 @@ describe("ProfilePage", () => {
       open();
       const identity = within(screen.getByRole("region", { name: "Your account" }));
       expect(identity.queryByText("Role")).not.toBeInTheDocument();
-      expect(identity.getByText("Rdvia team")).toBeInTheDocument();
+      expect(identity.getByText("Super admin")).toBeInTheDocument();
     });
   });
 

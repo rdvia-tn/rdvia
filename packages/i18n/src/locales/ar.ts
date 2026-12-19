@@ -464,6 +464,7 @@ export const ar: Messages<typeof en> = {
     supportIntro: "أنت تعمل في {{business}} بصفتك دعم Rdvia: هذه الإجراءات تغيّره لمالكه.",
     transferIntroSupport: "انقل الملكية إلى عضو في الفريق. يحصل على كل صلاحيات المالك، ويبقى المالك الحالي في الفريق.",
     transferConfirmSupport: "هل تريد جعل {{email}} مالك {{business}}؟ يصبح المالك الحالي عضوًا في الفريق.",
+    transferred: "أصبح {{email}} مالك {{business}}.",
     deleteBusinessTitle: "حذف النشاط التجاري",
     deleteBusinessIntro:
       "يحذف {{business}} وكل محتواه: العملاء والمواعيد والمحادثات والمكالمات والتسجيلات والمدفوعات. يفقد فريقك الوصول. لا يمكن التراجع عن ذلك.",
