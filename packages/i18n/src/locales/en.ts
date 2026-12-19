@@ -81,6 +81,7 @@ export const en = {
     back: "Back",
     next: "Next",
     close: "Close",
+    showPassword: "Show password",
     active: "Active",
     inactive: "Inactive",
     optional: "optional",

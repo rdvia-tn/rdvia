@@ -81,6 +81,7 @@ export const ar: Messages<typeof en> = {
     back: "رجوع",
     next: "التالي",
     close: "إغلاق",
+    showPassword: "إظهار كلمة المرور",
     active: "نشط",
     inactive: "غير نشط",
     optional: "اختياري",

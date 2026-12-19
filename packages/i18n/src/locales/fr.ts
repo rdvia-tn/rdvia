@@ -82,6 +82,7 @@ export const fr: Messages<typeof en> = {
     back: "Retour",
     next: "Suivant",
     close: "Fermer",
+    showPassword: "Afficher le mot de passe",
     active: "Actif",
     inactive: "Inactif",
     optional: "facultatif",
