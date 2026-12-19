@@ -17,6 +17,7 @@ packages/scheduling/  pure availability and booking engine (timezone-aware)
 packages/channels/    ChannelProvider + WhatsApp Cloud API adapter, PushProvider + Expo Push adapter → packages/channels/README.md
 packages/agent/       receptionist agent: prompt, tools, loop, Claude adapter, evals → packages/agent/README.md
 packages/payments/    PaymentProvider + Flouci adapter
+packages/calendar/    appointment to Google Calendar event (first slice of ADR-0024, not enabled yet)
 packages/i18n/        dashboard and mobile translations (en, fr, ar)
 infra/                Firestore rules + tests, indexes, emulator, export and smoke-test scripts → infra/README.md
 infra/terraform/      monitoring, SLOs, alerts, Firestore PITR/backups/TTL, budget → infra/terraform/README.md
