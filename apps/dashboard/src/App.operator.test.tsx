@@ -30,6 +30,11 @@ vi.mock("./billing/BillingBanner", () => ({ BillingBanner: () => null }));
 vi.mock("./billing/BillingPage", () => ({ BillingPage: page("billing page") }));
 vi.mock("./billing/OperatorPage", () => ({ OperatorPage: page("operator page") }));
 vi.mock("./agenda/AgendaPage", () => ({ AgendaPage: page("agenda page") }));
+vi.mock("./home/HomePage", () => ({ HomePage: page("home page") }));
+vi.mock("./home/notifications", () => ({
+  NotificationsProvider: ({ children }: { children: ReactNode }) => children,
+  NotificationBell: () => null,
+}));
 vi.mock("./inbox/InboxPage", () => ({ InboxPage: page("inbox page") }));
 vi.mock("./account/AccountPage", () => ({ AccountPage: page("account page") }));
 // The approval of new accounts (ADR-0019) has its own test: here it only marks where it applies.
@@ -130,9 +135,9 @@ describe("a Rdvia operator", () => {
   });
 
   describe("with a business", () => {
-    it("lands on the agenda and finds the operator page in the menu", async () => {
+    it("lands on the home page and finds the operator page in the menu", async () => {
       open("/", OPERATOR, business(true));
-      expect(heading("agenda page")).toBeInTheDocument();
+      expect(heading("home page")).toBeInTheDocument();
 
       const menu = screen.getByRole("navigation", { name: "Main navigation" });
       await userEvent.click(within(menu).getByRole("link", { name: "Super admin" }));
@@ -185,8 +190,8 @@ describe("someone who is not an operator", () => {
 
   it("has no operator entry in the menu, and no operator page", () => {
     open("/operator", NOT_OPERATOR, business(true));
-    expect(heading("agenda page")).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/agenda");
+    expect(heading("home page")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/home");
     expect(link("Super admin")).toBeNull();
   });
 

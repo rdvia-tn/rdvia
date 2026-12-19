@@ -27,6 +27,7 @@ vi.mock("./business/BusinessProvider", () => ({
 }));
 vi.mock("./Layout", async () => ({ Layout: (await import("react-router")).Outlet }));
 vi.mock("./agenda/AgendaPage", () => ({ AgendaPage: page("agenda page") }));
+vi.mock("./home/HomePage", () => ({ HomePage: page("home page") }));
 vi.mock("./inbox/InboxPage", () => ({ InboxPage: page("inbox page") }));
 vi.mock("./account/AccountPage", () => ({ AccountPage: page("account page") }));
 vi.mock("./onboarding/OnboardingPage", () => ({ OnboardingPage: page("onboarding page") }));
@@ -58,10 +59,10 @@ describe("after signing in", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("opens the agenda when no page was asked for", () => {
+  it("opens the home page when no page was asked for", () => {
     signInAt("/");
-    expect(screen.getByRole("heading", { name: "agenda page" })).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/agenda");
+    expect(screen.getByRole("heading", { name: "home page" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/home");
   });
 
   it("opens the page the user asked for", () => {

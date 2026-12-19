@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,6 +36,10 @@ vi.mock("./business/BusinessProvider", () => {
 vi.mock("./lib/firebase", () => ({ services: () => ({}) }));
 vi.mock("./lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), run: mocks.run }));
 vi.mock("./billing/BillingBanner", () => ({ BillingBanner: () => null }));
+vi.mock("./home/notifications", () => ({
+  NotificationsProvider: ({ children }: { children: ReactNode }) => children,
+  NotificationBell: () => null,
+}));
 
 function open(path = "/agenda") {
   render(
@@ -132,6 +137,7 @@ describe("Layout", () => {
   it("gives the owner every page, grouped by what it is for", () => {
     open();
     expect(linkNames()).toEqual([
+      "Home",
       "Agenda",
       "Inbox",
       "Services",
@@ -153,7 +159,7 @@ describe("Layout", () => {
   it("gives a staff member the daily pages, the profile and the account only", () => {
     mocks.role = "staff";
     open();
-    expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account"]);
+    expect(linkNames()).toEqual(["Home", "Agenda", "Inbox", "Profile", "Account"]);
     expect(within(menu()).queryByText("Settings")).not.toBeInTheDocument();
   });
 
@@ -161,7 +167,7 @@ describe("Layout", () => {
     mocks.role = "staff";
     mocks.auth.platformAdmin = true;
     open();
-    expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account", "Super admin"]);
+    expect(linkNames()).toEqual(["Home", "Agenda", "Inbox", "Profile", "Account", "Super admin"]);
     // The role in this business, then the platform one (ADR-0023).
     expect(screen.getByText("Staff · Super admin")).toBeInTheDocument();
   });

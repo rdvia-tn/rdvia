@@ -110,7 +110,12 @@ export function AccountRequests() {
                   <bdi dir={r.email ? "ltr" : undefined}>{r.email ?? t("accountRequests.noEmail")}</bdi>
                 </p>
                 <p className="text-sm text-ink-500">
-                  {r.providers.map((p) => providerLabel(p, t)).join(" · ")}
+                  {r.providers
+                    .map((p) => {
+                      const key = providerKey(p);
+                      return key ? t(key) : p;
+                    })
+                    .join(" · ")}
                   {r.providers.length > 0 && " · "}
                   {t("accountRequests.requestedAt", {
                     date: formatDate(Date.parse(r.requestedAt), DEFAULT_TIMEZONE, locale),
@@ -148,8 +153,11 @@ export function AccountRequests() {
   );
 }
 
-function providerLabel(providerId: string, t: ReturnType<typeof useTranslation>["t"]): string {
-  if (providerId === "password") return t("accountRequests.providers.password");
-  if (providerId === "google.com") return t("accountRequests.providers.google");
-  return providerId;
+/** The string key of a sign-in method, or null for one shown as it is (a `t` parameter is too deep a type here). */
+function providerKey(
+  providerId: string,
+): "accountRequests.providers.password" | "accountRequests.providers.google" | null {
+  if (providerId === "password") return "accountRequests.providers.password";
+  if (providerId === "google.com") return "accountRequests.providers.google";
+  return null;
 }

@@ -53,7 +53,7 @@ function show() {
     <MemoryRouter initialEntries={["/operator"]}>
       <Routes>
         <Route path="/operator" element={<OperatorPage />} />
-        <Route path="/agenda" element={<h1>agenda page</h1>} />
+        <Route path="/home" element={<h1>home page</h1>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -93,7 +93,7 @@ describe("OperatorPage", () => {
     await confirmPopup();
     expect(mocks.run).toHaveBeenCalledWith({ type: "support.open", businessId: "b1" });
     expect(mocks.enterSupport).toHaveBeenCalledWith("b1", "Salon Yasmine", Date.parse(EXPIRES));
-    expect(await screen.findByRole("heading", { name: "agenda page" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "home page" })).toBeInTheDocument();
   });
 
   it("stays on the page and says why when the business cannot be opened", async () => {

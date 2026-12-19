@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AccountPage } from "./account/AccountPage";
 import { ApprovalGate } from "./account/ApprovalGate";
 import { AgendaPage } from "./agenda/AgendaPage";
+import { HomePage } from "./home/HomePage";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { BillingPage } from "./billing/BillingPage";
 import { OperatorPage } from "./billing/OperatorPage";
@@ -146,6 +147,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        <Route path="/home" element={<HomePage />} />
         <Route path="/agenda" element={<AgendaPage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/inbox/:conversationId" element={<InboxPage />} />
@@ -164,7 +166,7 @@ function AppRoutes() {
             <Route path="/billing" element={<BillingPage />} />
           </>
         )}
-        <Route path="*" element={<Navigate to="/agenda" replace />} />
+        <Route path="*" element={<Navigate to="/home" replace />} />
       </Route>
     </Routes>
   );

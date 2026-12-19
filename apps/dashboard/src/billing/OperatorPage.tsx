@@ -143,7 +143,7 @@ export function OperatorPage() {
     try {
       const res = await run({ type: "support.open", businessId: b.businessId });
       enterSupport(b.businessId, b.name, Date.parse(res.expiresAt));
-      void navigate("/agenda");
+      void navigate("/home");
     } catch (err) {
       setListError(describeError(err));
       setListBusy(false);
