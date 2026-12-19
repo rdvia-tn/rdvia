@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { popup } from "../test/popup";
 import { AccountRequests } from "./AccountRequests";
 
 // Operators approve or reject new accounts (ADR-0019).
@@ -49,15 +50,17 @@ describe("AccountRequests", () => {
   });
 
   it("rejects only after the operator confirms", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<AccountRequests />);
     const reject = await screen.findByRole("button", { name: "Reject" });
 
     await userEvent.click(reject);
+    const first = await popup();
+    expect(first.text).toContain("Reject new.owner@example.test? The account will not be able to set up a business.");
+    await first.cancel();
     expect(run).not.toHaveBeenCalledWith(expect.objectContaining({ type: "accountRequest.decide" }));
 
     await userEvent.click(reject);
-    expect(confirm).toHaveBeenCalledTimes(2);
+    await (await popup()).confirm();
     expect(run).toHaveBeenCalledWith({ type: "accountRequest.decide", uid: "u1", decision: "reject" });
     expect(await screen.findByText("new.owner@example.test was rejected.")).toBeInTheDocument();
   });

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent 
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useBusiness } from "../business/BusinessProvider";
+import { useConfirm } from "../components/confirm";
 import { StoreIcon } from "../components/icons";
 import {
   Alert,
@@ -55,6 +56,7 @@ function reducedMotion(): boolean {
  */
 export function OperatorPage() {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const navigate = useNavigate();
   const { enterSupport, supportEnded, dismissSupportEnded } = useBusiness();
   const [list, setList] = useState<{ businesses: OperatorBusinessView[]; truncated: boolean } | null>(null);
@@ -131,7 +133,11 @@ export function OperatorPage() {
 
   /** Support access (ADR-0022): the server opens the business for an hour, then the dashboard shows it. */
   async function openBusiness(b: OperatorBusinessView) {
-    if (!window.confirm(t("support.businesses.openConfirm", { name: b.name }))) return;
+    const sure = await confirm({
+      title: t("support.businesses.open"),
+      message: t("support.businesses.openConfirm", { name: b.name }),
+    });
+    if (!sure) return;
     setListBusy(true);
     setListError(null);
     try {
@@ -147,6 +153,7 @@ export function OperatorPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-5">
       <PageHeader title={t("billing.operator.title")} description={t("billing.operator.intro")} />
+      {dialog}
       {supportEnded && (
         // The dashboard left a business other than with "Leave" (ADR-0022, ADR-0023): say which and why, instead of
         // a silent switch.
@@ -307,18 +314,23 @@ function InvoiceCard({
   onVoid: () => void;
 }) {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const [method, setMethod] = useState<BillingPaymentMethod>("bank_transfer");
   const [reference, setReference] = useState("");
   const label = { number: `#${String(invoice.number)}`, amount: money(invoice.amountMillimes) };
 
-  function pay(e: SyntheticEvent) {
+  async function pay(e: SyntheticEvent) {
     e.preventDefault();
-    if (!window.confirm(t("billing.operator.recordConfirm", label))) return;
-    onPay(method, reference.trim() || null);
+    const sure = await confirm({
+      title: t("billing.operator.record"),
+      message: t("billing.operator.recordConfirm", label),
+    });
+    if (sure) onPay(method, reference.trim() || null);
   }
 
   return (
     <Card>
+      {dialog}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="text-base font-medium text-ink-900">
           {label.number} · {label.amount}
@@ -332,7 +344,10 @@ function InvoiceCard({
         {date(invoice.periodStart)} – {date(invoice.periodEnd)}
       </p>
       {invoice.status === "open" && (
-        <form onSubmit={pay} className="mt-4 grid gap-3 border-t border-ink-100 pt-4 sm:grid-cols-3 sm:items-start">
+        <form
+          onSubmit={(e) => void pay(e)}
+          className="mt-4 grid gap-3 border-t border-ink-100 pt-4 sm:grid-cols-3 sm:items-start"
+        >
           <SelectField
             label={t("billing.operator.method")}
             value={method}
@@ -363,7 +378,13 @@ function InvoiceCard({
               variant="danger"
               disabled={busy}
               onClick={() => {
-                if (window.confirm(t("billing.operator.voidConfirm", { number: label.number }))) onVoid();
+                void confirm({
+                  title: t("billing.operator.void"),
+                  message: t("billing.operator.voidConfirm", { number: label.number }),
+                  danger: true,
+                }).then((sure) => {
+                  if (sure) onVoid();
+                });
               }}
             >
               {t("billing.operator.void")}

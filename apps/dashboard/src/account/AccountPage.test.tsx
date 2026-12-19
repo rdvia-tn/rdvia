@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../lib/api";
+import { confirmPopup, popup } from "../test/popup";
 import { AccountPage } from "./AccountPage";
 
 const mocks = vi.hoisted(() => {
@@ -34,7 +35,6 @@ const signedIn = (...providers: string[]) => ({
   user: { uid: "op1", email: "amina@example.tn", providerData: providers.map((providerId) => ({ providerId })) },
   roles: {},
 });
-let confirmSpy: MockInstance<typeof window.confirm>;
 const deleteButton = () => screen.getByRole("button", { name: "Delete my account" });
 
 beforeEach(() => {
@@ -46,7 +46,6 @@ beforeEach(() => {
   mocks.leaveSupport.mockReset();
   mocks.members = [];
   mocks.business = { businessId: null, business: null, role: null };
-  confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
   vi.spyOn(window, "alert").mockImplementation(() => undefined);
 });
 
@@ -102,9 +101,9 @@ describe("a super admin working in a business (ADR-0023)", () => {
     ).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("New owner"), "s1");
     await userEvent.click(screen.getByRole("button", { name: "Transfer ownership" }));
-    expect(confirmSpy).toHaveBeenCalledWith(
-      "Make sami@example.tn the owner of Salon Yasmine? The current owner becomes staff.",
-    );
+    const asked = await popup();
+    expect(asked.text).toContain("Make sami@example.tn the owner of Salon Yasmine? The current owner becomes staff.");
+    await asked.confirm();
     expect(await screen.findByText("sami@example.tn is now the owner of Salon Yasmine.")).toBeInTheDocument();
     expect(mocks.run).toHaveBeenCalledWith({ type: "business.transferOwnership", businessId: "b1", uid: "s1" });
     // The super admin's own roles did not change.
@@ -117,6 +116,9 @@ describe("a super admin working in a business (ADR-0023)", () => {
     render(<AccountPage />);
     await userEvent.type(screen.getByLabelText("Type the business name to confirm"), "Salon Yasmine");
     await userEvent.click(screen.getByRole("button", { name: "Delete the business" }));
+    const asked = await popup();
+    expect(asked.text).toContain("Deletes Salon Yasmine and everything in it");
+    await asked.confirm();
     await waitFor(() => {
       expect(mocks.navigate).toHaveBeenCalledWith("/operator");
     });
@@ -137,6 +139,7 @@ describe("confirming a destructive action", () => {
     expect(deleteButton()).toBeDisabled();
     await userEvent.type(screen.getByLabelText("Your password"), "correct horse");
     await userEvent.click(deleteButton());
+    await confirmPopup();
     await waitFor(() => {
       expect(mocks.run).toHaveBeenCalledWith({ type: "account.delete" });
     });
@@ -150,6 +153,7 @@ describe("confirming a destructive action", () => {
     expect(screen.queryByLabelText("Your password")).not.toBeInTheDocument();
     expect(screen.getByText("To confirm, you'll sign in with Google again.")).toBeInTheDocument();
     await userEvent.click(deleteButton());
+    await confirmPopup();
     await waitFor(() => {
       expect(mocks.run).toHaveBeenCalledWith({ type: "account.delete" });
     });
@@ -162,6 +166,7 @@ describe("confirming a destructive action", () => {
     mocks.auth.confirmWithGoogle.mockResolvedValue(false);
     render(<AccountPage />);
     await userEvent.click(deleteButton());
+    await confirmPopup();
     await waitFor(() => {
       expect(deleteButton()).toBeEnabled();
     });
@@ -176,6 +181,7 @@ describe("confirming a destructive action", () => {
     );
     render(<AccountPage />);
     await userEvent.click(deleteButton());
+    await confirmPopup();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "That's a different Google account. Choose amina@example.tn in the Google window.",
     );

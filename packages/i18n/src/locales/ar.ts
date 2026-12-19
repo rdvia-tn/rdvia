@@ -567,6 +567,7 @@ export const ar: Messages<typeof en> = {
       block: "حظر",
       unblock: "إلغاء الحظر",
       blockConfirm: "هل تريد حظر {{email}}؟ لن يتمكن من تسجيل الدخول حتى تلغي الحظر.",
+      unblockConfirm: "هل تريد إلغاء حظر {{email}}؟ سيتمكن من تسجيل الدخول فورًا.",
       blocked: "تم حظر {{email}}.",
       unblocked: "يمكن لـ {{email}} تسجيل الدخول مجددًا.",
       deleteTitle: "حذف الحساب",

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { useBusiness } from "../business/BusinessProvider";
+import { useConfirm } from "../components/confirm";
 import { RefreshIcon, StoreIcon, TrashIcon } from "../components/icons";
 import { Alert, Button, Card, PageHeader, SelectField, Spinner, TextField, cx } from "../components/ui";
 import { run } from "../lib/api";
@@ -95,18 +96,23 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
   const [password, setPassword] = useState("");
   const [handedTo, setHandedTo] = useState<string | null>(null);
   const { busy, error, act, needsPassword } = useConfirmedAction();
+  const { confirm, dialog } = useConfirm();
   const target = staff.find((m) => m.id === uid);
 
-  function submit(e: SyntheticEvent) {
+  async function submit(e: SyntheticEvent) {
     e.preventDefault();
     if (!target) return;
-    const confirmText = t(support ? "account.transferConfirmSupport" : "account.transferConfirm", {
-      email: target.email ?? target.id,
-      business: businessName,
+    const sure = await confirm({
+      title: t("account.transferButton"),
+      message: t(support ? "account.transferConfirmSupport" : "account.transferConfirm", {
+        email: target.email ?? target.id,
+        business: businessName,
+      }),
+      danger: true,
     });
-    if (!window.confirm(confirmText)) return;
+    if (!sure) return;
     setHandedTo(null);
-    void act(password, async () => {
+    await act(password, async () => {
       await run({ type: "business.transferOwnership", businessId, uid: target.id });
       if (support) {
         // The super admin stays: say it worked. The list of staff updates by itself.
@@ -130,7 +136,8 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
       ) : staff.length === 0 ? (
         <Alert tone="info">{t("account.transferNone")}</Alert>
       ) : (
-        <form className="flex flex-col gap-3" onSubmit={submit}>
+        <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
+          {dialog}
           <ErrorAlert error={error} />
           {handedTo && (
             <Alert tone="success">{t("account.transferred", { email: handedTo, business: businessName })}</Alert>
@@ -170,10 +177,17 @@ function DeleteBusinessCard({ businessId, businessName }: { businessId: string; 
   const [typed, setTyped] = useState("");
   const [password, setPassword] = useState("");
   const { busy, error, act, needsPassword } = useConfirmedAction();
+  const { confirm, dialog } = useConfirm();
 
-  function submit(e: SyntheticEvent) {
+  async function submit(e: SyntheticEvent) {
     e.preventDefault();
-    void act(password, async () => {
+    const sure = await confirm({
+      title: t("account.deleteBusinessButton"),
+      message: t("account.deleteBusinessIntro", { business: businessName }),
+      danger: true,
+    });
+    if (!sure) return;
+    await act(password, async () => {
       await run({ type: "business.delete", businessId, confirmName: typed });
       if (support) {
         // Back to the Super admin page, which says the business was deleted.
@@ -192,7 +206,8 @@ function DeleteBusinessCard({ businessId, businessName }: { businessId: string; 
       title={t("account.deleteBusinessTitle")}
       intro={t("account.deleteBusinessIntro", { business: businessName })}
     >
-      <form className="flex flex-col gap-3" onSubmit={submit}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
+        {dialog}
         <ErrorAlert error={error} />
         <TextField
           label={t("account.deleteBusinessName")}
@@ -224,11 +239,17 @@ function DeleteAccountCard({ ownsBusiness }: { ownsBusiness: boolean }) {
   const { signOut } = useAuth();
   const [password, setPassword] = useState("");
   const { busy, error, act, needsPassword } = useConfirmedAction();
+  const { confirm, dialog } = useConfirm();
 
-  function submit(e: SyntheticEvent) {
+  async function submit(e: SyntheticEvent) {
     e.preventDefault();
-    if (!window.confirm(t("account.deleteAccountConfirm"))) return;
-    void act(password, async () => {
+    const sure = await confirm({
+      title: t("account.deleteAccountButton"),
+      message: t("account.deleteAccountConfirm"),
+      danger: true,
+    });
+    if (!sure) return;
+    await act(password, async () => {
       await run({ type: "account.delete" });
       window.alert(t("account.deleted"));
       await signOut(); // the user no longer exists; clear the local session
@@ -245,7 +266,8 @@ function DeleteAccountCard({ ownsBusiness }: { ownsBusiness: boolean }) {
       {ownsBusiness ? (
         <Alert tone="info">{t("account.deleteAccountOwner")}</Alert>
       ) : (
-        <form className="flex flex-col gap-3" onSubmit={submit}>
+        <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
+          {dialog}
           <ErrorAlert error={error} />
           <PasswordField value={password} onChange={setPassword} />
           <div>

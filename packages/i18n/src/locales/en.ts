@@ -570,6 +570,7 @@ export const en = {
       block: "Block",
       unblock: "Unblock",
       blockConfirm: "Block {{email}}? They can't sign in until you unblock them.",
+      unblockConfirm: "Unblock {{email}}? They can sign in again right away.",
       blocked: "{{email}} is blocked.",
       unblocked: "{{email}} can sign in again.",
       deleteTitle: "Delete the account",

@@ -5,6 +5,7 @@ import { useMemo, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { useLoadedBusiness } from "../business/BusinessProvider";
+import { useConfirm } from "../components/confirm";
 import { CopyIcon, LinkIcon, MailIcon, TrashIcon } from "../components/icons";
 import {
   Alert,
@@ -35,6 +36,7 @@ const formatDate = (ms: number, locale: string) =>
 /** Owner page: members, staff invitations (one-time links) and removal. */
 export function TeamPage() {
   const { t } = useTranslation();
+  const { confirm, dialog } = useConfirm();
   const { businessId } = useLoadedBusiness();
   const { state } = useAuth();
   const { db } = firebaseServices();
@@ -68,6 +70,7 @@ export function TeamPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <PageHeader title={t("team.title")} description={t("team.intro")} />
+      {dialog}
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
 
       <Card>
@@ -99,8 +102,14 @@ export function TeamPage() {
                     icon={<TrashIcon className="size-4" />}
                     disabled={busy !== null}
                     onClick={() => {
-                      if (!window.confirm(t("team.removeConfirm", { email: m.email ?? t("team.noEmail") }))) return;
-                      void act(`remove:${m.id}`, () => run({ type: "member.remove", businessId, uid: m.id }));
+                      void confirm({
+                        title: t("team.remove"),
+                        message: t("team.removeConfirm", { email: m.email ?? t("team.noEmail") }),
+                        danger: true,
+                      }).then((sure) => {
+                        if (sure)
+                          void act(`remove:${m.id}`, () => run({ type: "member.remove", businessId, uid: m.id }));
+                      });
                     }}
                   >
                     {t("team.remove")}

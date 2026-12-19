@@ -586,6 +586,7 @@ export const fr: Messages<typeof en> = {
       block: "Bloquer",
       unblock: "Débloquer",
       blockConfirm: "Bloquer {{email}} ? Cette personne ne pourra plus se connecter tant que vous ne la débloquez pas.",
+      unblockConfirm: "Débloquer {{email}} ? Cette personne pourra se reconnecter tout de suite.",
       blocked: "Le compte {{email}} est bloqué.",
       unblocked: "Le compte {{email}} peut de nouveau se connecter.",
       deleteTitle: "Supprimer le compte",

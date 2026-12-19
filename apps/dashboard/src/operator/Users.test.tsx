@@ -1,7 +1,8 @@
 import type { OperatorUserView } from "@rdvia/shared";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { confirmPopup, popup } from "../test/popup";
 import { Users } from "./Users";
 
 // Super admins see every account and the businesses it belongs to (ADR-0022), and manage it (ADR-0023).
@@ -127,7 +128,6 @@ describe("Users", () => {
 });
 
 describe("managing an account (ADR-0023)", () => {
-  let confirm: MockInstance<typeof window.confirm>;
   beforeEach(() => {
     run.mockReset();
     run.mockImplementation((cmd: { type: string }) =>
@@ -136,7 +136,6 @@ describe("managing an account (ADR-0023)", () => {
       ),
     );
     auth.confirmWithGoogle.mockReset().mockResolvedValue(true);
-    confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -162,9 +161,15 @@ describe("managing an account (ADR-0023)", () => {
     render(<Users businessNames={NAMES} />);
     const lina = await manage("Lina");
     await userEvent.click(lina.getByRole("button", { name: "Make super admin" }));
-    expect(confirm).toHaveBeenCalledWith(
+    // Asked in a popup of the page, which names the action and the account.
+    const asked = await popup();
+    expect(asked.title).toBe("Make super admin");
+    expect(asked.text).toContain(
       "Make lina@example.test a super admin? They will see every business and every account, and can open any business.",
     );
+    expect(asked.confirmLabel).toBe("Make super admin");
+    await asked.confirm();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(
       await lina.findByText("lina@example.test is now a super admin. They see it after signing in again."),
     ).toBeInTheDocument();
@@ -175,26 +180,33 @@ describe("managing an account (ADR-0023)", () => {
     expect(lina.getByRole("button", { name: "Remove super admin" })).toBeInTheDocument();
   });
 
-  it("does nothing when the question is answered no", async () => {
-    confirm.mockReturnValue(false);
+  it("does nothing when the question is answered no, and puts focus back on the button", async () => {
     render(<Users businessNames={NAMES} />);
     const lina = await manage("Lina");
-    await userEvent.click(lina.getByRole("button", { name: "Make super admin" }));
+    const button = lina.getByRole("button", { name: "Make super admin" });
+    await userEvent.click(button);
+    await (await popup()).cancel();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(auth.confirmWithGoogle).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalledWith(expect.objectContaining({ type: "operator.setPlatformAdmin" }));
   });
 
-  it("blocks after asking, and unblocks without", async () => {
+  it("blocks and unblocks, asking each time", async () => {
     render(<Users businessNames={NAMES} />);
     const lina = await manage("Lina");
     await userEvent.click(lina.getByRole("button", { name: "Block" }));
-    expect(confirm).toHaveBeenCalledWith("Block lina@example.test? They can't sign in until you unblock them.");
+    const blocking = await popup();
+    expect(blocking.text).toContain("Block lina@example.test? They can't sign in until you unblock them.");
+    await blocking.confirm();
     expect(await lina.findByText("lina@example.test is blocked.")).toBeInTheDocument();
     expect(lina.getByText("Blocked")).toBeInTheDocument();
     expect(auth.confirmWithGoogle).toHaveBeenCalledOnce();
 
-    confirm.mockClear();
     await userEvent.click(lina.getByRole("button", { name: "Unblock" }));
-    expect(confirm).not.toHaveBeenCalled();
+    const unblocking = await popup();
+    expect(unblocking.text).toContain("Unblock lina@example.test? They can sign in again right away.");
+    await unblocking.confirm();
     expect(run).toHaveBeenLastCalledWith({ type: "operator.setAccountDisabled", uid: "u4", disabled: false });
     expect(await lina.findByText("lina@example.test can sign in again.")).toBeInTheDocument();
   });
@@ -206,7 +218,11 @@ describe("managing an account (ADR-0023)", () => {
       lina.getByText("Deletes the sign-in and removes the person from every team. This cannot be undone."),
     ).toBeInTheDocument();
     await userEvent.click(lina.getByRole("button", { name: "Delete the account" }));
-    expect(confirm).toHaveBeenCalledWith("Delete the account of lina@example.test? This cannot be undone.");
+    const asked = await popup();
+    expect(asked.text).toContain("Delete the account of lina@example.test? This cannot be undone.");
+    // A destructive question starts on Cancel.
+    expect(within(asked.dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await asked.confirm();
     expect(await screen.findByText("The account of lina@example.test was deleted.")).toBeInTheDocument();
     expect(auth.confirmWithGoogle).toHaveBeenCalledOnce();
     expect(run).toHaveBeenCalledWith({ type: "operator.deleteAccount", uid: "u4" });
@@ -227,6 +243,7 @@ describe("managing an account (ADR-0023)", () => {
       }
       await userEvent.type(lina.getByLabelText("Your password"), "secret123");
       await userEvent.click(lina.getByRole("button", { name: "Block" }));
+      await confirmPopup();
       expect(await lina.findByText("lina@example.test is blocked.")).toBeInTheDocument();
       expect(auth.confirmPassword).toHaveBeenCalledWith("secret123");
       // Asked again for the next action.
@@ -253,6 +270,7 @@ describe("managing an account (ADR-0023)", () => {
     render(<Users businessNames={NAMES} />);
     const rania = await manage("Rania");
     await userEvent.click(rania.getByRole("button", { name: "Unblock" }));
+    await confirmPopup();
     expect(await rania.findByText("rania@example.test can sign in again.")).toBeInTheDocument();
     expect(rania.queryByRole("button", { name: "Unblock" })).not.toBeInTheDocument();
     expect(document.getElementById("manage-u5")).toContainElement(document.activeElement as HTMLElement);
@@ -284,6 +302,7 @@ describe("managing an account (ADR-0023)", () => {
     render(<Users businessNames={NAMES} />);
     const lina = await manage("Lina");
     await userEvent.click(lina.getByRole("button", { name: "Block" }));
+    await confirmPopup();
     expect(await lina.findByRole("alert")).toBeInTheDocument();
     expect(lina.queryByText("Blocked")).not.toBeInTheDocument();
   });

@@ -2,6 +2,7 @@ import type { OperatorUserView } from "@rdvia/shared";
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ErrorAlert, PasswordField, useConfirmedAction } from "../account/confirm";
+import { useConfirm, type ConfirmOptions } from "../components/confirm";
 import { Alert, Button } from "../components/ui";
 import { run } from "../lib/api";
 
@@ -23,6 +24,7 @@ export function UserActions({
   const [password, setPassword] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const { busy, error, act, needsPassword } = useConfirmedAction();
+  const { confirm, dialog } = useConfirm();
   const panel = useRef<HTMLDivElement>(null);
   const email = user.email ?? user.name ?? user.uid;
   const ownsBusiness = user.memberships.some((m) => m.role === "owner");
@@ -40,10 +42,10 @@ export function UserActions({
 
   /**
    * Every action asks for the super admin's password (or Google) again, as the server does (ADR-0023): a session left
-   * open must not give away the super admin role or lock someone out. `confirmText` null: nothing to ask first.
+   * open must not give away the super admin role or lock someone out. A popup says what will happen first.
    */
-  function change(confirmText: string | null, fn: () => Promise<void>, doneText: string) {
-    if (confirmText !== null && !window.confirm(confirmText)) return;
+  async function change(question: ConfirmOptions, fn: () => Promise<void>, doneText: string) {
+    if (!(await confirm(question))) return;
     setDone(null);
     void act(password, async () => {
       await fn();
@@ -53,8 +55,12 @@ export function UserActions({
   }
 
   function setAdmin(admin: boolean) {
-    change(
-      t(admin ? "support.manage.makeAdminConfirm" : "support.manage.removeAdminConfirm", { email }),
+    void change(
+      {
+        title: t(admin ? "support.manage.makeAdmin" : "support.manage.removeAdmin"),
+        message: t(admin ? "support.manage.makeAdminConfirm" : "support.manage.removeAdminConfirm", { email }),
+        danger: !admin,
+      },
       async () => {
         await run({ type: "operator.setPlatformAdmin", uid: user.uid, admin });
         onChanged({ ...user, operator: admin });
@@ -64,8 +70,12 @@ export function UserActions({
   }
 
   function setBlocked(disabled: boolean) {
-    change(
-      disabled ? t("support.manage.blockConfirm", { email }) : null,
+    void change(
+      {
+        title: t(disabled ? "support.manage.block" : "support.manage.unblock"),
+        message: t(disabled ? "support.manage.blockConfirm" : "support.manage.unblockConfirm", { email }),
+        danger: disabled,
+      },
       async () => {
         await run({ type: "operator.setAccountDisabled", uid: user.uid, disabled });
         onChanged({ ...user, disabled });
@@ -74,10 +84,15 @@ export function UserActions({
     );
   }
 
-  function remove(e: SyntheticEvent) {
+  async function remove(e: SyntheticEvent) {
     e.preventDefault();
-    if (!window.confirm(t("support.manage.deleteConfirm", { email }))) return;
-    void act(password, async () => {
+    const sure = await confirm({
+      title: t("support.manage.deleteButton"),
+      message: t("support.manage.deleteConfirm", { email }),
+      danger: true,
+    });
+    if (!sure) return;
+    await act(password, async () => {
       await run({ type: "operator.deleteAccount", uid: user.uid });
       onDeleted();
     });
@@ -89,6 +104,7 @@ export function UserActions({
       tabIndex={-1}
       className="flex flex-col gap-4 rounded-lg border border-ink-200 bg-ink-50/60 p-4 outline-none"
     >
+      {dialog}
       <ErrorAlert error={error} />
       {done && <Alert tone="success">{done}</Alert>}
       <PasswordField value={password} onChange={setPassword} />
@@ -130,7 +146,7 @@ export function UserActions({
         )}
       </Action>
 
-      <form className="flex flex-col gap-3 border-t border-ink-200 pt-4" onSubmit={remove}>
+      <form className="flex flex-col gap-3 border-t border-ink-200 pt-4" onSubmit={(e) => void remove(e)}>
         <div>
           <p className="text-sm font-medium text-red-700">{t("support.manage.deleteTitle")}</p>
           <p className="text-sm text-ink-500">{deleteBlockedBy ?? t("support.manage.deleteHint")}</p>
