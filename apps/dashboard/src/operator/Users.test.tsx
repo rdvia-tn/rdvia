@@ -231,24 +231,24 @@ describe("managing an account (ADR-0023)", () => {
     expect(document.activeElement).toContainElement(screen.getByText("The account of lina@example.test was deleted."));
   });
 
-  it("asks a super admin with a password for it before any action", async () => {
+  it("asks a super admin with a password for it in the popup of each action", async () => {
     const google = auth.state.user.providerData;
     auth.state.user.providerData = [{ providerId: "password" }];
     auth.confirmPassword.mockReset().mockResolvedValue(undefined);
     try {
       render(<Users businessNames={NAMES} />);
       const lina = await manage("Lina");
-      for (const name of ["Make super admin", "Block", "Delete the account"]) {
-        expect(lina.getByRole("button", { name })).toBeDisabled();
-      }
-      await userEvent.type(lina.getByLabelText("Your password"), "secret123");
+      expect(lina.queryByLabelText("Your password")).not.toBeInTheDocument();
       await userEvent.click(lina.getByRole("button", { name: "Block" }));
-      await confirmPopup();
+      await (await popup()).confirmWith("secret123");
       expect(await lina.findByText("lina@example.test is blocked.")).toBeInTheDocument();
       expect(auth.confirmPassword).toHaveBeenCalledWith("secret123");
-      // Asked again for the next action.
-      expect(lina.getByLabelText("Your password")).toHaveValue("");
-      expect(lina.getByRole("button", { name: "Unblock" })).toBeDisabled();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      // Asked again for the next action, in a fresh popup.
+      await userEvent.click(lina.getByRole("button", { name: "Unblock" }));
+      const next = await popup();
+      expect(within(next.dialog).getByLabelText("Your password")).toHaveValue("");
+      await next.cancel();
     } finally {
       auth.state.user.providerData = google;
     }

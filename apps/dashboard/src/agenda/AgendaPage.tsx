@@ -355,8 +355,8 @@ export function AgendaPage() {
                         className="pointer-events-none absolute inset-x-0 z-10 flex -translate-y-1/2 items-center"
                         style={{ insetBlockStart: y(now.minutes) }}
                       >
-                        <span className="-ms-1 size-2 rounded-full bg-rose-500" />
-                        <span className="h-px flex-1 bg-rose-500/70" />
+                        <span className="-ms-1 size-2.5 rounded-full bg-bloom-500 ring-3 ring-bloom-500/20" />
+                        <span className="h-0.5 flex-1 bg-bloom-500/70" />
                       </div>
                     )}
                     {blocks.map(({ appointment: a, start, end }) => {
@@ -370,8 +370,9 @@ export function AgendaPage() {
                             setSelectedId(a.id);
                           }}
                           className={cx(
-                            "absolute overflow-hidden rounded-md border-s-[3px] px-2 py-1 text-start text-xs",
-                            "transition duration-150 hover:z-10 hover:shadow-lift motion-safe:animate-fade-in",
+                            "absolute overflow-hidden rounded-lg border-s-[3px] px-2 py-1 text-start text-xs",
+                            "transition-[background-color,box-shadow] duration-200 hover:z-10 hover:shadow-lift",
+                            "motion-safe:animate-pop",
                             "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand",
                             STATUS_STYLE[a.status],
                           )}

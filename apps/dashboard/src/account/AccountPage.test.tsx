@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../lib/api";
@@ -133,13 +133,15 @@ describe("a super admin working in a business (ADR-0023)", () => {
 });
 
 describe("confirming a destructive action", () => {
-  it("asks for the password when the account has one", async () => {
+  it("asks for the password in the popup when the account has one", async () => {
     mocks.auth.state = signedIn("password");
     render(<AccountPage />);
-    expect(deleteButton()).toBeDisabled();
-    await userEvent.type(screen.getByLabelText("Your password"), "correct horse");
+    // Nothing to fill in on the page: one click opens the popup, which asks for everything.
+    expect(screen.queryByLabelText("Your password")).not.toBeInTheDocument();
     await userEvent.click(deleteButton());
-    await confirmPopup();
+    const asked = await popup();
+    expect(within(asked.dialog).getByLabelText("Your password")).toHaveFocus();
+    await asked.confirmWith("correct horse");
     await waitFor(() => {
       expect(mocks.run).toHaveBeenCalledWith({ type: "account.delete" });
     });
@@ -147,13 +149,37 @@ describe("confirming a destructive action", () => {
     expect(mocks.auth.confirmWithGoogle).not.toHaveBeenCalled();
   });
 
+  it("keeps the popup open on an empty or wrong password, back on the field", async () => {
+    mocks.auth.state = signedIn("password");
+    mocks.auth.confirmPassword.mockRejectedValueOnce(
+      Object.assign(new Error("wrong"), { code: "auth/wrong-password" }),
+    );
+    render(<AccountPage />);
+    await userEvent.click(deleteButton());
+    const asked = await popup();
+    await asked.confirm();
+    expect(within(asked.dialog).getByText("Enter your password.")).toBeInTheDocument();
+    expect(mocks.auth.confirmPassword).not.toHaveBeenCalled();
+    await asked.confirmWith("oops");
+    expect(await within(asked.dialog).findByText("Wrong password.")).toBeInTheDocument();
+    const field = within(asked.dialog).getByLabelText("Your password");
+    expect(field).toHaveFocus();
+    expect(mocks.run).not.toHaveBeenCalled();
+    await userEvent.clear(field);
+    await asked.confirmWith("correct horse");
+    await waitFor(() => {
+      expect(mocks.run).toHaveBeenCalledWith({ type: "account.delete" });
+    });
+  });
+
   it("confirms with Google when the account has no password", async () => {
     mocks.auth.state = signedIn("google.com");
     render(<AccountPage />);
-    expect(screen.queryByLabelText("Your password")).not.toBeInTheDocument();
-    expect(screen.getByText("To confirm, you'll sign in with Google again.")).toBeInTheDocument();
     await userEvent.click(deleteButton());
-    await confirmPopup();
+    const asked = await popup();
+    expect(within(asked.dialog).queryByLabelText("Your password")).not.toBeInTheDocument();
+    expect(within(asked.dialog).getByText("To confirm, you'll sign in with Google again.")).toBeInTheDocument();
+    await asked.confirm();
     await waitFor(() => {
       expect(mocks.run).toHaveBeenCalledWith({ type: "account.delete" });
     });
@@ -166,10 +192,13 @@ describe("confirming a destructive action", () => {
     mocks.auth.confirmWithGoogle.mockResolvedValue(false);
     render(<AccountPage />);
     await userEvent.click(deleteButton());
-    await confirmPopup();
+    const asked = await popup();
+    await asked.confirm();
+    // The popup stays open, without a message, to try again or cancel.
     await waitFor(() => {
-      expect(deleteButton()).toBeEnabled();
+      expect(asked.dialog.querySelector("[aria-busy]")).toBeNull();
     });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     expect(mocks.run).not.toHaveBeenCalled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

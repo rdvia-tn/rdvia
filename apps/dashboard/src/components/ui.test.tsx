@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Alert, Avatar, EmptyState, initials, Segmented, Switch } from "./ui";
+import { Alert, Avatar, EmptyState, initials, Segmented, Switch, TextField, toneIndex } from "./ui";
 
 describe("initials", () => {
   it("takes the first letter of the first and of the last word", () => {
@@ -39,6 +39,34 @@ describe("Avatar", () => {
   it("shows a question mark when there is no name", () => {
     const { container } = render(<Avatar name="" />);
     expect(container).toHaveTextContent("?");
+  });
+
+  it("spreads names over the colours", () => {
+    const names = ["Salon Yasmine", "Clinique Carthage", "Sami", "Leila", "Karim", "Nour", "Hedi", "Ines"];
+    const tones = new Set(names.map((name) => toneIndex(name, 6)));
+    expect(tones.size).toBeGreaterThan(2);
+    for (const tone of tones) expect(tone).toBeGreaterThanOrEqual(0);
+    for (const tone of tones) expect(tone).toBeLessThan(6);
+  });
+});
+
+describe("TextField", () => {
+  it("shows and hides a password with the eye button", async () => {
+    render(<TextField label="Password" type="password" defaultValue="secret123" />);
+    const field = screen.getByLabelText("Password");
+    const eye = screen.getByRole("button", { name: "Show password" });
+    expect(field).toHaveAttribute("type", "password");
+    expect(eye).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(eye);
+    expect(field).toHaveAttribute("type", "text");
+    expect(eye).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(eye);
+    expect(field).toHaveAttribute("type", "password");
+  });
+
+  it("has no eye on other inputs", () => {
+    render(<TextField label="Email" type="email" />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
 

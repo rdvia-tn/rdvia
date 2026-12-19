@@ -1,4 +1,4 @@
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckIcon } from "../components/icons";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
@@ -142,7 +142,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
       <BrandPanel />
       <div className="flex flex-col px-4 py-5 sm:px-8">
         <div className="flex items-center gap-3">
@@ -234,8 +234,8 @@ export function LoginPage() {
 }
 
 /**
- * The product in a few lines, beside the form on wide screens, as on the landing page: the promise on paper, three
- * points, and one moment, the example conversation answered at night.
+ * The product in a few lines, beside the form on wide screens: the promise, three points, and one moment, a Sidi Bou
+ * Said window at dusk with the example conversation answered at night in it.
  */
 function BrandPanel() {
   const { t } = useTranslation();
@@ -247,69 +247,137 @@ function BrandPanel() {
     { from: "assistant", key: "welcome.chat.assistant2", time: "23:48" },
   ] as const;
   return (
-    <aside className="hidden border-e border-ink-200/80 bg-paper lg:flex lg:flex-col lg:gap-12 lg:p-10 xl:p-14">
+    <aside className="hidden border-e border-ink-200/70 bg-paper lg:flex lg:flex-col lg:gap-10 lg:p-10 xl:p-14">
       <a
         href="/"
         className="self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
       >
         <Logo />
       </a>
-      <div className="my-auto flex flex-col gap-10">
-        <div className="max-w-md">
-          <p className="text-sm text-ink-500">{t("welcome.eyebrow")}</p>
-          <p className="mt-3 text-4xl leading-[1.1] font-medium tracking-tight text-ink-900 rtl:leading-snug rtl:tracking-normal xl:text-5xl">
+      <div className="my-auto grid items-center gap-10 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:gap-12">
+        <div className="max-w-md motion-safe:animate-fade-up">
+          <p className="text-sm font-medium text-brand-700">{t("welcome.eyebrow")}</p>
+          <p className="mt-3 text-4xl leading-[1.1] font-medium tracking-tight text-ink-900 rtl:leading-snug rtl:tracking-normal">
             {t("welcome.title")}
           </p>
           <p className="mt-4 text-base text-ink-500">{t("welcome.text")}</p>
           <ul className="mt-6 flex flex-col gap-3">
-            {points.map((point) => (
-              <li key={point} className="flex items-center gap-3 text-sm text-ink-600">
-                <CheckIcon className="size-4.5 shrink-0 text-brand" />
+            {points.map((point, i) => (
+              <li
+                key={point}
+                style={{ "--stagger": i + 2 } as CSSProperties}
+                className="stagger flex items-center gap-3 text-sm text-ink-600 motion-safe:animate-fade-up"
+              >
+                <span
+                  aria-hidden
+                  className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-50 text-brand"
+                >
+                  <CheckIcon className="size-3.5" />
+                </span>
                 {t(`welcome.points.${point}`)}
               </li>
             ))}
           </ul>
         </div>
-        <figure
-          aria-label={t("welcome.chatLabel")}
-          className="w-full max-w-md overflow-hidden rounded-2xl bg-night text-white shadow-pop"
-        >
-          <div className="flex items-center gap-3 border-b border-white/8 bg-night-2 px-4 py-3">
-            <span
-              aria-hidden
-              className="grid size-8 place-items-center rounded-full bg-brand text-sm font-semibold [unicode-bidi:isolate]"
-            >
-              R
-            </span>
-            <span className="text-sm leading-tight font-medium" dir="ltr">
-              Rdvia
-              <span className="block text-xs font-normal text-white/60">WhatsApp</span>
-            </span>
-          </div>
-          <ul className="flex flex-col gap-2 p-4">
-            {chat.map((line) => (
-              <li
-                key={line.key}
-                className={cx(
-                  "flex max-w-[85%] flex-wrap items-end gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm",
-                  line.from === "client" ? "self-start rounded-ss-sm bg-night-3" : "self-end rounded-se-sm bg-brand",
-                )}
+        <Window>
+          <figure
+            aria-label={t("welcome.chatLabel")}
+            className="overflow-hidden rounded-2xl bg-night text-white shadow-pop ring-1 ring-white/10"
+          >
+            <div className="flex items-center gap-3 border-b border-white/8 bg-night-2 px-4 py-3">
+              <span
+                aria-hidden
+                className="grid size-8 place-items-center rounded-full bg-brand text-sm font-semibold [unicode-bidi:isolate]"
               >
-                <span>{t(line.key)}</span>
-                <time
-                  dir="ltr"
+                R
+              </span>
+              <span className="text-sm leading-tight font-medium" dir="ltr">
+                Rdvia
+                <span className="block text-xs font-normal text-white/60">WhatsApp</span>
+              </span>
+            </div>
+            <ul className="flex flex-col gap-2 p-4">
+              {chat.map((line, i) => (
+                <li
+                  key={line.key}
+                  style={{ "--stagger": i * 3 + 5 } as CSSProperties}
                   className={cx(
-                    "ms-auto font-mono text-[11px] tabular-nums",
-                    line.from === "client" ? "text-white/65" : "text-white/90",
+                    "stagger flex max-w-[85%] flex-wrap items-end gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm",
+                    "motion-safe:animate-pop",
+                    line.from === "client" ? "self-start rounded-ss-sm bg-night-3" : "self-end rounded-se-sm bg-brand",
                   )}
                 >
-                  {line.time}
-                </time>
-              </li>
-            ))}
-          </ul>
-        </figure>
+                  <span>{t(line.key)}</span>
+                  <time
+                    dir="ltr"
+                    className={cx(
+                      "ms-auto font-mono text-[11px] tabular-nums",
+                      line.from === "client" ? "text-white/65" : "text-white/90",
+                    )}
+                  >
+                    {line.time}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          </figure>
+        </Window>
       </div>
     </aside>
+  );
+}
+
+/**
+ * An arched window in a whitewashed wall, the Sidi Bou Said blue sea at dusk behind it and a branch of bougainvillea
+ * over its corner. Drawn in CSS and SVG, decorative: the conversation inside carries the meaning.
+ */
+function Window({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative w-full max-w-md justify-self-center motion-safe:animate-rise">
+      <div className="relative overflow-hidden rounded-t-[12rem] rounded-b-3xl bg-linear-to-b from-[#ffe3c9] via-[#fbd8e6] to-brand-200 shadow-lift ring-[10px] ring-white">
+        <span
+          aria-hidden
+          className="absolute inset-x-0 top-14 mx-auto size-20 rounded-full bg-linear-to-b from-[#fff3df] to-[#ffc9a3]"
+        />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[58%] bg-linear-to-b from-brand-500 to-brand-900" />
+        <span aria-hidden className="absolute inset-x-0 bottom-[58%] h-px bg-white/50" />
+        <div className="relative z-10 px-4 pt-36 pb-4">{children}</div>
+      </div>
+      <Bougainvillea className="pointer-events-none absolute -top-6 -start-8 z-20 w-40 rtl:-scale-x-100" />
+    </div>
+  );
+}
+
+/** A branch of bougainvillea: leaves and magenta bracts. */
+function Bougainvillea({ className }: { className?: string }) {
+  const flowers = [
+    [30, 34, 11, "fill-bloom-500"],
+    [50, 22, 9, "fill-bloom-400"],
+    [18, 54, 8, "fill-bloom-400"],
+    [66, 36, 10, "fill-bloom-500"],
+    [44, 48, 8, "fill-bloom-300"],
+    [84, 22, 7, "fill-bloom-400"],
+    [98, 40, 6, "fill-bloom-300"],
+  ] as const;
+  return (
+    <svg viewBox="0 0 120 80" aria-hidden focusable="false" className={className}>
+      <path
+        d="M4 70C30 56 58 30 116 18"
+        className="fill-none stroke-[#5b7d4a]"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+      <path d="M58 30c6-10 18-12 22-10-4 8-14 12-22 10Z" className="fill-[#6f9a5a]" />
+      <path d="M26 52c-2-10 6-18 12-18 0 8-6 16-12 18Z" className="fill-[#5b8a4c]" />
+      <path d="M96 22c4-8 14-8 18-6-4 6-12 8-18 6Z" className="fill-[#6f9a5a]" />
+      {flowers.map(([cx, cy, r, tone]) => (
+        <g key={`${String(cx)}-${String(cy)}`} className={tone}>
+          <circle cx={cx - r * 0.45} cy={cy - r * 0.2} r={r * 0.62} />
+          <circle cx={cx + r * 0.45} cy={cy - r * 0.2} r={r * 0.62} />
+          <circle cx={cx} cy={cy + r * 0.42} r={r * 0.62} />
+          <circle cx={cx} cy={cy} r={r * 0.16} className="fill-[#fff4d6]" />
+        </g>
+      ))}
+    </svg>
   );
 }

@@ -1,54 +1,66 @@
 @import "tailwindcss";
 
 /*
- * Design tokens of the dashboard. Same family as the landing page (apps/landing/style.css): IBM Plex type, the
- * brand teal as the one accent, warm-grey neutrals. App surfaces stay neutral; colour is for actions, selection
- * and status. Fonts are self-hosted (@fontsource), no external request.
+ * Design tokens of the dashboard. The world is the Tunisian coast: whitewashed walls, Sidi Bou Said blue doors and
+ * bougainvillea. Cool near-white neutrals for the surfaces, one bright blue accent for actions and selection, and the
+ * bougainvillea pink only in a few small moments (the sign-in scene, the agenda's "now"). Fonts are self-hosted
+ * (@fontsource), no external request.
  */
 @theme {
-  /* Teal: the brand. 600 is the accent, 700 its hover and its text colour on light surfaces. */
-  --color-brand-50: #effaf8;
-  --color-brand-100: #d8f3ee;
-  --color-brand-200: #b3e6dd;
-  --color-brand-300: #82d2c6;
-  --color-brand-400: #4fb6aa;
-  --color-brand-500: #2a988d;
-  --color-brand-600: #0f766e;
-  --color-brand-700: #0b5e58;
-  --color-brand-800: #0a4b47;
-  --color-brand-900: #0a3e3b;
-  --color-brand: #0f766e;
-  --color-brand-dark: #0b5e58;
-  --color-brand-soft: #e6f2f1;
+  /* Sidi Bou Said blue: the brand. 600 is the accent (5.2:1 under white text), 700 its hover and its text colour on
+     light surfaces. */
+  --color-brand-50: #eef5fd;
+  --color-brand-100: #d9e9fb;
+  --color-brand-200: #b6d5f7;
+  --color-brand-300: #86baf1;
+  --color-brand-400: #4f99e6;
+  --color-brand-500: #2580da;
+  --color-brand-600: #0a6ccf;
+  --color-brand-700: #0b5fb8;
+  --color-brand-800: #0f4e95;
+  --color-brand-900: #123f73;
+  --color-brand: #0a6ccf;
+  --color-brand-dark: #0b5fb8;
+  --color-brand-soft: #e9f2fd;
 
-  /* Warm grey: page, surfaces, borders and text. 900 primary text, 500 secondary, 400 muted (4.5:1 or more on 50
-     and white), 300 placeholders and decorative icons, 200 and 100 borders and raised surfaces. */
-  --color-ink-50: #f7f6f4;
-  --color-ink-100: #efede9;
-  --color-ink-200: #e0ddd7;
-  --color-ink-300: #a8a095;
-  --color-ink-400: #6f665a;
-  --color-ink-500: #5e554a;
-  --color-ink-600: #4f473e;
-  --color-ink-700: #3d3730;
-  --color-ink-800: #2a2520;
-  --color-ink-900: #1f1b16;
-  --color-ink-950: #14110e;
+  /* Bougainvillea: a second colour for small moments only, never for chrome. */
+  --color-bloom-50: #fdeef4;
+  --color-bloom-100: #fbd8e6;
+  --color-bloom-300: #f29abd;
+  --color-bloom-400: #e8679a;
+  --color-bloom-500: #d1336b;
+  --color-bloom-600: #b8245a;
 
-  /* The landing page's paper and its night chat, for the one moment on the sign-in page. */
-  --color-paper: #f7f4ee;
-  --color-night: #111917;
-  --color-night-2: #18211f;
-  --color-night-3: #222d2b;
+  /* Whitewash: cool, near-white greys for the page, surfaces, borders and text. 900 primary text, 500 secondary, 400
+     muted (4.5:1 or more on 50 and white), 300 placeholders and decorative icons, 200 and 100 borders and raised
+     surfaces. */
+  --color-ink-50: #f4f7fb;
+  --color-ink-100: #ecf0f6;
+  --color-ink-200: #dde3ec;
+  --color-ink-300: #a2acbe;
+  --color-ink-400: #5f6b84;
+  --color-ink-500: #4c5870;
+  --color-ink-600: #3e495f;
+  --color-ink-700: #2f394d;
+  --color-ink-800: #212939;
+  --color-ink-900: #141a28;
+  --color-ink-950: #0a0f1c;
+
+  /* The sign-in scene: the wall, and the night chat. */
+  --color-paper: #f7f9fc;
+  --color-night: #0c1626;
+  --color-night-2: #122036;
+  --color-night-3: #1c2d47;
 
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* Neutral, soft and small: depth comes from hairlines first. */
-  --shadow-card: 0 1px 2px rgb(31 27 22 / 0.04);
-  --shadow-lift: 0 1px 2px rgb(31 27 22 / 0.05), 0 8px 24px -12px rgb(31 27 22 / 0.18);
-  --shadow-pop: 0 24px 48px -24px rgb(31 27 22 / 0.4);
+  /* Soft and small, a little cool: depth comes from hairlines first. "glow" lifts the primary button on hover. */
+  --shadow-card: 0 1px 2px rgb(20 26 40 / 0.04), 0 1px 1px rgb(20 26 40 / 0.02);
+  --shadow-lift: 0 1px 2px rgb(20 26 40 / 0.05), 0 12px 28px -14px rgb(20 26 40 / 0.22);
+  --shadow-pop: 0 28px 56px -24px rgb(10 15 28 / 0.45);
+  --shadow-glow: 0 8px 20px -8px rgb(10 108 207 / 0.55);
 
   /* Motion: one curve, short entrances only, always behind motion-safe:. No loops. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -57,6 +69,7 @@
   --animate-slide-down: slide-down 360ms var(--ease-out-soft) both;
   --animate-pop: pop 240ms var(--ease-out-soft) both;
   --animate-drawer: drawer 320ms var(--ease-out-soft) both;
+  --animate-rise: rise 520ms var(--ease-out-soft) both;
 
   @keyframes fade-up {
     from {
@@ -77,6 +90,16 @@
     from {
       opacity: 0;
       transform: translateY(-100%);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.98);
     }
     to {
       opacity: 1;
@@ -140,7 +163,7 @@
     line-height: 1.7;
   }
   ::selection {
-    background: rgb(15 118 110 / 0.18);
+    background: rgb(10 108 207 / 0.18);
   }
   /* Native pickers and scrollbars in the app's colours. */
   input,
@@ -149,7 +172,7 @@
     accent-color: var(--color-brand);
   }
   * {
-    scrollbar-color: rgb(148 139 128 / 0.5) transparent;
+    scrollbar-color: rgb(140 152 174 / 0.5) transparent;
     scrollbar-width: thin;
   }
 }
@@ -167,7 +190,7 @@
 /* Fine diagonal lines: the hours when the business is closed, in the agenda. */
 .hatch {
   background-color: var(--color-ink-50);
-  background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgb(31 27 22 / 0.04) 7px 8px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgb(20 26 40 / 0.045) 7px 8px);
 }
 
 @media (prefers-reduced-motion: reduce) {

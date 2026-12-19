@@ -99,12 +99,12 @@ export function Layout() {
       </a>
 
       {/* Wide screens: the menu stays on the side. */}
-      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/80 bg-white lg:block">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/70 bg-white lg:block">
         <SideMenu />
       </aside>
 
       {/* Small screens: a top bar, and the same menu in a drawer. */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/80 bg-white px-3 py-2 lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/70 bg-white/85 px-3 py-2 backdrop-blur-md lg:hidden">
         <IconButton
           aria-label={t("shell.openMenu")}
           aria-expanded={menuOpen}
@@ -174,7 +174,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
         <LanguageSwitcher />
         {closeButton}
       </header>
-      <div className="mx-3 flex items-center gap-3 rounded-xl border border-ink-200/80 bg-ink-50 p-2.5">
+      <div className="mx-3 flex items-center gap-3 rounded-2xl border border-brand-100 bg-linear-to-b from-brand-50 to-white p-2.5">
         <Avatar name={business.name} size="sm" />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink-900">{business.name}</p>
@@ -194,9 +194,15 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cx(
-                        "group flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150",
+                        "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium",
+                        "transition-colors duration-200",
                         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
-                        isActive ? "bg-ink-100 text-ink-900" : "text-ink-500 hover:bg-ink-50 hover:text-ink-900",
+                        // A bar on the start edge grows in for the page that is open.
+                        "before:absolute before:inset-y-2 before:start-0 before:w-[3px] before:rounded-full before:bg-brand",
+                        "before:transition-transform before:duration-300 before:ease-out-soft",
+                        isActive
+                          ? "bg-brand-50 text-brand-700 before:scale-y-100"
+                          : "text-ink-500 before:scale-y-0 hover:bg-ink-50 hover:text-ink-900",
                       )
                     }
                   >
@@ -204,8 +210,10 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
                       <>
                         <span
                           className={cx(
-                            "transition-colors duration-150",
-                            isActive ? "text-brand" : "text-ink-400 group-hover:text-ink-600",
+                            "transition-[color,transform] duration-200 ease-out-soft",
+                            isActive
+                              ? "text-brand"
+                              : "text-ink-400 group-hover:text-ink-600 motion-safe:group-hover:scale-110",
                           )}
                         >
                           <link.icon className="size-[1.125rem]" />
@@ -231,7 +239,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
             cx(
               "group flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150",
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
-              isActive ? "bg-ink-100" : "hover:bg-ink-50",
+              isActive ? "bg-brand-50" : "hover:bg-ink-50",
             )
           }
         >
@@ -246,7 +254,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
               {operator && !support && ` · ${t("shell.superAdmin")}`}
             </span>
           </span>
-          <ChevronRightIcon className="size-4 shrink-0 text-ink-300 transition-colors group-hover:text-ink-600 rtl:-scale-x-100" />
+          <ChevronRightIcon className="size-4 shrink-0 text-ink-300 transition-[color,transform] duration-200 group-hover:text-ink-600 rtl:-scale-x-100 motion-safe:ltr:group-hover:translate-x-0.5 motion-safe:rtl:group-hover:-translate-x-0.5" />
         </NavLink>
         <button
           type="button"

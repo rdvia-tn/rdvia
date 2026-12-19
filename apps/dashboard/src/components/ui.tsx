@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type Ref,
   type InputHTMLAttributes,
@@ -10,7 +11,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircleIcon, AlertTriangleIcon, CheckCircleIcon, CloseIcon, InfoIcon } from "./icons";
+import { AlertCircleIcon, AlertTriangleIcon, CheckCircleIcon, CloseIcon, EyeIcon, EyeOffIcon, InfoIcon } from "./icons";
 
 const cx = (...classes: (string | false | null | undefined)[]): string => classes.filter(Boolean).join(" ");
 
@@ -23,20 +24,42 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "dangerSolid";
 type Size = "sm" | "md" | "lg";
 
+/** A button that is not disabled rises by a pixel under the pointer and sinks back when pressed. */
+const LIFT =
+  "motion-safe:not-disabled:hover:-translate-y-px not-disabled:active:translate-y-0 not-disabled:active:scale-[0.97]";
+
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-dark disabled:bg-ink-100 disabled:text-ink-400",
-  secondary: "border border-ink-200 bg-white text-ink-900 hover:border-ink-300 hover:bg-ink-50 disabled:text-ink-300",
-  ghost: "text-ink-500 hover:bg-ink-100 hover:text-ink-900 disabled:text-ink-300",
-  danger:
-    "border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50 " +
+  primary: cx(
+    "bg-brand text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(10_15_28/0.14)]",
+    "not-disabled:hover:bg-brand-dark not-disabled:hover:shadow-glow",
+    "disabled:bg-ink-100 disabled:text-ink-400 disabled:shadow-none",
+    LIFT,
+  ),
+  secondary: cx(
+    "border border-ink-200 bg-white text-ink-900 shadow-card",
+    "not-disabled:hover:border-brand-200 not-disabled:hover:text-brand-700 not-disabled:hover:shadow-lift",
+    "disabled:text-ink-300 disabled:shadow-none",
+    LIFT,
+  ),
+  ghost: "text-ink-500 hover:bg-ink-100 hover:text-ink-900 disabled:text-ink-300 not-disabled:active:scale-[0.97]",
+  danger: cx(
+    "border border-red-200 bg-white text-red-700",
+    "not-disabled:hover:border-red-300 not-disabled:hover:bg-red-50",
     "disabled:border-ink-200 disabled:text-ink-300",
-  dangerSolid: "bg-red-600 text-white hover:bg-red-700 disabled:bg-ink-100 disabled:text-ink-400",
+    LIFT,
+  ),
+  dangerSolid: cx(
+    "bg-red-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14)]",
+    "not-disabled:hover:bg-red-700 not-disabled:hover:shadow-[0_8px_20px_-8px_rgb(220_38_38/0.55)]",
+    "disabled:bg-ink-100 disabled:text-ink-400 disabled:shadow-none",
+    LIFT,
+  ),
 };
 
 const SIZES: Record<Size, string> = {
   sm: "gap-1.5 rounded-lg px-3 py-1.5 text-sm",
-  md: "gap-2 rounded-lg px-4 py-2 text-sm",
-  lg: "gap-2 rounded-lg px-5 py-2.5 text-base",
+  md: "gap-2 rounded-[0.625rem] px-4 py-2 text-sm",
+  lg: "gap-2 rounded-xl px-5 py-2.5 text-base",
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -50,8 +73,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 /** Classes of a button, for a link that must look like one. */
 export const buttonClass = (variant: Variant = "secondary", size: Size = "md"): string =>
   cx(
-    "inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,transform]",
-    "duration-150 enabled:active:scale-[0.98] disabled:cursor-not-allowed",
+    "inline-flex items-center justify-center font-medium select-none",
+    "transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-out-soft",
+    "disabled:cursor-not-allowed aria-disabled:pointer-events-none aria-disabled:opacity-80",
     FOCUS,
     SIZES[size],
     VARIANTS[variant],
@@ -85,7 +109,8 @@ export function IconButton({
     <button
       type={type}
       className={cx(
-        "grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-150",
+        "grid size-9 shrink-0 place-items-center rounded-lg transition-[background-color,color,transform] duration-150",
+        "not-disabled:active:scale-90",
         "disabled:cursor-not-allowed disabled:opacity-40",
         tone === "dark"
           ? "text-ink-200 hover:bg-white/10 hover:text-white"
@@ -111,7 +136,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-lg bg-ink-100 p-0.5">
+    <div role="group" aria-label={label} className="inline-flex rounded-[0.625rem] bg-ink-100 p-0.5">
       {options.map((option) => (
         <button
           key={option.value}
@@ -121,9 +146,12 @@ export function Segmented<T extends string>({
             onChange(option.value);
           }}
           className={cx(
-            "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150",
+            "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium",
+            "transition-[background-color,color,box-shadow] duration-200",
             FOCUS,
-            value === option.value ? "bg-white text-ink-900 shadow-card" : "text-ink-500 hover:text-ink-900",
+            value === option.value
+              ? "bg-white text-brand-700 shadow-[0_1px_3px_rgb(20_26_40/0.12)]"
+              : "text-ink-500 hover:text-ink-900",
           )}
         >
           {option.label}
@@ -166,7 +194,8 @@ function FieldShell({ id, label, hint, error, children }: FieldProps & { id: str
 /** Look of every text input, select and text area. */
 export const inputClass = (error?: unknown): string =>
   cx(
-    "w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-ink-900 transition-[border-color,box-shadow] duration-150",
+    "w-full rounded-[0.625rem] border bg-white px-3 py-2.5 text-sm text-ink-900",
+    "transition-[border-color,box-shadow] duration-150",
     "placeholder:text-ink-400 hover:border-ink-300 focus:ring-3 focus:outline-none",
     "disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400",
     error
@@ -177,22 +206,61 @@ export const inputClass = (error?: unknown): string =>
 const describedBy = (id: string, { hint, error }: FieldProps): string | undefined =>
   error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 
+/** A text input with its label. A password input gets an eye button that shows or hides what was typed. */
 export function TextField({
   label,
   hint,
   error,
+  type,
+  dir,
   ...props
 }: FieldProps & Omit<InputHTMLAttributes<HTMLInputElement>, "id">) {
+  const { t } = useTranslation();
   const id = useId();
+  const [shown, setShown] = useState(false);
+  const input = (shownType: typeof type, extra?: string) => (
+    <input
+      id={id}
+      type={shownType}
+      dir={dir}
+      className={cx(inputClass(error), extra)}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy(id, { label, hint, error })}
+      {...props}
+    />
+  );
+  if (type !== "password")
+    return (
+      <FieldShell id={id} label={label} hint={hint} error={error}>
+        {input(type)}
+      </FieldShell>
+    );
   return (
     <FieldShell id={id} label={label} hint={hint} error={error}>
-      <input
-        id={id}
-        className={inputClass(error)}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, { label, hint, error })}
-        {...props}
-      />
+      {/* The wrapper takes the input's direction, so the eye sits at the end of the text in both languages. */}
+      <div className="relative" dir={dir}>
+        {input(shown ? "text" : "password", "pe-11")}
+        <button
+          type="button"
+          aria-label={t("common.showPassword")}
+          aria-pressed={shown}
+          aria-controls={id}
+          disabled={props.disabled}
+          onClick={() => {
+            setShown((s) => !s);
+          }}
+          className={cx(
+            "absolute inset-y-0 end-0 grid w-11 place-items-center rounded-e-[0.625rem] text-ink-400",
+            "transition-[color,transform] duration-150 hover:text-brand-700 not-disabled:active:scale-90",
+            "disabled:cursor-not-allowed disabled:opacity-40",
+            "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
+          )}
+        >
+          <span key={shown ? "off" : "on"} className="motion-safe:animate-pop">
+            {shown ? <EyeOffIcon className="size-[1.125rem]" /> : <EyeIcon className="size-[1.125rem]" />}
+          </span>
+        </button>
+      </div>
     </FieldShell>
   );
 }
@@ -311,7 +379,7 @@ export function Card({
   return (
     <section
       className={cx(
-        "rounded-xl border bg-white p-5 shadow-card sm:p-6",
+        "rounded-2xl border bg-white p-5 shadow-card sm:p-6",
         tone === "danger" ? "border-red-200" : "border-ink-200/80",
         className,
       )}
@@ -343,16 +411,16 @@ export function PageHeader({
 }
 
 /** An add/edit form opened inside a list: a tinted panel that stands out from the rows around it. */
-export const FORM_PANEL = "rounded-xl border border-ink-200 bg-ink-50 p-4 motion-safe:animate-fade-up sm:p-5";
+export const FORM_PANEL = "rounded-2xl border border-brand-100 bg-brand-50/40 p-4 motion-safe:animate-fade-up sm:p-5";
 
 /** One row of a list (service, staff member, user…): a surface step under the pointer. */
 export const LIST_ROW =
-  "flex items-center gap-3 rounded-xl border border-ink-200/80 bg-white px-4 py-3 transition-colors duration-150 " +
-  "hover:bg-ink-50";
+  "flex items-center gap-3 rounded-xl border border-ink-200/80 bg-white px-4 py-3 " +
+  "transition-[border-color,box-shadow] duration-200 hover:border-brand-200 hover:shadow-lift";
 
 /** Small neutral tile for the icon at the start of a row. */
 export const ROW_ICON =
-  "grid size-10 shrink-0 place-items-center rounded-lg border border-ink-200/80 bg-white text-ink-400";
+  "grid size-10 shrink-0 place-items-center rounded-[0.625rem] bg-brand-50 text-brand-600 ring-1 ring-brand-100";
 
 /** Heading of a card: a small muted icon, the title, one line of help and the card's own actions. */
 export function CardHeader({
@@ -520,7 +588,27 @@ export function initials(name: string): string {
     .toLocaleUpperCase();
 }
 
-/** Round badge with the initials of a person or a business, on a quiet neutral disc. */
+/** Soft colours for initials: the same name always gets the same one. */
+const AVATAR_TONES = [
+  "bg-brand-50 text-brand-700 ring-brand-100",
+  "bg-bloom-50 text-bloom-600 ring-bloom-100",
+  "bg-emerald-50 text-emerald-700 ring-emerald-100",
+  "bg-amber-50 text-amber-800 ring-amber-100",
+  "bg-violet-50 text-violet-700 ring-violet-100",
+  "bg-cyan-50 text-cyan-800 ring-cyan-100",
+] as const;
+
+/** Index of a name's colour among `count`: a stable hash of the characters (FNV-1a). */
+export function toneIndex(name: string, count: number): number {
+  let hash = 2166136261;
+  for (const ch of name) {
+    hash ^= ch.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash % count;
+}
+
+/** Round badge with the initials of a person or a business, on a soft disc whose colour comes from the name. */
 export function Avatar({
   name,
   size = "md",
@@ -535,7 +623,8 @@ export function Avatar({
     <span
       aria-hidden
       className={cx(
-        "grid shrink-0 place-items-center rounded-full bg-ink-100 font-medium text-ink-600 ring-1 ring-ink-200/80",
+        "grid shrink-0 place-items-center rounded-full font-medium ring-1",
+        AVATAR_TONES[toneIndex(name, AVATAR_TONES.length)],
         sizes[size],
         className,
       )}
@@ -567,9 +656,10 @@ export function EmptyState({
       )}
     >
       {icon && (
+        // An arch, like the doors of Sidi Bou Said: the one shape only this app uses.
         <span
           aria-hidden
-          className="grid size-12 place-items-center rounded-xl border border-ink-200/80 bg-white text-ink-400"
+          className="grid h-14 w-12 place-items-center rounded-t-full rounded-b-lg bg-brand-50 pt-1 text-brand-600 ring-1 ring-brand-100"
         >
           {icon}
         </span>
@@ -585,7 +675,7 @@ export function EmptyState({
 
 /* -------------------------------------------------------------------- Brand */
 
-/** The Rdvia word mark, as on the landing page: "Rdv" in ink (white on dark surfaces), "ia" in teal, IBM Plex Sans. */
+/** The Rdvia word mark: "Rdv" in ink (white on dark surfaces), "ia" in the brand blue, IBM Plex Sans. */
 export function Logo({ tone = "light", className }: { tone?: "light" | "dark"; className?: string }) {
   return (
     <span
@@ -618,8 +708,8 @@ export function Modal({ title, onClose, children }: { title: ReactNode; onClose:
       aria-labelledby={titleId}
       onClose={onClose}
       className={cx(
-        "m-auto w-[min(36rem,calc(100%-2rem))] rounded-xl bg-white p-0 text-ink-900 shadow-pop",
-        "backdrop:bg-ink-950/50",
+        "m-auto w-[min(36rem,calc(100%-2rem))] rounded-2xl bg-white p-0 text-ink-900 shadow-pop",
+        "backdrop:bg-ink-950/50 backdrop:backdrop-blur-[2px]",
         "motion-safe:animate-pop motion-safe:backdrop:animate-fade-in",
       )}
     >

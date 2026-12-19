@@ -47,12 +47,15 @@ An account created with Google has no password. On the Account page it confirms 
 
 ## Design
 
-One look for every page, shared with the landing page: teal accent on grey neutrals, IBM Plex Sans (IBM Plex Sans Arabic in Arabic) at regular and medium weights, IBM Plex Mono for clock times. Flat surfaces: white cards with a hairline border, a light side menu, no gradients, glows or textures. Fonts are self-hosted (`@fontsource`), so no request leaves the site. The landing page sets its own colours in `apps/landing/style.css` (warm paper behind the content); the dashboard keeps its surfaces neutral.
+One look for every page, taken from the Tunisian coast: a Sidi Bou Said blue accent on cool, near-white neutrals, and bougainvillea pink for two small moments (the sign-in scene and the agenda's "now" line). IBM Plex Sans (IBM Plex Sans Arabic in Arabic) at regular and medium weights, IBM Plex Mono for clock times. Quiet surfaces: white cards with a hairline border and a light side menu. Gradients only inside the sign-in scene and as a one-hue tint (the business card in the menu); the only glow is the primary button's hover. The arch (empty states, the sign-in window) is the app's own shape. Fonts are self-hosted (`@fontsource`), so no request leaves the site.
 
-- **Tokens** (`src/app.css`, Tailwind `@theme`): `brand-50…900` (teal), `ink-50…950` (warm grey, for text and borders; `ink-400` is the lightest text colour that passes 4.5:1 on white), `paper` and `night` (the sign-in page's brand panel and chat), shadows (`shadow-card`, `shadow-lift`, `shadow-pop`) and the animations (`animate-fade-up`, `animate-fade-in`, `animate-pop`, `animate-drawer`…). Use `ink-*`, not `slate-*`.
+The landing page (`apps/landing/style.css`) and the mobile app (`apps/mobile/src/components/ui.tsx`) still use the earlier teal: moving them to the blue is a separate decision, not part of the dashboard's look.
+
+- **Tokens** (`src/app.css`, Tailwind `@theme`): `brand-50…900` (Sidi Bou Said blue; `brand` is 5.2:1 under white text), `bloom-50…600` (bougainvillea, small moments only), `ink-50…950` (cool grey, for text and borders; `ink-400` is the lightest text colour that passes 4.5:1 on white and on `ink-50`), `paper` and `night` (the sign-in page's brand panel and chat), shadows (`shadow-card`, `shadow-lift`, `shadow-pop`, `shadow-glow`) and the animations (`animate-fade-up`, `animate-fade-in`, `animate-pop`, `animate-rise`, `animate-drawer`…). Use `ink-*`, not `slate-*`.
 - **Components** (`src/components/ui.tsx`): `Button`, `IconButton`, `Segmented`, `TextField`, `SelectField`, `Switch`, `Card`, `CardHeader`, `PageHeader`, `Alert`, `Badge`, `Avatar`, `EmptyState`, `Modal`, `Spinner`, `Skeleton`. Icons are in `src/components/icons.tsx`. A new page starts with `PageHeader` and puts its content in `Card`s.
 - **Shell** (`src/Layout.tsx`): a side menu on wide screens, the same menu in a drawer on small ones. To add a page to the menu, add one line to `GROUPS`.
-- **Motion**: entrances and dialogs only, always behind `motion-safe:`; people who ask for reduced motion get none. Nothing pulses or loops: a status is shown by its colour and its words.
+- **Motion**: entrances, dialogs and button feedback (a one-pixel rise on hover, a press), behind `motion-safe:`; people who ask for reduced motion get none. Nothing pulses or loops: a status is shown by its colour and its words.
+- **Protected actions** (delete, block, transfer, super admin role) use `useSecureAction` (`src/account/confirm.tsx`): one popup that says what happens and asks for the password, or Google, again.
 - **Empty lists** use `EmptyState`: what goes here, and how to start. Messages use `Alert` (`tone`: error, warning, success, info).
 
 ## Conventions

@@ -193,7 +193,7 @@ Try it locally with the demo data (section 1): sign in as `ops@example.test`, th
 
 ## 8. Manage accounts
 
-Super admins block, unblock and delete accounts, and give or take away the super admin role ([ADR-0023](../adr/0023-super-admin-controls.md)). Super admin page → **Users** → **Manage** on the account. Each action asks for your password first (or Google, if you sign in with Google):
+Super admins block, unblock and delete accounts, and give or take away the super admin role ([ADR-0023](../adr/0023-super-admin-controls.md)). Super admin page → **Users** → **Manage** on the account. Each button opens a popup that says what will happen and asks for your password there (or Google, if you sign in with Google):
 
 - **Make super admin** / **Remove super admin**: see section 5. Removing it also ends what that person had opened.
 - **Block**: the account can no longer sign in. A session already open keeps working until its sign-in token expires, within the hour. **Unblock** undoes it.
