@@ -94,6 +94,12 @@
   --animate-rise: rise 520ms var(--ease-out-soft) both;
   /* The bell swings once when something new is waiting (never loops). */
   --animate-ring: ring 900ms var(--ease-out-soft) 1;
+  /* The Home scene comes alive once on arrival, all under five seconds (WCAG 2.2.2): the sun rises, the waves sway
+     twice, a boat sails in and two gulls cross. --dir is -1 in RTL so they travel the other way. */
+  --animate-sunrise: sunrise 1400ms var(--ease-out-soft) both;
+  --animate-sway: sway 2200ms ease-in-out 2 alternate;
+  --animate-sail: sail 4200ms var(--ease-out-soft) both;
+  --animate-fly: fly 4600ms ease-in-out both;
 
   @keyframes fade-up {
     from {
@@ -152,6 +158,51 @@
     from {
       opacity: 0;
       transform: scale(0.96) translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes sunrise {
+    from {
+      opacity: 0;
+      transform: translateY(36px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes sway {
+    from {
+      transform: none;
+    }
+    to {
+      transform: translateX(calc(var(--dir, 1) * -12.5%));
+    }
+  }
+  @keyframes sail {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--dir, 1) * -180px));
+    }
+    20% {
+      opacity: 1;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fly {
+    from {
+      opacity: 0;
+      transform: translate(calc(var(--dir, 1) * -140px), 14px);
+    }
+    25% {
+      opacity: 1;
     }
     to {
       opacity: 1;

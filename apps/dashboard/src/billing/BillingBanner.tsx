@@ -35,7 +35,7 @@ export function BillingBanner() {
           : "border-amber-200 bg-amber-50 text-amber-900",
       )}
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1.5 sm:px-2 lg:px-4">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1.5 sm:px-2 lg:px-4">
         {banner.kind === "trialEnding" ? (
           <ClockIcon className="size-4.5 shrink-0" />
         ) : (

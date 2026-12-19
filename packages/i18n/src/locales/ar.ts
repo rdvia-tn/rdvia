@@ -35,6 +35,13 @@ export const ar: Messages<typeof en> = {
   home: {
     title: "اليوم",
     intro: "{{date}} · {{business}}",
+    greeting: {
+      morning: "صباح الخير",
+      afternoon: "طاب يومك",
+      evening: "مساء الخير",
+      night: "مساء الخير",
+    },
+    greetingName: "{{greeting}}، {{name}}",
     stats: "اليوم باختصار",
     todayCount: "مواعيد اليوم",
     todayLeft: "المتبقي: {{count}}",

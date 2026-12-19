@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type ComponentType, type CSSProperties } 
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { NewAppointmentDialog } from "../agenda/NewAppointmentDialog";
+import { useAuth } from "../auth/AuthProvider";
 import { localized, useLoadedBusiness } from "../business/BusinessProvider";
 import { useNow } from "../billing/useNow";
 import {
@@ -26,7 +27,6 @@ import {
   CardHeader,
   cx,
   EmptyState,
-  PageHeader,
   Skeleton,
 } from "../components/ui";
 import { currentLanguage } from "../i18n";
@@ -35,6 +35,7 @@ import { services as firebaseServices } from "../lib/firebase";
 import { useLiveQuery } from "../lib/live";
 import { formatLongDate, formatTime, instantRange, todayIn } from "../lib/time";
 import { byAssistant, isolate, timeAgo, todaySummary } from "./activity";
+import { HomeScene, periodAt } from "./HomeScene";
 import { useNotifications } from "./notifications";
 
 const STATUS_TONE = {
@@ -95,6 +96,12 @@ export function HomePage() {
   const today = todayIn(zone, now);
   const range = useMemo(() => instantRange([today], zone), [today, zone]);
   const [creating, setCreating] = useState(false);
+  const { state } = useAuth();
+  // The greeting follows the time of day where the business is; the first name only when the person gave one.
+  const period = periodAt(now, zone);
+  const night = period === "night";
+  const greeting = t(`home.greeting.${period}`);
+  const firstName = state.status === "signedIn" ? (state.user.displayName ?? "").trim().split(/\s+/)[0] : "";
 
   const todayQuery = useMemo(
     () =>
@@ -125,26 +132,28 @@ export function HomePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t("home.title")}
-        description={t("home.intro", { date: formatLongDate(today, locale), business: business.name })}
-        actions={
-          <>
-            <Link to="/inbox" className={buttonClass("secondary")}>
-              <ChatIcon className="size-4" />
-              {t("nav.inbox")}
-            </Link>
-            <Button
-              onClick={() => {
-                setCreating(true);
-              }}
-            >
-              <PlusIcon className="size-4" />
-              {t("agenda.newAppointment")}
-            </Button>
-          </>
-        }
-      />
+      <HomeScene period={period}>
+        <p className={cx("text-sm font-medium", night ? "text-white/85" : "text-ink-700", "dark:text-ink-700")}>
+          {t("home.intro", { date: formatLongDate(today, locale), business: business.name })}
+        </p>
+        <h1 className="mt-1 text-3xl leading-tight tracking-tight sm:text-4xl rtl:tracking-normal">
+          {firstName ? t("home.greetingName", { greeting, name: isolate(firstName) }) : greeting}
+        </h1>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <Link to="/inbox" className={buttonClass("secondary")}>
+            <ChatIcon className="size-4" />
+            {t("nav.inbox")}
+          </Link>
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+          >
+            <PlusIcon className="size-4" />
+            {t("agenda.newAppointment")}
+          </Button>
+        </div>
+      </HomeScene>
 
       <section aria-labelledby="home-stats">
         <h2 id="home-stats" className="sr-only">

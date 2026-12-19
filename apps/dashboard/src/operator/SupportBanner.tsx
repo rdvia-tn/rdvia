@@ -79,7 +79,7 @@ export function SupportBanner() {
         ending ? "border-amber-200 bg-amber-50 text-amber-900" : "border-sky-200 bg-sky-50 text-sky-900",
       )}
     >
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1.5 sm:px-2 lg:px-4">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1.5 sm:px-2 lg:px-4">
         {ending ? <AlertTriangleIcon className="size-4.5 shrink-0" /> : <HeadsetIcon className="size-4.5 shrink-0" />}
         <span className="me-auto font-medium">{t(ending ? "support.ending" : "support.banner", { name, time })}</span>
         {ending && (
