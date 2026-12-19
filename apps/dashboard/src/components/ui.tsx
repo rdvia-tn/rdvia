@@ -154,7 +154,8 @@ export function Segmented<T extends string>({
             "transition-[background-color,color,box-shadow] duration-200",
             FOCUS,
             value === option.value
-              ? "bg-surface text-brand-700 shadow-[0_1px_3px_rgb(20_26_40/0.12)]"
+              ? // Dark mode: an edge, since a shadow cannot be seen on navy (WCAG 1.4.11).
+                "bg-surface text-brand-700 shadow-[0_1px_3px_rgb(20_26_40/0.12)] dark:ring-1 dark:ring-ink-400"
               : "text-ink-500 hover:text-ink-900",
           )}
         >
@@ -353,6 +354,8 @@ export function Switch({
           "duration-200 checked:bg-brand disabled:cursor-not-allowed disabled:opacity-50",
           "before:absolute before:start-0.5 before:top-0.5 before:size-4.5 before:rounded-full before:bg-surface",
           "before:shadow-sm before:transition-transform before:duration-200",
+          // Dark mode: a light knob, and an edge on the track when off, so "off" still reads as a switch.
+          "dark:before:bg-ink-800 dark:not-checked:ring-1 dark:not-checked:ring-ink-300",
           "checked:before:translate-x-[1.125rem] rtl:checked:before:-translate-x-[1.125rem]",
           FOCUS,
         )}

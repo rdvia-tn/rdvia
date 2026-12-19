@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
-import { useConfirm } from "./confirm";
+import { describe, expect, it, vi } from "vitest";
+import { ConfirmDialog, useConfirm } from "./confirm";
 
 // The page's own confirmation popup, in place of the browser's confirm(): it says what will happen, starts on the safe
 // answer, and every way out of it other than the confirm button means no.
@@ -78,5 +78,16 @@ describe("useConfirm", () => {
     });
     expect(answer()).toBe("false");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("stays open when closed while its action runs", () => {
+    const onCancel = vi.fn();
+    render(<ConfirmDialog title="Delete" message="Delete the account?" busy onCancel={onCancel} onConfirm={vi.fn()} />);
+    const dialog = screen.getByRole<HTMLDialogElement>("alertdialog", { hidden: true });
+    act(() => {
+      dialog.close(); // a second Escape skips "cancel" and closes the dialog
+    });
+    expect(dialog).toHaveAttribute("open");
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });

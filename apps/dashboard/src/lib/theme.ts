@@ -31,9 +31,12 @@ function apply(theme: Theme) {
   for (const listener of listeners) listener();
 }
 
+/** Shows `theme` and keeps it; choosing the system's own theme goes back to following the system. */
 export function setTheme(theme: Theme): void {
+  const system: Theme = systemQuery()?.matches ? "dark" : "light";
   try {
-    localStorage.setItem(KEY, theme);
+    if (theme === system) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, theme);
   } catch {
     // not saved: still applied for this visit
   }

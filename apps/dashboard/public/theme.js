@@ -8,6 +8,7 @@
   } catch (e) {
     // Storage blocked: follow the system.
   }
-  var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  // Anything but "light" or "dark" is ignored, as in theme.ts.
+  var dark = saved === "dark" || (saved !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   if (dark) document.documentElement.classList.add("dark");
 })();
