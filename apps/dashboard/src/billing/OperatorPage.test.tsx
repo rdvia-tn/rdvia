@@ -100,5 +100,7 @@ describe("OperatorPage", () => {
     expect(mocks.run).toHaveBeenCalledWith({ type: "billing.get", businessId: "b1" });
     expect(await screen.findByText("Owner account: u1")).toBeInTheDocument();
     expect(screen.getByLabelText("Business id")).toHaveValue("b1");
+    // Focus follows to the billing part, past the rest of the list (WCAG 2.4.3).
+    expect(screen.getByRole("region", { name: "Plan and invoices of a business" })).toHaveFocus();
   });
 });

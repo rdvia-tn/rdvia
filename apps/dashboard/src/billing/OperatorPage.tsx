@@ -37,6 +37,15 @@ import { formatDate } from "./logic";
 
 type View = CommandResults["billing.get"];
 
+/** Whether the person asked for less motion. jsdom has no `matchMedia`: no preference there. */
+function reducedMotion(): boolean {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Operator page (Rdvia operators only). Account requests (ADR-0019); every business and every account, and "Open" to
  * work in a business like its owner for an hour (support access, ADR-0022); billing of a business (ADR-0015): record
@@ -148,11 +157,19 @@ export function OperatorPage() {
         onBilling={(b) => {
           setBusinessId(b.businessId);
           showBilling(b.businessId);
-          billingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          // Focus follows, so keyboard and screen-reader users land on what they asked for (WCAG 2.4.3).
+          billingRef.current?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+          billingRef.current?.focus({ preventScroll: true });
         }}
       />
       <Users businessNames={names} />
-      <div ref={billingRef} className="scroll-mt-20">
+      <div
+        ref={billingRef}
+        tabIndex={-1}
+        role="region"
+        aria-label={t("billing.operator.openTitle")}
+        className="scroll-mt-20 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+      >
         <Card>
           <CardHeader
             icon={<StoreIcon className="size-4.5" />}
