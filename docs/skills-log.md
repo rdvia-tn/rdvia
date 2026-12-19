@@ -25,7 +25,7 @@ All are project-scoped copies in `.claude/skills/`.
 | `vercel-react-native-skills`      | vercel-labs/agent-skills             | 2026-12-17 | [#110](https://github.com/rdvia-tn/rdvia/pull/110)   |
 | `web-design-guidelines`           | vercel-labs/agent-skills             | 2026-12-17 | [#110](https://github.com/rdvia-tn/rdvia/pull/110)   |
 | `unslop`                          | heydamir/unslop                      | 2026-12-17 | [#118](https://github.com/rdvia-tn/rdvia/pull/118) ³ |
-| `app-store-screenshots`           | ParthJadhav/app-store-screenshots    | 2026-12-19 | this PR ⁴                                            |
+| `app-store-screenshots`           | ParthJadhav/app-store-screenshots    | 2026-12-19 | [#133](https://github.com/rdvia-tn/rdvia/pull/133) ⁴ |
 
 ¹ Upstream name `security-review`. It's installed under this name so Claude Code's built-in `/security-review` still works.
 
