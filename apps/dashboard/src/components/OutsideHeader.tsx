@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
@@ -8,9 +9,15 @@ import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * Header of the pages shown outside the dashboard layout (no business set up yet, or an operator without one):
- * the brand, the links the page gives, the language and the way out.
+ * the brand, the links the page gives, the language, `extra` controls (the super admin's bell) and the way out.
  */
-export function OutsideHeader({ links }: { links: readonly { to: string; label: string }[] }) {
+export function OutsideHeader({
+  links,
+  extra,
+}: {
+  links: readonly { to: string; label: string }[];
+  extra?: ReactNode;
+}) {
   const { t } = useTranslation();
   const { signOut } = useAuth();
   return (
@@ -28,6 +35,7 @@ export function OutsideHeader({ links }: { links: readonly { to: string; label: 
         ))}
         <LanguageSwitcher />
         <ThemeToggle />
+        {extra}
         <Button
           variant="ghost"
           icon={<SignOutIcon className="size-4 rtl:-scale-x-100" />}
