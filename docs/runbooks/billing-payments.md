@@ -176,13 +176,13 @@ To work inside a business:
 1. **Open** on the business, then confirm. You see it as its owner does: agenda, clients, inbox, team, settings, billing.
 2. A blue banner stays on every page: "Support access: you are working in … as Rdvia support, until …". Your name card reads **Rdvia support**.
 3. Do what the owner asked for. What you change is recorded in the business's audit log as done by an operator, and a message you send shows in the inbox as sent by Rdvia support.
-4. **Leave** in the banner when you are done: it ends the access now. Otherwise it ends by itself after 60 minutes; closing the tab does not end it sooner. **Open** again to go on.
+4. **Leave** in the banner when you are done: it ends the access now. Otherwise it ends by itself after 60 minutes; closing the tab does not end it sooner. Five minutes before the end the banner turns yellow and offers **Stay one more hour**. When the access ends by itself, you are taken back to the Operator page, which says so; **Open** again to go on.
 
 Rules to keep:
 
 - Open a business only when its owner asked for help, or to fix a problem Rdvia found. You are reading its clients' names, phone numbers and messages.
 - Never copy client data out of Rdvia (screenshots, tickets, chats).
-- You cannot delete a business or hand it to another owner: that stays with its owner (Account page).
+- You cannot delete a business, hand it to another owner, or invite people to its team: that stays with its owner.
 - Each opening is recorded (`support.open` in `businesses/{id}/auditLog`, with your uid, kept 12 months). At most 30 openings per hour.
 - Someone who should no longer have this access: `platform-admin revoke` (section 5). It ends an open access at once.
 

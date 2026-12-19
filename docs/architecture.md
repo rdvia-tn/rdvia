@@ -327,7 +327,7 @@ When suspended, the AI doesn't reply: messages are flagged `ai_paused` and calls
 
 ## Support access (Built, ADR-0022)
 
-Rdvia operators see every business and account on the `/operator` page, and can open one business at a time to help its team.
+Rdvia operators see every business and account on the `/operator` page, and can open a business for an hour to help its team.
 
 | Command                   | Who      | Effect                                                                                         |
 | ------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
@@ -336,7 +336,7 @@ Rdvia operators see every business and account on the `/operator` page, and can 
 | `support.open`            | operator | `supportAccess/{uid}` for 60 minutes, audit entry `support.open`; opening again starts it over |
 | `support.close`           | operator | deletes it, audit entry `support.close`                                                        |
 
-While a business is open, the rules let the operator read what its owner reads, and the `api` function runs its commands for them, except `business.transferOwnership`, `business.delete` and `member.setNotifications`. Both check three things on every request: the `pa` claim, `platformAdmins/{uid}`, and an unexpired `supportAccess/{uid}`; revoking the operator role ends the access at once. What the operator does is recorded as `operator` (audit entries, `createdBy` of appointments, `sender` of messages). The dashboard shows a "Support access" banner with **Leave** on every page.
+While a business is open, the rules let the operator read what its owner reads, and the `api` function runs its commands for them, except `business.transferOwnership`, `business.delete`, `invitation.create` and `member.setNotifications`. Both check three things on every request: the `pa` claim, `platformAdmins/{uid}`, and an unexpired `supportAccess/{uid}`; revoking the operator role ends the access at once. What the operator does is recorded as `operator` (audit entries, `createdBy` of appointments, `sender` of messages). The dashboard shows a "Support access" banner with **Leave** on every page.
 
 ## Cross-cutting rules
 

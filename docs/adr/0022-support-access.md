@@ -21,11 +21,11 @@ How do operators get that access without making every operator session a standin
 - A stolen or forgotten operator session should expose as little as possible.
 - Taking the operator role away ends the access at once.
 - No second way to change data: operators go through the same `api` commands, validation and audit as owners (ADR-0005, ADR-0006).
-- The owner keeps what is theirs alone: closing the business and handing it to someone else.
+- The owner keeps what is theirs alone: closing the business, handing it to someone else, and choosing who joins its team.
 
 ## Considered options
 
-- **Support access: an operator opens one business at a time, for an hour, recorded in its audit log** (chosen).
+- **Support access: an operator opens a business for an hour, recorded in its audit log** (chosen).
 - Standing access: the rules and the `api` function treat an operator as an owner of every business, always.
 - Add the operator as a member (owner or staff) of the business they help.
 - Read-only access to every business.
@@ -49,11 +49,11 @@ Chosen option: "Support access", because it gives operators everything the reque
 **While it is open:**
 
 - **Reads.** The security rules let the operator read what the business's owner reads. The condition is: the `pa` claim, and a `platformAdmins/{uid}` document, and a `supportAccess/{uid}` document of that business whose `expireAt` is in the future. `supportAccess` itself cannot be read or written from a client.
-- **Commands.** The `api` dispatcher runs a business's commands for the operator as it would for the owner, after the same three checks on the server. Three commands stay with the business's own people (`SUPPORT_BLOCKED_COMMANDS`): `business.transferOwnership`, `business.delete` and `member.setNotifications`.
+- **Commands.** The `api` dispatcher runs a business's commands for the operator as it would for the owner, after the same three checks on the server. Four commands stay with the business's own people (`SUPPORT_BLOCKED_COMMANDS`): `business.transferOwnership`, `business.delete`, `invitation.create` and `member.setNotifications`. Inviting is blocked because the operator would get the link and could join the team with it, keeping access after the hour and after losing the operator role. Invitations hold only a hash of their token, so links created by the owner stay out of reach.
 - **Trace.** Every audit entry carries `actor: {type: "operator", uid}`. Appointments booked and messages sent by an operator say so (`createdBy` and `sender` of type `operator`); the inbox shows such a message as sent by Rdvia support. Logs carry `support: true`.
 - **Bookings** made by an operator take no deposit hold, like a member's.
 
-**Dashboard.** The Operator page lists businesses (**Open**, **Billing**) and accounts (search, **Show more**). **Open** asks for confirmation, then shows the business as its owner sees it, under a banner on every page: "Support access: you are working in … as Rdvia support, until …" with **Leave**. The dashboard keeps the session in the tab only (`sessionStorage`) and closes it at the hour or when the server refuses. Closing the tab without **Leave** makes the dashboard forget the session, but the access on the server runs to its hour.
+**Dashboard.** The Operator page lists businesses (**Open**, **Billing**) and accounts (search, **Show more**). **Open** asks for confirmation, then shows the business as its owner sees it, under a banner on every page: "Support access: you are working in … as Rdvia support, until …" with **Leave**. Five minutes before the end the banner warns and offers **Stay one more hour**, which runs `support.open` again (WCAG 2.2.1 Timing Adjustable). When the access ends by itself (the hour is over, or the business can no longer be read), the dashboard goes to the Operator page and says which business and why, instead of switching silently to the operator's own business. The dashboard keeps the session in the tab only (`sessionStorage`). Closing the tab without **Leave** makes the dashboard forget the session, but the access on the server runs to its hour.
 
 **Revoking.** `platform-admin revoke` deletes `platformAdmins/{uid}`. Rules and functions both read that document on every request, so open support access stops working at once.
 
@@ -62,7 +62,7 @@ Chosen option: "Support access", because it gives operators everything the reque
 ### Consequences
 
 - Good, because operators find every business and account without the Firebase console, and can fix a business's set-up, agenda or team the way its owner would.
-- Good, because an operator session reads no client data until a business is opened, and then one business for one hour.
+- Good, because an operator session reads no client data until a business is opened, and then only the businesses it opened, each for an hour.
 - Good, because every opening and every change is in the business's audit log, by operator uid, for 12 months.
 - Good, because revoking the operator role ends the access at once, with no token refresh to wait for.
 - Bad, because this reverses a privacy position of ADR-0015: Rdvia staff can now read clients' names, phone numbers and messages. It must be in the terms offered to businesses and reviewed with counsel (processing register, open question 7).
@@ -70,16 +70,19 @@ Chosen option: "Support access", because it gives operators everything the reque
 - Bad, because nothing asks the operator why they open a business, and no second person approves it. The limit is 30 openings per hour.
 - Bad, because a live listener opened before `expireAt` may keep receiving changes after it: Firestore's documentation does not say when a time-based rule is checked again on an open listener, and we did not measure it. New reads and every command are refused after the hour, and the dashboard closes the session itself.
 - Bad, because operators see every account's email in one list. It is the same data as Firebase console → Authentication, now inside Rdvia.
+- Neutral, because opening a business does not close one opened before: an operator can have several open at once, at most 30 openings an hour. The dashboard shows one.
 - Neutral, because the businesses list stops at 200 and has no search: enough for the pilot.
 - Neutral, because the mobile app has no support mode.
 
 ### Confirmation
 
-- `services/functions/test/support.test.ts`: lists for operators only; opening needs an existing business and writes the audit entry; commands run as `operator` while open and are refused before opening, after leaving, after the hour, in another business and after the role is revoked; the three blocked commands.
+- `services/functions/test/support.test.ts`: lists for operators only; opening needs an existing business and writes the audit entry; commands run as `operator` while open and are refused before opening, after leaving, after the hour, in another business and after the role is revoked; the four blocked commands.
+- `services/functions/test/messaging.test.ts`: a reply sent with support access is recorded as Rdvia support.
 - `packages/shared/src/schemas.test.ts`, `payments.test.ts`: the four commands' shapes; no deposit hold for an operator's booking.
 - `infra/tests/tenant.rules.test.mjs`, "support access (ADR-0022)": reads allowed only with the claim, the `platformAdmins` document and an unexpired access document for that business; nobody reads or writes `supportAccess`.
 - `services/functions/test/api.test.ts`: commands sent at the same moment are each counted once and never exceed the budget.
-- `apps/dashboard/src/operator/*.test.tsx`, `billing/OperatorPage.test.tsx`, `Layout.test.tsx`, `account/AccountPage.test.tsx`, `business/logic.test.ts`: the lists, opening and leaving, the banner, and what is hidden in support mode.
+- `apps/dashboard/src/business/BusinessProvider.test.tsx`: the session belongs to one account and one tab, ends at the hour or at once when the business can no longer be read, and the Operator page is told why.
+- `apps/dashboard/src/operator/*.test.tsx`, `billing/OperatorPage.test.tsx`, `Layout.test.tsx`, `account/AccountPage.test.tsx`, `logic.test.ts`: the lists, opening and leaving, the warning and one more hour, the end notice, focus after **Billing**, and what is hidden in support mode.
 - `infra/terraform/tests/plan.tftest.hcl`: `supportAccess` has a TTL policy.
 
 ## Pros and cons of the options
