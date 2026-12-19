@@ -7,7 +7,8 @@ Plain HTML + CSS + vanilla JS, no build step. Served by **Firebase Hosting**; si
 ## Files
 - `index.html`: markup, SEO/OG/hreflang tags, analytics consent banner
 - `style.css`: styles, mobile-first, CSS logical properties for RTL
-- `script.js`: config, language switching, form validation and submission, spam filtering, consent-gated analytics
+- `theme.js`: applies the saved light or dark theme before the first paint (shared with the dashboard: key `rdvia.theme`)
+- `script.js`: config, language switching, light/dark switch, form validation and submission, spam filtering, consent-gated analytics
 - `i18n.js`: all text in all three languages (edit copy here)
 - `firebase-config.js`: Firebase web config, Fraud Defense (reCAPTCHA Enterprise) site key, emulator settings
 - `firebase-client.js`: Firestore + App Check (SDK 13.4.0 from gstatic), loaded on demand by `script.js`
@@ -16,7 +17,7 @@ Plain HTML + CSS + vanilla JS, no build step. Served by **Firebase Hosting**; si
 
 Elsewhere in the repo: `firebase.json` and `.firebaserc` (root), `infra/firestore.rules`, `infra/firestore.indexes.json`, `infra/tests/firestore.rules.test.mjs` (security rules tests), `infra/scripts/export-waitlist.mjs` (export sign-ups to CSV), `.github/workflows/` (CI/CD).
 
-Only `index.html`, `style.css`, `script.js`, `i18n.js`, `favicon.svg`, `firebase-config.js` and `firebase-client.js` are deployed (`hosting.ignore` in `firebase.json`).
+Only `index.html`, `style.css`, `script.js`, `theme.js`, `i18n.js`, `favicon.svg`, `firebase-config.js` and `firebase-client.js` are deployed (`hosting.ignore` in `firebase.json`).
 
 ## Local development
 Requires Node 24.12+, pnpm and Java 21+ (Firestore emulator). Run commands from the repo root.
