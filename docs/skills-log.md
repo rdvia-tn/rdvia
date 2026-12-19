@@ -25,12 +25,15 @@ All are project-scoped copies in `.claude/skills/`.
 | `vercel-react-native-skills`      | vercel-labs/agent-skills             | 2026-12-17 | [#110](https://github.com/rdvia-tn/rdvia/pull/110)   |
 | `web-design-guidelines`           | vercel-labs/agent-skills             | 2026-12-17 | [#110](https://github.com/rdvia-tn/rdvia/pull/110)   |
 | `unslop`                          | heydamir/unslop                      | 2026-12-17 | [#118](https://github.com/rdvia-tn/rdvia/pull/118) ³ |
+| `app-store-screenshots`           | ParthJadhav/app-store-screenshots    | 2026-12-19 | this PR ⁴                                            |
 
 ¹ Upstream name `security-review`. It's installed under this name so Claude Code's built-in `/security-review` still works.
 
 ² Only this skill from that repo, and for discovery only (see `CLAUDE.md`).
 
 ³ 12.9K installs, 31.2K stars. Gen Agent Trust Hub Pass, Socket Pass, Snyk Warn: its `snapshot.mjs` and `story.mjs` drive a local browser through Playwright, and `story.mjs` also runs `ffmpeg`. They make no outside calls other than loading the page's own stylesheets, and they need no keys. Run them only with separate approval (see `CLAUDE.md`).
+
+⁴ Installed at the user's explicit request despite the audit. 14.1K installs. skills.sh audits: Gen Agent Trust Hub Safe, Socket 0 alerts, Snyk Fail (Critical). Snyk's critical E004 is a self-promotion request in the hand-off step (link to the author's site, a Twitter tag), not malicious code; W012/W013 are the optional `npx skills add ParthJadhav/ios-marketing-capture` step and simulator control. Other risks: it vendors a full Next.js editor (`template/`, ~7 MB with device-frame PNGs) whose `package.json` uses caret ranges and bun, its scaffold step copies `template/.` over the current directory, and `scripts/capture-iphone-duo.sh` (macOS, `xcrun simctl`) builds launch arguments with `eval`. Usage limits are in `CLAUDE.md`.
 
 ## Plugins
 
