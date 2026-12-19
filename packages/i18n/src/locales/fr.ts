@@ -121,11 +121,11 @@ export const fr: Messages<typeof en> = {
       recording_unavailable: "Cet enregistrement n'est pas disponible.",
       recent_login_required: "Par sécurité, confirmez votre mot de passe puis réessayez.",
       owner_of_business:
-        "Vous êtes propriétaire d'une entreprise. Transférez-la ou supprimez-la avant de supprimer votre compte.",
-      confirmation_mismatch: "Le nom ne correspond pas. Saisissez exactement le nom de l'entreprise.",
-      cannot_transfer: "Cette personne ne peut pas reprendre l'entreprise. Choisissez un membre de l'équipe.",
+        "Vous êtes propriétaire d'un établissement. Transférez-le ou supprimez-le avant de supprimer votre compte.",
+      confirmation_mismatch: "Le nom ne correspond pas. Saisissez exactement le nom de l'établissement.",
+      cannot_transfer: "Cette personne ne peut pas reprendre l'établissement. Choisissez un membre de l'équipe.",
       plan_limit: "Votre formule ne permet pas d'en ajouter plus. Choisissez une formule supérieure dans Abonnement.",
-      no_subscription: "Cette entreprise n'a pas encore d'abonnement. Contactez Rdvia.",
+      no_subscription: "Cet établissement n'a pas encore d'abonnement. Contactez Rdvia.",
       account_not_approved: "Votre compte attend la validation de l'équipe Rdvia.",
     },
   },
@@ -461,22 +461,22 @@ export const fr: Messages<typeof en> = {
     wrongPassword: "Mot de passe incorrect.",
     googleConfirm: "Pour confirmer, vous vous reconnecterez avec Google.",
     wrongGoogleAccount: "Ce n'est pas le bon compte Google. Choisissez {{email}} dans la fenêtre Google.",
-    transferTitle: "Transférer l'entreprise",
+    transferTitle: "Transférer l'établissement",
     transferIntro:
       "Donnez la propriété à un membre de l'équipe. Il obtient tous les droits du propriétaire ; vous restez dans l'équipe.",
     transferTo: "Nouveau propriétaire",
     transferNone: "Invitez d'abord un membre : seuls les membres de l'équipe peuvent devenir propriétaires.",
     transferButton: "Transférer la propriété",
     transferConfirm: "Faire de {{email}} le propriétaire de {{business}} ? Vous devenez membre de l'équipe.",
-    deleteBusinessTitle: "Supprimer l'entreprise",
+    deleteBusinessTitle: "Supprimer l'établissement",
     deleteBusinessIntro:
       "Supprime {{business}} et tout son contenu : clients, rendez-vous, conversations, appels et enregistrements, paiements. Votre équipe perd l'accès. Action irréversible.",
-    deleteBusinessName: "Saisissez le nom de l'entreprise pour confirmer",
-    deleteBusinessButton: "Supprimer l'entreprise",
+    deleteBusinessName: "Saisissez le nom de l'établissement pour confirmer",
+    deleteBusinessButton: "Supprimer l'établissement",
     deleteAccountTitle: "Supprimer mon compte",
     deleteAccountIntro:
-      "Vous retire de toutes les équipes, supprime votre connexion et vos appareils. Votre nom n'est conservé nulle part ; vos actions passées restent dans l'historique des entreprises sous un identifiant anonyme.",
-    deleteAccountOwner: "Vous êtes propriétaire d'une entreprise : transférez-la ou supprimez-la d'abord.",
+      "Vous retire de toutes les équipes, supprime votre connexion et vos appareils. Votre nom n'est conservé nulle part ; vos actions passées restent dans l'historique des établissements sous un identifiant anonyme.",
+    deleteAccountOwner: "Vous êtes propriétaire d'un établissement : transférez-le ou supprimez-le d'abord.",
     deleteAccountButton: "Supprimer mon compte",
     deleteAccountConfirm: "Supprimer votre compte ? Action irréversible.",
     deleted: "Votre compte a été supprimé.",
@@ -524,7 +524,7 @@ export const fr: Messages<typeof en> = {
   approval: {
     waitingTitle: "Votre compte attend sa validation",
     waitingText:
-      "Merci pour votre inscription. L'équipe Rdvia vérifie chaque nouveau compte avant qu'il puisse créer une entreprise. Cette page s'ouvre d'elle-même dès que le vôtre est validé.",
+      "Merci pour votre inscription. L'équipe Rdvia vérifie chaque nouveau compte avant qu'il puisse créer un établissement. Cette page s'ouvre d'elle-même dès que le vôtre est validé.",
     declinedTitle: "Votre compte n'a pas été validé",
     declinedText:
       "Si vous pensez qu'il s'agit d'une erreur, contactez l'équipe Rdvia. Vous pouvez aussi supprimer votre compte depuis la page Compte.",
@@ -532,7 +532,7 @@ export const fr: Messages<typeof en> = {
   accountRequests: {
     emptyTitle: "Rien à valider",
     title: "Demandes de compte",
-    intro: "Les nouveaux comptes ne peuvent créer une entreprise qu'après votre validation.",
+    intro: "Les nouveaux comptes ne peuvent créer un établissement qu'après votre validation.",
     empty: "Aucun compte en attente.",
     refresh: "Actualiser",
     requestedAt: "Demandé le {{date}}",
@@ -543,8 +543,8 @@ export const fr: Messages<typeof en> = {
     },
     approve: "Valider",
     reject: "Refuser",
-    rejectConfirm: "Refuser {{email}} ? Ce compte ne pourra pas créer d'entreprise.",
-    approved: "{{email}} peut maintenant créer son entreprise.",
+    rejectConfirm: "Refuser {{email}} ? Ce compte ne pourra pas créer d'établissement.",
+    approved: "{{email}} peut maintenant créer son établissement.",
     rejected: "{{email}} a été refusé.",
   },
   billing: {
@@ -640,12 +640,12 @@ export const fr: Messages<typeof en> = {
       payNow: "Payer maintenant",
     },
     operator: {
-      openTitle: "Ouvrir une entreprise",
+      openTitle: "Ouvrir un établissement",
       openHint: "Collez son identifiant pour voir sa formule et ses factures.",
       title: "Opérateur",
       intro:
         "Réservé aux opérateurs Rdvia. Valider les nouveaux comptes, enregistrer les paiements reçus hors de Rdvia, annuler des factures, prolonger des essais.",
-      businessId: "Identifiant de l'entreprise",
+      businessId: "Identifiant de l'établissement",
       load: "Ouvrir",
       owner: "Compte propriétaire : {{uid}}",
       coveredUntil: "Couvert jusqu'au {{date}}",
@@ -793,7 +793,7 @@ export const fr: Messages<typeof en> = {
       signedInAs: "Connecté en tant que {{email}}",
       deleteAccount: "Supprimer mon compte",
       deleteAccountIntro:
-        "Vous retire de toutes les équipes et supprime votre connexion. Un propriétaire transfère ou supprime d'abord son entreprise dans le tableau de bord.",
+        "Vous retire de toutes les équipes et supprime votre connexion. Un propriétaire transfère ou supprime d'abord son établissement dans le tableau de bord.",
       deleteAccountConfirm: "Saisissez votre mot de passe pour supprimer votre compte. Action irréversible.",
       password: "Mot de passe",
       cancel: "Annuler",
