@@ -237,6 +237,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
    firebase functions:secrets:set WHATSAPP_VERIFY_TOKEN --project <project>   # any long random string
    firebase functions:secrets:set WHATSAPP_ACCESS_TOKEN --project <project>
    firebase functions:secrets:set ANTHROPIC_API_KEY --project <project>
+   firebase functions:secrets:set GEMINI_API_KEY --project <project>      # dev-not-configured unless LLM_PROVIDER=gemini (test only, ADR-0021)
    ```
 4. **Parameters**: copy `services/functions/.env.example` to `services/functions/.env.<project>`; check `WHATSAPP_GRAPH_VERSION` against the [Graph API changelog](https://developers.facebook.com/docs/graph-api/changelog/versions).
 5. **Deploy the functions and indexes** (prod only with approval): `firebase deploy --only functions,firestore:indexes --project <project>`. The first deploy of a task queue function creates the Cloud Tasks queue. The deploy service account then also needs the Functions, Cloud Tasks and Secret Manager roles listed in the [Firebase docs](https://firebase.google.com/docs/functions/task-functions).

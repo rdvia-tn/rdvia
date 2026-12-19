@@ -35,6 +35,8 @@ const whatsappAppSecret = defineSecret("WHATSAPP_APP_SECRET");
 const whatsappVerifyToken = defineSecret("WHATSAPP_VERIFY_TOKEN");
 const whatsappAccessToken = defineSecret("WHATSAPP_ACCESS_TOKEN");
 const anthropicApiKey = defineSecret("ANTHROPIC_API_KEY");
+/** Test LLM provider, test data only (ADR-0021). */
+const geminiApiKey = defineSecret("GEMINI_API_KEY");
 const flouciPublicKey = defineSecret("FLOUCI_PUBLIC_KEY");
 const flouciPrivateKey = defineSecret("FLOUCI_PRIVATE_KEY");
 /** Signs requests between the functions and the voice worker, both ways (ADR-0011). */
@@ -96,6 +98,7 @@ const deps: Deps = {
     createLlm({
       llmProvider: llmProvider.value(),
       anthropicApiKey: anthropicApiKey.value(),
+      geminiApiKey: geminiApiKey.value(),
       llmModel: llmModel.value(),
       llmEffort: llmEffort.value(),
     }),
@@ -216,7 +219,7 @@ export const processInbound = onTaskDispatched<InboundTask>(
     timeoutSeconds: 300,
     memory: "512MiB",
     // Flouci keys: the agent's request_deposit tool creates payment links.
-    secrets: [whatsappAccessToken, anthropicApiKey, flouciPublicKey, flouciPrivateKey],
+    secrets: [whatsappAccessToken, anthropicApiKey, geminiApiKey, flouciPublicKey, flouciPrivateKey],
   },
   async (req) => {
     const correlationId = randomUUID();
@@ -238,7 +241,7 @@ export const voiceAgent = onRequest(
   {
     invoker: "public",
     // Same secrets as processInbound: the agent's tools send messages and create payment links.
-    secrets: [voiceSharedSecret, whatsappAccessToken, anthropicApiKey, flouciPublicKey, flouciPrivateKey],
+    secrets: [voiceSharedSecret, whatsappAccessToken, anthropicApiKey, geminiApiKey, flouciPublicKey, flouciPrivateKey],
     timeoutSeconds: 120,
     memory: "512MiB",
     minInstances: voiceMinInstances,

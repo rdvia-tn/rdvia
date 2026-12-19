@@ -1,6 +1,8 @@
 // Runs the agent eval set against the real model. Usage: `pnpm --filter @rdvia/agent eval [case-id ...]`.
 // Needs Anthropic credentials (`ant auth login`, or ANTHROPIC_API_KEY). Each case is a few model calls: it costs
 // money, so it is not part of `pnpm test` or CI. Results are written to evals/results/ (git-ignored).
+// LLM_PROVIDER=gemini runs on Gemini's free tier instead (GEMINI_API_KEY, ADR-0021), paced to EVAL_RPM model calls
+// per minute (default 5). Those results are not the baseline: that is Claude.
 import { mkdirSync, writeFileSync } from "node:fs";
 import {
   renderBusinessContext,
@@ -9,10 +11,12 @@ import {
   type AgentToolHandlers,
   type BusinessSnapshot,
   type LlmMessage,
+  type LlmProvider,
   type ToolName,
   type TurnSnapshot,
 } from "../dist/index.js";
 import { ClaudeProvider } from "../dist/adapters/anthropic.js";
+import { GeminiProvider } from "../dist/adapters/gemini.js";
 import { CASES, type EvalCase } from "./cases.ts";
 
 const business: BusinessSnapshot = {
@@ -161,7 +165,7 @@ function grade(c: EvalCase, calls: Call[], replies: string[], handoff: boolean):
   return failures;
 }
 
-async function runCase(provider: ClaudeProvider, c: EvalCase) {
+async function runCase(provider: LlmProvider, c: EvalCase) {
   const turn: TurnSnapshot = {
     ...baseTurn,
     upcoming: c.turn?.upcoming ?? baseTurn.upcoming,
@@ -191,10 +195,37 @@ async function runCase(provider: ClaudeProvider, c: EvalCase) {
 
 const only = process.argv.slice(2);
 const cases = only.length ? CASES.filter((c) => only.includes(c.id)) : CASES;
-const provider = new ClaudeProvider({
-  ...(process.env.LLM_MODEL ? { model: process.env.LLM_MODEL } : {}),
-  ...(process.env.LLM_EFFORT ? { effort: process.env.LLM_EFFORT as "low" | "medium" | "high" } : {}),
-});
+const model = process.env.LLM_MODEL ? { model: process.env.LLM_MODEL } : {};
+const effort = process.env.LLM_EFFORT ? { effort: process.env.LLM_EFFORT as "low" | "medium" | "high" } : {};
+
+/** Spaces model calls to stay under a requests-per-minute limit (Gemini's free tier). */
+function paced(p: LlmProvider, rpm: number): LlmProvider {
+  let next = 0;
+  return {
+    name: p.name,
+    async complete(request) {
+      const wait = next - Date.now();
+      next = Math.max(next, Date.now()) + 60_000 / rpm;
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      return p.complete(request);
+    },
+  };
+}
+
+function createProvider(): LlmProvider {
+  switch (process.env.LLM_PROVIDER ?? "claude") {
+    case "claude":
+      return new ClaudeProvider({ ...model, ...effort });
+    case "gemini": {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) throw new Error("LLM_PROVIDER=gemini needs GEMINI_API_KEY");
+      return paced(new GeminiProvider({ apiKey, ...model, ...effort }), Number(process.env.EVAL_RPM ?? 5));
+    }
+    default:
+      throw new Error(`Unknown LLM_PROVIDER "${process.env.LLM_PROVIDER ?? ""}": use claude or gemini`);
+  }
+}
+const provider = createProvider();
 
 const results = [];
 for (const c of cases) {
