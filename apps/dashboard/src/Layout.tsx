@@ -25,7 +25,7 @@ import {
   type IconProps,
 } from "./components/icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
-import { ThemeToggle } from "./components/ThemeToggle";
+import { ThemeSwitch, ThemeToggle } from "./components/ThemeToggle";
 import { Avatar, IconButton, Logo, cx } from "./components/ui";
 import { NotificationBell, NotificationsProvider } from "./home/notifications";
 import { SupportBanner } from "./operator/SupportBanner";
@@ -121,7 +121,8 @@ export function Layout() {
             <MenuIcon />
           </IconButton>
           <Logo />
-          <div className="ms-auto">
+          <div className="ms-auto flex items-center gap-1">
+            <ThemeToggle />
             <NotificationBell variant="icon" />
           </div>
         </header>
@@ -247,6 +248,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
       </nav>
 
       <div className="border-t border-ink-200/80 p-3">
+        <ThemeSwitch />
         {/* The person signed in: opens their profile. */}
         <NavLink
           to="/profile"
@@ -254,7 +256,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
           onClick={onNavigate}
           className={({ isActive }) =>
             cx(
-              "group flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150",
+              "group mt-1 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150",
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
               isActive ? "bg-brand-50" : "hover:bg-ink-50",
             )
@@ -273,22 +275,18 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
           </span>
           <ChevronRightIcon className="size-4 shrink-0 text-ink-300 transition-[color,transform] duration-200 group-hover:text-ink-600 rtl:-scale-x-100 motion-safe:ltr:group-hover:translate-x-0.5 motion-safe:rtl:group-hover:-translate-x-0.5" />
         </NavLink>
-        {/* Sign out, and the light/dark switch beside it (the header holds the language, on every screen size). */}
-        <div className="mt-1 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className={cx(
-              "flex h-9 flex-1 items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink-500 transition-colors",
-              "hover:bg-ink-50 hover:text-ink-900",
-              "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
-            )}
-          >
-            <SignOutIcon className="size-[1.125rem] text-ink-400 rtl:-scale-x-100" />
-            {t("nav.signOut")}
-          </button>
-          <ThemeToggle />
-        </div>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className={cx(
+            "mt-1 flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-ink-500 transition-colors",
+            "hover:bg-ink-50 hover:text-ink-900",
+            "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
+          )}
+        >
+          <SignOutIcon className="size-[1.125rem] text-ink-400 rtl:-scale-x-100" />
+          {t("nav.signOut")}
+        </button>
       </div>
     </div>
   );
