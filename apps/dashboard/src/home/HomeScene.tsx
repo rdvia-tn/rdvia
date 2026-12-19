@@ -80,7 +80,10 @@ export function HomeScene({ period, children }: { period: Period; children: Reac
         aria-hidden
         focusable="false"
         viewBox="0 0 60 20"
-        className="absolute start-[42%] top-8 -z-10 hidden w-14 stroke-ink-700/60 motion-safe:animate-fly sm:block dark:stroke-white/60"
+        className={cx(
+          "absolute start-[42%] top-8 -z-10 hidden w-14 motion-safe:animate-fly sm:block dark:stroke-white/60",
+          night ? "stroke-white/60" : "stroke-ink-700/60",
+        )}
       >
         <path d="M2 10q6-7 12 0q6-7 12 0" className="fill-none" strokeWidth="1.6" strokeLinecap="round" />
         <path d="M36 6q4-5 8 0q4-5 8 0" className="fill-none" strokeWidth="1.4" strokeLinecap="round" />
@@ -119,7 +122,7 @@ export function HomeScene({ period, children }: { period: Period; children: Reac
   );
 }
 
-/** Houses on a hill: white cubes, blue doors and windows, a dome and a minaret. Mirrored in Arabic with the rest. */
+/** Houses on a hill: white cubes (white in both themes, like moonlit walls at night), blue doors and windows, a dome and a minaret. Mirrored in Arabic with the rest. */
 function Village({ className }: { className?: string }) {
   const houses = [
     [40, 52, 26, 22],
@@ -132,12 +135,12 @@ function Village({ className }: { className?: string }) {
   ] as const;
   return (
     <svg viewBox="0 0 260 90" aria-hidden focusable="false" className={className}>
-      <path d="M0 90C30 62 70 52 120 54s100 6 140 18V90Z" className="fill-ink-100" />
-      <rect x="116" y="18" width="10" height="40" className="fill-surface" />
+      <path d="M0 90C30 62 70 52 120 54s100 6 140 18V90Z" className="fill-ink-100 dark:fill-ink-300" />
+      <rect x="116" y="18" width="10" height="40" className="fill-white" />
       <path d="M115 18a6 6 0 0 1 12 0Z" className="fill-brand-600" />
       {houses.map(([x, y, w, h]) => (
         <g key={`${String(x)}-${String(y)}`}>
-          <rect x={x} y={y} width={w} height={h} rx="1.5" className="fill-surface" />
+          <rect x={x} y={y} width={w} height={h} rx="1.5" className="fill-white" />
           <rect x={x + w / 2 - 3} y={y + h - 9} width="6" height="9" rx="3" className="fill-brand-700" />
           <rect x={x + 4} y={y + 5} width="4" height="4" rx="1" className="fill-brand-600" />
         </g>

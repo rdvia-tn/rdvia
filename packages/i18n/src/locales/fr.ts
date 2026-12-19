@@ -37,7 +37,7 @@ export const fr: Messages<typeof en> = {
     intro: "{{date}} · {{business}}",
     greeting: {
       morning: "Bonjour",
-      afternoon: "Bon après-midi",
+      afternoon: "Bonjour",
       evening: "Bonsoir",
       night: "Bonsoir",
     },
