@@ -84,9 +84,9 @@ export function OnboardingPage() {
               aria-hidden
               className={cx(
                 "relative z-10 grid size-8 place-items-center rounded-full text-sm font-semibold transition duration-300",
-                i < index && "bg-brand text-white",
-                i === index && "bg-brand text-white",
-                i > index && "bg-white text-ink-400 ring-1 ring-ink-200",
+                i < index && "bg-brand text-on-brand",
+                i === index && "bg-brand text-on-brand",
+                i > index && "bg-surface text-ink-400 ring-1 ring-ink-200",
               )}
             >
               {i < index ? <CheckIcon className="size-4" /> : i + 1}

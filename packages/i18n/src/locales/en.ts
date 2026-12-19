@@ -32,6 +32,7 @@ export const en = {
     signOut: "Sign out",
   },
   shell: {
+    darkMode: "Dark mode",
     openMenu: "Open menu",
     closeMenu: "Close menu",
     daily: "Every day",

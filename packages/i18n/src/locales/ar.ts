@@ -32,6 +32,7 @@ export const ar: Messages<typeof en> = {
     signOut: "تسجيل الخروج",
   },
   shell: {
+    darkMode: "الوضع الداكن",
     openMenu: "فتح القائمة",
     closeMenu: "إغلاق القائمة",
     daily: "يوميًا",

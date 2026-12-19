@@ -65,7 +65,7 @@ export function InboxPage() {
         <section
           aria-label={t("inbox.list")}
           className={cx(
-            "flex-col overflow-hidden rounded-xl border border-ink-200/80 bg-white shadow-card",
+            "flex-col overflow-hidden rounded-xl border border-ink-200/80 bg-surface shadow-card",
             conversationId ? "hidden md:flex" : "flex",
           )}
         >
@@ -105,7 +105,7 @@ export function InboxPage() {
           {conversationId ? (
             <Thread key={conversationId} conversationId={conversationId} />
           ) : (
-            <div className="rounded-xl border border-dashed border-ink-200 bg-white">
+            <div className="rounded-xl border border-dashed border-ink-200 bg-surface">
               <EmptyState icon={<ChatIcon className="size-6" />} title={t("inbox.selectTitle")}>
                 {t("inbox.select")}
               </EmptyState>
@@ -232,7 +232,7 @@ function Thread({ conversationId }: { conversationId: string }) {
   }
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-ink-200/80 bg-white shadow-card">
+    <div className="flex flex-col overflow-hidden rounded-xl border border-ink-200/80 bg-surface shadow-card">
       <div className="flex flex-col gap-3 border-b border-ink-100 p-4">
         <Button
           variant="ghost"
@@ -388,7 +388,7 @@ function MessageBubble({ message: m, timezone, locale }: { message: Message; tim
         className={cx(
           "max-w-[85%] rounded-xl px-3.5 py-2 text-sm text-ink-900",
           inbound
-            ? "rounded-ss-sm bg-white ring-1 ring-ink-200/80"
+            ? "rounded-ss-sm bg-surface ring-1 ring-ink-200/80"
             : m.sender.type === "ai"
               ? "rounded-se-sm bg-brand-50 ring-1 ring-brand-100"
               : m.sender.type === "operator"

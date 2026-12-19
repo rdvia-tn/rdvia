@@ -78,7 +78,7 @@ export function ApprovalGate({ children }: { children: ReactNode }) {
                     className={cx(
                       "grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold",
                       i === 0 && "bg-emerald-600 text-white",
-                      i === 1 && "bg-brand text-white",
+                      i === 1 && "bg-brand text-on-brand",
                       i === 2 && "bg-ink-200 text-ink-500",
                     )}
                   >

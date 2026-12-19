@@ -186,7 +186,7 @@ function StatusCard({
   return (
     <section
       className={cx(
-        "flex flex-col justify-between gap-6 rounded-xl border bg-white p-6 shadow-card motion-safe:animate-fade-up",
+        "flex flex-col justify-between gap-6 rounded-xl border bg-surface p-6 shadow-card motion-safe:animate-fade-up",
         urgent ? "border-amber-300" : "border-ink-200/80",
         className,
       )}
@@ -246,7 +246,7 @@ function AmountDue({ invoice, urgent, pay, fmt }: { invoice: Invoice; urgent: bo
     <section
       style={stagger(1)}
       className={cx(
-        "stagger flex flex-col gap-4 rounded-xl border bg-white p-6 shadow-card motion-safe:animate-fade-up lg:col-span-2",
+        "stagger flex flex-col gap-4 rounded-xl border bg-surface p-6 shadow-card motion-safe:animate-fade-up lg:col-span-2",
         urgent ? "border-amber-300" : "border-ink-200/80",
       )}
     >
@@ -345,7 +345,7 @@ function Plans({
               key={id}
               style={stagger(i)}
               className={cx(
-                "stagger relative flex flex-col gap-4 rounded-xl border bg-white p-5 shadow-card motion-safe:animate-fade-up",
+                "stagger relative flex flex-col gap-4 rounded-xl border bg-surface p-5 shadow-card motion-safe:animate-fade-up",
                 isCurrent ? "border-brand ring-1 ring-brand" : "border-ink-200/80",
               )}
             >
@@ -455,7 +455,7 @@ function WaysToPay() {
           <li
             key={w.title}
             style={stagger(i)}
-            className="stagger flex gap-4 rounded-xl border border-ink-200/80 bg-white p-5 shadow-card motion-safe:animate-fade-up"
+            className="stagger flex gap-4 rounded-xl border border-ink-200/80 bg-surface p-5 shadow-card motion-safe:animate-fade-up"
           >
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark">
               {w.icon}

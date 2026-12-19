@@ -24,6 +24,7 @@ import {
   type IconProps,
 } from "./components/icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
+import { ThemeSwitch, ThemeToggle } from "./components/ThemeToggle";
 import { Avatar, IconButton, Logo, cx } from "./components/ui";
 import { SupportBanner } from "./operator/SupportBanner";
 import { shownName } from "./profile/logic";
@@ -93,18 +94,18 @@ export function Layout() {
     <div className="min-h-dvh lg:ps-64">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:shadow-lift"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lift"
       >
         {t("app.skipToContent")}
       </a>
 
       {/* Wide screens: the menu stays on the side. */}
-      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/70 bg-white lg:block">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/70 bg-surface lg:block">
         <SideMenu />
       </aside>
 
       {/* Small screens: a top bar, and the same menu in a drawer. */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/70 bg-white/85 px-3 py-2 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/70 bg-surface/85 px-3 py-2 backdrop-blur-md lg:hidden">
         <IconButton
           aria-label={t("shell.openMenu")}
           aria-expanded={menuOpen}
@@ -115,6 +116,9 @@ export function Layout() {
           <MenuIcon />
         </IconButton>
         <Logo />
+        <div className="ms-auto">
+          <ThemeToggle />
+        </div>
       </header>
       {menuOpen && (
         <Drawer
@@ -174,7 +178,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
         <LanguageSwitcher />
         {closeButton}
       </header>
-      <div className="mx-3 flex items-center gap-3 rounded-2xl border border-brand-100 bg-linear-to-b from-brand-50 to-white p-2.5">
+      <div className="mx-3 flex items-center gap-3 rounded-2xl border border-brand-100 bg-linear-to-b from-brand-50 to-surface p-2.5">
         <Avatar name={business.name} size="sm" />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink-900">{business.name}</p>
@@ -194,7 +198,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cx(
-                        "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium",
+                        "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium",
                         "transition-colors duration-200",
                         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
                         // A bar on the start edge grows in for the page that is open.
@@ -230,6 +234,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
       </nav>
 
       <div className="border-t border-ink-200/80 p-3">
+        <ThemeSwitch />
         {/* The person signed in: opens their profile. */}
         <NavLink
           to="/profile"
@@ -237,7 +242,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
           onClick={onNavigate}
           className={({ isActive }) =>
             cx(
-              "group flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150",
+              "group mt-1 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150",
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
               isActive ? "bg-brand-50" : "hover:bg-ink-50",
             )
@@ -295,7 +300,7 @@ function Drawer({ label, onClose, children }: { label: string; onClose: () => vo
         if (e.target === e.currentTarget) onClose();
       }}
       className={cx(
-        "m-0 h-dvh max-h-none w-72 max-w-[86vw] bg-white p-0 shadow-pop",
+        "m-0 h-dvh max-h-none w-72 max-w-[86vw] bg-surface p-0 shadow-pop",
         "backdrop:bg-ink-950/50",
         "motion-safe:animate-drawer motion-safe:backdrop:animate-fade-in",
       )}

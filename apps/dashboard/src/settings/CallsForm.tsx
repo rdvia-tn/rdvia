@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useLoadedBusiness } from "../business/BusinessProvider";
 import { Alert, Button, SavedNote, Switch } from "../components/ui";
 
-const SETTING_ROW = "flex flex-col gap-1 rounded-xl border border-ink-100 bg-white px-4 py-3.5";
+const SETTING_ROW = "flex flex-col gap-1 rounded-xl border border-ink-100 bg-surface px-4 py-3.5";
 import { describeError, run, type ShownError } from "../lib/api";
 
 /** WhatsApp calls answered by the assistant, and call recordings (business settings, ADR-0011). */

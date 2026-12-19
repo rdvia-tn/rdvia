@@ -13,7 +13,7 @@ import { confirmFailure, hasPassword } from "./logic";
 export type Shown = ShownError | NonNullable<ReturnType<typeof confirmFailure>>;
 
 /** True when the signed-in account has a password to ask for; otherwise the confirmation goes through Google. */
-export function useNeedsPassword(): boolean {
+function useNeedsPassword(): boolean {
   const { state } = useAuth();
   return state.status === "signedIn" && hasPassword(state.user);
 }
@@ -117,7 +117,7 @@ export function useSecureAction(): {
   return { ask, dialog, busy };
 }
 
-export function ErrorAlert({ error }: { error: Shown | null }) {
+function ErrorAlert({ error }: { error: Shown | null }) {
   const { t } = useTranslation();
   const { state } = useAuth();
   if (!error) return null;

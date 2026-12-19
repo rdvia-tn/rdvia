@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type ReactNode, type SyntheticEve
 import { useTranslation } from "react-i18next";
 import { CheckIcon } from "../components/icons";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { Alert, Button, Logo, TextField, cx } from "../components/ui";
 import { useAuth } from "./AuthProvider";
 import { GoogleButton } from "./GoogleButton";
@@ -142,7 +143,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+    <div className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
       <BrandPanel />
       <div className="flex flex-col px-4 py-5 sm:px-8">
         <div className="flex items-center gap-3">
@@ -150,8 +151,9 @@ export function LoginPage() {
           <a href="/" className="rounded-lg lg:hidden">
             <Logo className="text-2xl" />
           </a>
-          <span className="ms-auto">
+          <span className="ms-auto flex items-center gap-1">
             <LanguageSwitcher />
+            <ThemeToggle />
           </span>
         </div>
         <div className="m-auto w-full max-w-sm py-10 motion-safe:animate-fade-up">
@@ -287,7 +289,7 @@ function BrandPanel() {
             <div className="flex items-center gap-3 border-b border-white/8 bg-night-2 px-4 py-3">
               <span
                 aria-hidden
-                className="grid size-8 place-items-center rounded-full bg-brand text-sm font-semibold [unicode-bidi:isolate]"
+                className="grid size-8 place-items-center rounded-full bg-brand text-sm font-semibold text-on-brand [unicode-bidi:isolate]"
               >
                 R
               </span>
@@ -304,7 +306,9 @@ function BrandPanel() {
                   className={cx(
                     "stagger flex max-w-[85%] flex-wrap items-end gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm",
                     "motion-safe:animate-pop",
-                    line.from === "client" ? "self-start rounded-ss-sm bg-night-3" : "self-end rounded-se-sm bg-brand",
+                    line.from === "client"
+                      ? "self-start rounded-ss-sm bg-night-3"
+                      : "self-end rounded-se-sm bg-brand text-on-brand",
                   )}
                 >
                   <span>{t(line.key)}</span>
@@ -312,7 +316,7 @@ function BrandPanel() {
                     dir="ltr"
                     className={cx(
                       "ms-auto font-mono text-[11px] tabular-nums",
-                      line.from === "client" ? "text-white/65" : "text-white/90",
+                      line.from === "client" ? "text-white/65" : "text-on-brand",
                     )}
                   >
                     {line.time}
@@ -334,12 +338,12 @@ function BrandPanel() {
 function Window({ children }: { children: ReactNode }) {
   return (
     <div className="relative w-full max-w-md justify-self-center motion-safe:animate-rise">
-      <div className="relative overflow-hidden rounded-t-[12rem] rounded-b-3xl bg-linear-to-b from-[#ffe3c9] via-[#fbd8e6] to-brand-200 shadow-lift ring-[10px] ring-white">
+      <div className="relative overflow-hidden rounded-t-[12rem] rounded-b-3xl bg-linear-to-b from-dusk-100 via-dusk-200 to-sea-200 shadow-lift ring-[10px] ring-surface">
         <span
           aria-hidden
-          className="absolute inset-x-0 top-14 mx-auto size-20 rounded-full bg-linear-to-b from-[#fff3df] to-[#ffc9a3]"
+          className="absolute inset-x-0 top-14 mx-auto size-20 rounded-full bg-linear-to-b from-dusk-50 to-dusk-300"
         />
-        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[58%] bg-linear-to-b from-brand-500 to-brand-900" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-[58%] bg-linear-to-b from-sea-500 to-sea-900" />
         <span aria-hidden className="absolute inset-x-0 bottom-[58%] h-px bg-white/50" />
         <div className="relative z-10 px-4 pt-36 pb-4">{children}</div>
       </div>
@@ -363,19 +367,19 @@ function Bougainvillea({ className }: { className?: string }) {
     <svg viewBox="0 0 120 80" aria-hidden focusable="false" className={className}>
       <path
         d="M4 70C30 56 58 30 116 18"
-        className="fill-none stroke-[#5b7d4a]"
+        className="fill-none stroke-leaf-700"
         strokeWidth="2.5"
         strokeLinecap="round"
       />
-      <path d="M58 30c6-10 18-12 22-10-4 8-14 12-22 10Z" className="fill-[#6f9a5a]" />
-      <path d="M26 52c-2-10 6-18 12-18 0 8-6 16-12 18Z" className="fill-[#5b8a4c]" />
-      <path d="M96 22c4-8 14-8 18-6-4 6-12 8-18 6Z" className="fill-[#6f9a5a]" />
+      <path d="M58 30c6-10 18-12 22-10-4 8-14 12-22 10Z" className="fill-leaf-500" />
+      <path d="M26 52c-2-10 6-18 12-18 0 8-6 16-12 18Z" className="fill-leaf-600" />
+      <path d="M96 22c4-8 14-8 18-6-4 6-12 8-18 6Z" className="fill-leaf-500" />
       {flowers.map(([cx, cy, r, tone]) => (
         <g key={`${String(cx)}-${String(cy)}`} className={tone}>
           <circle cx={cx - r * 0.45} cy={cy - r * 0.2} r={r * 0.62} />
           <circle cx={cx + r * 0.45} cy={cy - r * 0.2} r={r * 0.62} />
           <circle cx={cx} cy={cy + r * 0.42} r={r * 0.62} />
-          <circle cx={cx} cy={cy} r={r * 0.16} className="fill-[#fff4d6]" />
+          <circle cx={cx} cy={cy} r={r * 0.16} className="fill-petal" />
         </g>
       ))}
     </svg>
