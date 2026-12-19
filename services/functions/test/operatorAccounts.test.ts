@@ -344,6 +344,16 @@ describe("operator.setPassword", () => {
     expect(await signsInWith(other.email ?? "", "secret123")).toBe(true);
   });
 
+  it("refuses an account without an email address: it could never sign in with a password", async () => {
+    const phoneOnly = await auth.createUser({});
+    await expectError(
+      call(fresh(await superAdmin()), { type: "operator.setPassword", uid: phoneOnly.uid, password: "new-secret-42" }),
+      "failed-precondition",
+      "account_without_email",
+    );
+    expect(await records(phoneOnly.uid)).toEqual([]);
+  });
+
   it("is for super admins only", async () => {
     const b = await setupBusiness();
     const staff = await staffOf(b.businessId);

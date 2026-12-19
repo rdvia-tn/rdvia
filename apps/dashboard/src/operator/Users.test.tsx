@@ -343,6 +343,8 @@ describe("managing an account (ADR-0023)", () => {
     render(<Users businessNames={NAMES} />);
     const lina = await manage("Lina");
     const field = lina.getByLabelText("New password");
+    // Shown as typed, so a typo can be seen before the person is given it.
+    expect(field).toHaveAttribute("type", "text");
     await userEvent.type(field, "short");
     await userEvent.click(lina.getByRole("button", { name: "Set password" }));
     expect(lina.getByText("Use at least 8 characters.")).toBeInTheDocument();
@@ -358,18 +360,17 @@ describe("managing an account (ADR-0023)", () => {
       await lina.findByText("The password of lina@example.test was changed. Give it to them privately."),
     ).toBeInTheDocument();
     expect(run).toHaveBeenCalledWith({ type: "operator.setPassword", uid: "u4", password: "short-and-long" });
-    expect(field).toHaveValue("");
+    // Still there to read out or copy after it is set.
+    expect(field).toHaveValue("short-and-long");
   });
 
-  it("offers only a new password to an account without an email address", async () => {
+  it("offers no password action to an account without an email address", async () => {
     const noEmail = user({ uid: "u6", email: null, name: "Sami", providers: ["phone"], memberships: [] });
     run.mockImplementation(() => Promise.resolve({ users: [noEmail], nextPageToken: null }));
     render(<Users businessNames={NAMES} />);
     const sami = await manage("Sami");
-    expect(
-      sami.getByText("This account has no email address. Set a password below and tell them yourself."),
-    ).toBeInTheDocument();
+    expect(sami.getByText("This account has no email address, so it has no password to reset.")).toBeInTheDocument();
     expect(sami.queryByRole("button", { name: "Send reset link" })).not.toBeInTheDocument();
-    expect(sami.getByLabelText("New password")).toBeInTheDocument();
+    expect(sami.queryByLabelText("New password")).not.toBeInTheDocument();
   });
 });

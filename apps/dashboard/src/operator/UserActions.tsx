@@ -106,8 +106,8 @@ export function UserActions({
     change(
       { title: t("support.manage.setPassword"), message: t("support.manage.setPasswordConfirm", { email }) },
       async () => {
+        // The password stays in the field, so the super admin can read it out or copy it without a typo.
         await run({ type: "operator.setPassword", uid: user.uid, password });
-        setNewPassword("");
       },
       t("support.manage.passwordSet", { email }),
     );
@@ -185,14 +185,18 @@ export function UserActions({
           </Button>
         )}
       </Action>
-      {!user.operator && (
+      {!user.operator && user.email && (
         <form noValidate onSubmit={setPassword} className="flex flex-wrap items-start gap-3">
           <div ref={passwordField} className="min-w-0 flex-1 basis-60">
             <TextField
               label={t("support.manage.newPassword")}
               hint={t("support.manage.newPasswordHint", { min: MIN_PASSWORD_LENGTH })}
-              type="password"
-              autoComplete="new-password"
+              // Shown as typed: it is chosen for someone else, and a typo nobody can see would lock them out.
+              type="text"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              dir="ltr"
               name="new-password"
               readOnly={busy}
               error={passwordError}

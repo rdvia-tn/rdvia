@@ -117,14 +117,16 @@ export async function setPlatformAdmin(
  * A super admin sets a new password on an account (ADR-0023), for someone who lost theirs and cannot read their email.
  * An account made with Google gets a password too, as a second way to sign in. The password goes straight to Firebase
  * Auth: Rdvia never logs or stores it. The account's refresh tokens are revoked, so its other sessions end. Needs a
- * fresh sign-in, and is refused on another super admin, like blocking.
+ * fresh sign-in, and is refused on another super admin, like blocking, and on an account without an email address.
  */
 export async function setPasswordAsOperator(
   ctx: Ctx,
   cmd: Cmd<"operator.setPassword">,
 ): Promise<CommandResults["operator.setPassword"]> {
   requireRecentSignIn(ctx);
-  await targetAccount(ctx, cmd.uid);
+  const user = await targetAccount(ctx, cmd.uid);
+  // Rdvia signs in with email and password or Google: a password without an email could never be used.
+  if (!user.email) throw new DomainError("account_without_email", "This account has no email address");
   await ctx.auth.updateUser(cmd.uid, { password: cmd.password });
   await ctx.auth.revokeRefreshTokens(cmd.uid);
   await operatorAudit(ctx, "account.setPassword", { type: "account", id: cmd.uid });
