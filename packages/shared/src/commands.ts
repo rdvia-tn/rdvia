@@ -210,6 +210,15 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("operator.listUsers"), pageToken: z.string().min(1).max(2000).optional() }).strict(),
   z.object({ type: z.literal("support.open"), ...tenant }).strict(),
   z.object({ type: z.literal("support.close"), ...tenant }).strict(),
+
+  /**
+   * Super admins manage any account (ADR-0023, PLATFORM_ADMIN_COMMANDS), never their own and never another super
+   * admin's (remove that role first): delete it (refused while it owns a business), block or unblock its sign-in, and
+   * give or take away the super admin role. Each change is written to `operatorAudit`.
+   */
+  z.object({ type: z.literal("operator.deleteAccount"), uid: idSchema }).strict(),
+  z.object({ type: z.literal("operator.setAccountDisabled"), uid: idSchema, disabled: z.boolean() }).strict(),
+  z.object({ type: z.literal("operator.setPlatformAdmin"), uid: idSchema, admin: z.boolean() }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -252,20 +261,17 @@ export const PLATFORM_ADMIN_COMMANDS: ReadonlySet<CommandType> = new Set<Command
   "operator.listUsers",
   "support.open",
   "support.close",
+  "operator.deleteAccount",
+  "operator.setAccountDisabled",
+  "operator.setPlatformAdmin",
 ]);
 
 /**
- * Commands a Rdvia operator cannot run in a business opened with support access (ADR-0022). Closing a business or
- * handing it to someone else stays with its owner, and notification preferences belong to a member. Inviting stays
- * with the owner too: the operator would get the link and could join the team with it, keeping access after the
- * hour and after losing the operator role.
+ * Commands a Rdvia operator cannot run in a business opened with support access (ADR-0022): notification preferences
+ * belong to a member. Everything the owner does, deleting the business, handing it over and inviting included, is
+ * open to super admins (ADR-0023).
  */
-export const SUPPORT_BLOCKED_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
-  "business.transferOwnership",
-  "business.delete",
-  "invitation.create",
-  "member.setNotifications",
-]);
+export const SUPPORT_BLOCKED_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>(["member.setNotifications"]);
 
 /** A business in the operators' list (ADR-0022). The owner's email comes from Firebase Auth. */
 export interface OperatorBusinessView {
@@ -396,6 +402,9 @@ export interface CommandResults {
   /** `expiresAt` (ISO): when the access ends unless it is opened again. */
   "support.open": { ok: true; expiresAt: string };
   "support.close": { ok: true };
+  "operator.deleteAccount": { ok: true; businessesLeft: number };
+  "operator.setAccountDisabled": { ok: true; disabled: boolean };
+  "operator.setPlatformAdmin": { ok: true; admin: boolean };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
@@ -432,5 +441,11 @@ export const DOMAIN_ERROR_CODES = [
   "no_subscription",
   /** A new account creates a business only after a Rdvia operator approves it (ADR-0019). */
   "account_not_approved",
+  /** A super admin acting on their own account from the users list (ADR-0023). */
+  "own_account",
+  /** The account is a super admin: take that role away first (ADR-0023). */
+  "super_admin_account",
+  /** The account to delete still owns a business (ADR-0023). */
+  "account_owns_business",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

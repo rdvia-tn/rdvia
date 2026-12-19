@@ -147,6 +147,11 @@ service cloud.firestore {
     match /platformAdmins/{id} {
       allow read, write: if false;
     }
+    // What super admins did outside a business (ADR-0023): deleted, blocked or unblocked accounts, super admin
+    // role changes, deleted businesses. Ids only; written by the `api` function, read in the console only.
+    match /operatorAudit/{id} {
+      allow read, write: if false;
+    }
     // Approval of new accounts (ADR-0019): each user reads their own request, to see when it is approved. Only the
     // `api` function writes, so nobody approves themselves; operators list requests through it.
     match /accountRequests/{uid} {

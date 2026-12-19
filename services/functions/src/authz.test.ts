@@ -26,10 +26,12 @@ describe("canRunWithSupport", () => {
     expect(canRunWithSupport("member.remove")).toBe(true);
     expect(canRunWithSupport("client.export")).toBe(true);
   });
-  it("keeps closing, handing over and inviting to the business with its owner", () => {
-    expect(canRunWithSupport("business.delete")).toBe(false);
-    expect(canRunWithSupport("business.transferOwnership")).toBe(false);
-    expect(canRunWithSupport("invitation.create")).toBe(false);
+  it("lets a super admin close, hand over and invite to the business too (ADR-0023)", () => {
+    expect(canRunWithSupport("business.delete")).toBe(true);
+    expect(canRunWithSupport("business.transferOwnership")).toBe(true);
+    expect(canRunWithSupport("invitation.create")).toBe(true);
+  });
+  it("leaves a member's own notification preferences to them", () => {
     expect(canRunWithSupport("member.setNotifications")).toBe(false);
   });
 });

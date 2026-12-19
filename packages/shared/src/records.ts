@@ -52,6 +52,7 @@ import type {
  *   rateLimits/{uid}_{bucket}_{windowStartSec}                  (server only: api rate-limit counters)
  *   platformAdmins/{uid}                                        (server only: Rdvia operators, ADR-0015)
  *   accountRequests/{uid}                                       (server writes, the user reads their own: approval, ADR-0019)
+ *   operatorAudit/{entryId}                                     (server only: super admins' account actions, ADR-0023)
  *   waitlist/{e164}                                             (landing page, create only)
  */
 export const COLLECTIONS = {
@@ -87,6 +88,7 @@ export const COLLECTIONS = {
   supportAccess: "supportAccess",
   platformAdmins: "platformAdmins",
   accountRequests: "accountRequests",
+  operatorAudit: "operatorAudit",
   waitlist: "waitlist",
 } as const;
 
@@ -165,7 +167,10 @@ export interface InvoiceCheckout<T> {
   expiresAt: T;
 }
 
-/** A Rdvia operator allowed to run the operator commands. Granted with infra/scripts/platform-admin.mjs. */
+/**
+ * A Rdvia operator (super admin) allowed to run the operator commands. Granted with infra/scripts/platform-admin.mjs
+ * or by another super admin (`operator.setPlatformAdmin`, ADR-0023).
+ */
 export interface PlatformAdminRecord<T> {
   email: string | null;
   createdAt: T;
@@ -179,6 +184,27 @@ export interface PlatformAdminRecord<T> {
  */
 export interface SupportAccessRecord<T> {
   openedAt: T;
+  expireAt: T;
+}
+
+/**
+ * `operatorAudit/{entryId}`: what a super admin did outside a business (ADR-0023): deleting, blocking or unblocking an
+ * account, giving or taking away the super admin role, and deleting a business (whose own audit log goes with it).
+ * Ids only, no personal data. Written only by the `api` function, read by no client; deleted after
+ * AUDIT_RETENTION_DAYS (TTL).
+ */
+export interface OperatorAuditRecord<T> {
+  actor: { type: "operator"; uid: string };
+  action:
+    | "account.delete"
+    | "account.disable"
+    | "account.enable"
+    | "platformAdmin.grant"
+    | "platformAdmin.revoke"
+    | "business.delete";
+  target: { type: "account" | "business"; id: string };
+  correlationId: string;
+  at: T;
   expireAt: T;
 }
 
