@@ -24,6 +24,7 @@ export const en = {
     team: "Users",
     services: "Services",
     staff: "Staff",
+    business: "Business details",
     hours: "Opening hours",
     reminders: "Reminders & deposits",
     calls: "Calls",
@@ -216,6 +217,10 @@ export const en = {
     hoursIntro: "Set your weekly opening hours. Clients can only book inside them.",
     finish: "Finish setup",
     needServiceAndStaff: "Add at least one active service and one active staff member who offers it.",
+  },
+  businessPage: {
+    title: "Business details",
+    intro: "The name, type, main language and phone clients see. Changes apply right away.",
   },
   business: {
     name: "Business name",
@@ -633,6 +638,8 @@ export const en = {
       settingUp: "Setting up",
       noPlan: "No plan",
       open: "Open",
+      edit: "Edit",
+      editHint: "Change this business's details without opening it. The change is recorded in its history.",
       billing: "Billing",
       openConfirm: "Open {{name}}? You will see its agenda, clients and messages for one hour. This is recorded.",
       truncated: "Only the {{count}} most recent businesses are shown.",

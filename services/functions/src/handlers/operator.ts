@@ -55,6 +55,8 @@ export async function listBusinesses(ctx: Ctx): Promise<CommandResults["operator
         businessId: ref.id,
         name: b.name,
         type: b.type,
+        defaultLanguage: b.defaultLanguage,
+        phone: b.phone,
         onboarded: b.onboarded,
         createdAt: iso(b.createdAt.toMillis()),
         owner: { uid: b.ownerUid, email: emails.get(b.ownerUid) ?? null },

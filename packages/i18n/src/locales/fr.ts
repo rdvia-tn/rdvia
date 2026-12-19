@@ -24,6 +24,7 @@ export const fr: Messages<typeof en> = {
     team: "Utilisateurs",
     services: "Prestations",
     staff: "Équipe",
+    business: "Entreprise",
     hours: "Horaires",
     reminders: "Rappels et acomptes",
     calls: "Appels",
@@ -224,6 +225,11 @@ export const fr: Messages<typeof en> = {
     hoursIntro: "Définissez vos horaires d'ouverture. Les clients ne peuvent réserver que pendant ces horaires.",
     finish: "Terminer la configuration",
     needServiceAndStaff: "Ajoutez au moins une prestation active et un membre de l'équipe actif qui la propose.",
+  },
+  businessPage: {
+    title: "Entreprise",
+    intro:
+      "Le nom, le type, la langue principale et le téléphone que voient les clients. Les changements s'appliquent tout de suite.",
   },
   business: {
     name: "Nom de l'établissement",
@@ -650,6 +656,9 @@ export const fr: Messages<typeof en> = {
       settingUp: "En cours de configuration",
       noPlan: "Sans formule",
       open: "Ouvrir",
+      edit: "Modifier",
+      editHint:
+        "Modifiez les informations de cette entreprise sans l'ouvrir. Le changement est enregistré dans son historique.",
       billing: "Facturation",
       openConfirm:
         "Ouvrir {{name}} ? Vous verrez son agenda, ses clients et ses messages pendant une heure. Cette ouverture est enregistrée.",
@@ -906,7 +915,7 @@ export const fr: Messages<typeof en> = {
       allClear: "Rien ne vous attend pour l'instant.",
     },
     settings: {
-      business: "Établissement",
+      business: "Entreprise",
       language: "Langue",
       notifications: "Notifications",
       attention: "Conversations à traiter par l'équipe",

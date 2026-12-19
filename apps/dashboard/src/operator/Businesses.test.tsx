@@ -4,11 +4,17 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Businesses } from "./Businesses";
 
+const { run } = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock("../lib/firebase", () => ({ services: () => ({}) }));
+vi.mock("../lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), run }));
+
 // Operators see every business and open one (ADR-0022).
 const SALON: OperatorBusinessView = {
   businessId: "b1",
   name: "Salon Yasmine",
   type: "salon",
+  defaultLanguage: "fr",
+  phone: "+21620123456",
   onboarded: true,
   createdAt: "2026-12-01T09:00:00.000Z",
   owner: { uid: "u1", email: "yasmine@example.test" },
@@ -27,7 +33,7 @@ const GARAGE: OperatorBusinessView = {
 };
 
 function show(over: Partial<Parameters<typeof Businesses>[0]> = {}) {
-  const handlers = { onRefresh: vi.fn(), onOpen: vi.fn(), onBilling: vi.fn() };
+  const handlers = { onRefresh: vi.fn(), onOpen: vi.fn(), onBilling: vi.fn(), onChanged: vi.fn() };
   render(
     <Businesses businesses={[SALON, GARAGE]} truncated={false} error={null} busy={false} {...handlers} {...over} />,
   );
@@ -73,6 +79,7 @@ describe("Businesses", () => {
         onRefresh={vi.fn()}
         onOpen={vi.fn()}
         onBilling={vi.fn()}
+        onChanged={vi.fn()}
       />,
     );
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
@@ -88,5 +95,50 @@ describe("Businesses", () => {
   it("shows why the list could not load", () => {
     show({ businesses: null, error: { key: "errors.permission", ref: "ref-1" } });
     expect(screen.getByRole("alert")).toHaveTextContent("ref-1");
+  });
+
+  it("edits a business's details without opening it, and closes back on the Edit button", async () => {
+    run.mockReset().mockResolvedValue({ ok: true });
+    const handlers = show();
+    const salon = row("Salon Yasmine");
+    const edit = salon.getByRole("button", { name: "Edit" });
+    await userEvent.click(edit);
+    expect(edit).toHaveAttribute("aria-expanded", "true");
+    const name = salon.getByLabelText("Business name");
+    expect(name).toHaveValue("Salon Yasmine");
+    expect(salon.getByLabelText(/Business phone/)).toHaveValue("+21620123456");
+
+    await userEvent.clear(name);
+    await userEvent.type(name, "Salon Yasmine Lac 2");
+    await userEvent.selectOptions(salon.getByLabelText("Main language with clients"), "ar");
+    await userEvent.click(salon.getByRole("button", { name: "Save" }));
+
+    expect(run).toHaveBeenCalledWith({
+      type: "operator.updateBusiness",
+      businessId: "b1",
+      profile: { name: "Salon Yasmine Lac 2", type: "salon", defaultLanguage: "ar", phone: "+21620123456" },
+    });
+    expect(handlers.onChanged).toHaveBeenCalledWith({ ...SALON, name: "Salon Yasmine Lac 2", defaultLanguage: "ar" });
+    expect(await salon.findByText("Saved")).toBeInTheDocument();
+
+    await userEvent.click(salon.getByRole("button", { name: "Close" }));
+    expect(screen.queryByLabelText("Business name")).not.toBeInTheDocument();
+    expect(edit).toHaveFocus();
+  });
+
+  it("checks the fields before sending and shows what the server refused", async () => {
+    run.mockReset().mockRejectedValue(new Error("down"));
+    show();
+    const garage = row("Garage Central");
+    await userEvent.click(garage.getByRole("button", { name: "Edit" }));
+    await userEvent.clear(garage.getByLabelText("Business name"));
+    await userEvent.click(garage.getByRole("button", { name: "Save" }));
+    expect(run).not.toHaveBeenCalled();
+    expect(garage.getByLabelText("Business name")).toHaveAttribute("aria-invalid", "true");
+
+    await userEvent.type(garage.getByLabelText("Business name"), "Garage Central");
+    await userEvent.click(garage.getByRole("button", { name: "Save" }));
+    expect(await garage.findByRole("alert")).toBeInTheDocument();
+    expect(garage.queryByText("Saved")).not.toBeInTheDocument();
   });
 });

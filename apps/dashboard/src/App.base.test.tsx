@@ -36,6 +36,7 @@ vi.mock("./home/notifications", () => ({
 vi.mock("./billing/BillingPage", () => ({ BillingPage: page("billing page") }));
 vi.mock("./billing/OperatorPage", () => ({ OperatorPage: page("operator page") }));
 vi.mock("./settings/pages", () => ({
+  BusinessPage: page("business page"),
   ServicesPage: page("services page"),
   StaffPage: page("staff page"),
   HoursPage: page("hours page"),

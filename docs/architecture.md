@@ -329,12 +329,13 @@ When suspended, the AI doesn't reply: messages are flagged `ai_paused` and calls
 
 Rdvia operators see every business and account on the `/operator` page, and can open a business for an hour to help its team.
 
-| Command                   | Who      | Effect                                                                                         |
-| ------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
-| `operator.listBusinesses` | operator | every business (at most 200): name, owner's email, members, plan and billing status            |
-| `operator.listUsers`      | operator | accounts from Firebase Auth, 100 per page, with the businesses they belong to                  |
-| `support.open`            | operator | `supportAccess/{uid}` for 60 minutes, audit entry `support.open`; opening again starts it over |
-| `support.close`           | operator | deletes it, audit entry `support.close`                                                        |
+| Command                   | Who      | Effect                                                                                                     |
+| ------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `operator.listBusinesses` | operator | every business (at most 200): name, type, language, phone, owner's email, members, plan and billing status |
+| `operator.updateBusiness` | operator | the business's name, type, main language and phone, without opening it; audit entry `business.update`      |
+| `operator.listUsers`      | operator | accounts from Firebase Auth, 100 per page, with the businesses they belong to                              |
+| `support.open`            | operator | `supportAccess/{uid}` for 60 minutes, audit entry `support.open`; opening again starts it over             |
+| `support.close`           | operator | deletes it, audit entry `support.close`                                                                    |
 
 Super admins also manage accounts (ADR-0023): `operator.deleteAccount` (fresh sign-in; refused while the account owns a business), `operator.setAccountDisabled` (block or unblock; blocking revokes refresh tokens) and `operator.setPlatformAdmin` (the `platformAdmins` document and `pa` claim). Never on their own account, never blocking or deleting another super admin. Each of these, and a business deleted by a super admin, is recorded in the server-only `operatorAudit` collection (ids only, 12 months).
 

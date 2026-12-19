@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useLoadedBusiness } from "../business/BusinessProvider";
+import { BusinessProfileForm } from "../business/BusinessProfileForm";
 import { CalendarIcon } from "../components/icons";
-import { Card, CardHeader, PageHeader } from "../components/ui";
+import { Card, CardHeader, PageHeader, SavedNote } from "../components/ui";
+import { run } from "../lib/api";
 import { CallsForm } from "./CallsForm";
 import { ExceptionsEditor } from "./ExceptionsEditor";
 import { HoursForm } from "./HoursForm";
@@ -16,6 +19,38 @@ function Page({ title, intro, children }: { title: string; intro?: string; child
       <PageHeader title={title} description={intro} />
       {children}
     </div>
+  );
+}
+
+/** The business's details (name, type, main language, phone), changed by its owner, or a super admin in it. */
+export function BusinessPage() {
+  const { t } = useTranslation();
+  const { businessId, business } = useLoadedBusiness();
+  const [saved, setSaved] = useState(false);
+  return (
+    <Page title={t("businessPage.title")} intro={t("businessPage.intro")}>
+      <Card>
+        <BusinessProfileForm
+          key={businessId}
+          initial={{
+            name: business.name,
+            type: business.type,
+            defaultLanguage: business.defaultLanguage,
+            phone: business.phone,
+          }}
+          submitLabel={t("common.save")}
+          onSubmit={async (profile) => {
+            setSaved(false);
+            await run({ type: "business.update", businessId, profile });
+            setSaved(true);
+          }}
+          onChange={() => {
+            setSaved(false);
+          }}
+          footer={saved && <SavedNote>{t("common.saved")}</SavedNote>}
+        />
+      </Card>
+    </Page>
   );
 }
 

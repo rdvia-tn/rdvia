@@ -1,11 +1,13 @@
 import { formatLocale } from "@rdvia/i18n";
 import { DEFAULT_TIMEZONE, type OperatorBusinessView, type SubscriptionStatus } from "@rdvia/shared";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "../billing/logic";
+import { BusinessProfileForm } from "../business/BusinessProfileForm";
 import { RefreshIcon, StoreIcon } from "../components/icons";
-import { Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, Spinner } from "../components/ui";
+import { Alert, Avatar, Badge, Button, Card, CardHeader, EmptyState, SavedNote, Spinner } from "../components/ui";
 import { currentLanguage } from "../i18n";
-import type { ShownError } from "../lib/api";
+import { run, type ShownError } from "../lib/api";
 
 const STATUS_TONE = {
   trialing: "info",
@@ -16,7 +18,8 @@ const STATUS_TONE = {
 
 /**
  * Operators: every business, newest first (ADR-0022). "Open" starts support access (the operator then works in the
- * business like its owner, for an hour); "Billing" shows its plan and invoices further down the page.
+ * business like its owner, for an hour); "Billing" shows its plan and invoices further down the page. "Edit" changes
+ * its details (name, type, main language, phone) without opening it (ADR-0023), recorded in its audit log.
  */
 export function Businesses({
   businesses,
@@ -26,6 +29,7 @@ export function Businesses({
   onRefresh,
   onOpen,
   onBilling,
+  onChanged,
 }: {
   /** Null while the list loads. */
   businesses: OperatorBusinessView[] | null;
@@ -35,8 +39,19 @@ export function Businesses({
   onRefresh: () => void;
   onOpen: (business: OperatorBusinessView) => void;
   onBilling: (business: OperatorBusinessView) => void;
+  /** A business whose details were just changed. */
+  onChanged: (business: OperatorBusinessView) => void;
 }) {
   const { t } = useTranslation();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  const close = (businessId: string) => {
+    setEditing(null);
+    setSaved(false);
+    // Back to the button that opened the panel (WCAG 2.4.3).
+    editButtons.current.get(businessId)?.focus();
+  };
   const locale = formatLocale(currentLanguage());
   const date = (iso: string) => formatDate(Date.parse(iso), DEFAULT_TIMEZONE, locale);
 
@@ -96,6 +111,25 @@ export function Businesses({
               </div>
               <div className="flex gap-2">
                 <Button
+                  ref={(el) => {
+                    if (el) editButtons.current.set(b.businessId, el);
+                    else editButtons.current.delete(b.businessId);
+                  }}
+                  size="sm"
+                  disabled={busy}
+                  aria-expanded={editing === b.businessId}
+                  aria-controls={`edit-${b.businessId}`}
+                  onClick={() => {
+                    if (editing === b.businessId) close(b.businessId);
+                    else {
+                      setSaved(false);
+                      setEditing(b.businessId);
+                    }
+                  }}
+                >
+                  {t("support.businesses.edit")}
+                </Button>
+                <Button
                   variant="primary"
                   size="sm"
                   disabled={busy}
@@ -115,6 +149,39 @@ export function Businesses({
                   {t("support.businesses.billing")}
                 </Button>
               </div>
+              {editing === b.businessId && (
+                <div
+                  id={`edit-${b.businessId}`}
+                  className="basis-full rounded-xl border border-ink-200 bg-ink-50/60 p-4 motion-safe:animate-fade-up"
+                >
+                  <p className="mb-4 text-sm text-ink-500">{t("support.businesses.editHint")}</p>
+                  <BusinessProfileForm
+                    initial={{ name: b.name, type: b.type, defaultLanguage: b.defaultLanguage, phone: b.phone }}
+                    submitLabel={t("common.save")}
+                    onSubmit={async (profile) => {
+                      setSaved(false);
+                      await run({ type: "operator.updateBusiness", businessId: b.businessId, profile });
+                      onChanged({ ...b, ...profile, phone: profile.phone ?? null });
+                      setSaved(true);
+                    }}
+                    onChange={() => {
+                      setSaved(false);
+                    }}
+                    footer={
+                      <>
+                        <Button
+                          onClick={() => {
+                            close(b.businessId);
+                          }}
+                        >
+                          {t("common.close")}
+                        </Button>
+                        {saved && <SavedNote>{t("common.saved")}</SavedNote>}
+                      </>
+                    }
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

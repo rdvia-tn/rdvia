@@ -21,7 +21,7 @@ import {
   type SubscriptionStatus,
 } from "./billing.js";
 import { notificationPrefsSchema, PUSH_PLATFORMS, pushLanguageSchema, pushTokenSchema } from "./push.js";
-import type { BusinessType, Role } from "./constants.js";
+import type { BusinessType, Language, Role } from "./constants.js";
 import type { AccountRequestStatus } from "./records.js";
 
 const emailSchema = z
@@ -219,6 +219,11 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("operator.deleteAccount"), uid: idSchema }).strict(),
   z.object({ type: z.literal("operator.setAccountDisabled"), uid: idSchema, disabled: z.boolean() }).strict(),
   z.object({ type: z.literal("operator.setPlatformAdmin"), uid: idSchema, admin: z.boolean() }).strict(),
+  /**
+   * A super admin changes a business's details (name, type, main language, phone) from the businesses list, without
+   * opening it (ADR-0023). Recorded in the business's audit log as `business.update` by an operator.
+   */
+  z.object({ type: z.literal("operator.updateBusiness"), ...tenant, profile: businessProfileSchema }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -264,6 +269,7 @@ export const PLATFORM_ADMIN_COMMANDS: ReadonlySet<CommandType> = new Set<Command
   "operator.deleteAccount",
   "operator.setAccountDisabled",
   "operator.setPlatformAdmin",
+  "operator.updateBusiness",
 ]);
 
 /**
@@ -278,6 +284,10 @@ export interface OperatorBusinessView {
   businessId: string;
   name: string;
   type: BusinessType;
+  /** The language the assistant uses with clients first. */
+  defaultLanguage: Language;
+  /** The business's own phone (E.164), not a person's. */
+  phone: string | null;
   onboarded: boolean;
   createdAt: string;
   owner: { uid: string; email: string | null };
@@ -405,6 +415,7 @@ export interface CommandResults {
   "operator.deleteAccount": { ok: true; businessesLeft: number };
   "operator.setAccountDisabled": { ok: true; disabled: boolean };
   "operator.setPlatformAdmin": { ok: true; admin: boolean };
+  "operator.updateBusiness": { ok: true };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */

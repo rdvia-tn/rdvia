@@ -224,11 +224,24 @@ describe("super admin account commands (ADR-0023)", () => {
     expect(commandSchema.safeParse({ type: "operator.setPlatformAdmin", uid: "u1", admin: false }).success).toBe(true);
     expect(commandSchema.safeParse({ type: "operator.setPlatformAdmin", uid: "u1", admin: "yes" }).success).toBe(false);
   });
+  it("change a business's details with the owner's profile rules", () => {
+    const profile = { name: "Salon Yasmine", type: "salon", defaultLanguage: "fr" };
+    expect(commandSchema.safeParse({ type: "operator.updateBusiness", businessId: "b1", profile }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "operator.updateBusiness", profile }).success).toBe(false);
+    expect(
+      commandSchema.safeParse({ type: "operator.updateBusiness", businessId: "b1", profile: { ...profile, name: "" } })
+        .success,
+    ).toBe(false);
+    expect(
+      commandSchema.safeParse({ type: "operator.updateBusiness", businessId: "b1", profile, ownerUid: "u1" }).success,
+    ).toBe(false);
+  });
   it("are operator commands", () => {
     for (const type of [
       "operator.deleteAccount",
       "operator.setAccountDisabled",
       "operator.setPlatformAdmin",
+      "operator.updateBusiness",
     ] as const) {
       expect(PLATFORM_ADMIN_COMMANDS.has(type)).toBe(true);
     }
