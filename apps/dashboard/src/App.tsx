@@ -9,6 +9,7 @@ import { BillingPage } from "./billing/BillingPage";
 import { OperatorPage } from "./billing/OperatorPage";
 import { LoginPage } from "./auth/LoginPage";
 import { BusinessProvider, useBusiness } from "./business/BusinessProvider";
+import { ClientsPage } from "./clients/ClientsPage";
 import { OutsideHeader } from "./components/OutsideHeader";
 import { SignOutIcon } from "./components/icons";
 import { Alert, Button, Card, Logo, Spinner } from "./components/ui";
@@ -156,6 +157,7 @@ function AppRoutes() {
             <Route path="/reminders" element={<RemindersPage />} />
             <Route path="/calls" element={<CallsPage />} />
             <Route path="/team" element={<TeamPage />} />
+            <Route path="/clients" element={<ClientsPage />} />
             <Route path="/billing" element={<BillingPage />} />
           </>
         )}

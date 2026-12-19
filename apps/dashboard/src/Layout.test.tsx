@@ -61,6 +61,7 @@ describe("Layout", () => {
       "Reminders & deposits",
       "Calls",
       "Users",
+      "Clients",
       "Plan & billing",
       "Profile",
       "Account",

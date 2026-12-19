@@ -600,18 +600,47 @@ export function Logo({ tone = "light", className }: { tone?: "light" | "dark"; c
 /* -------------------------------------------------------------------- Modal */
 
 /** Modal dialog on the native <dialog> element (focus trap, Escape and backdrop handled by the browser). */
-export function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Modal({
+  title,
+  onClose,
+  describedBy,
+  locked = false,
+  children,
+}: {
+  title: ReactNode;
+  onClose: () => void;
+  /** Id of the element that says what the dialog is about: read out with the title when it opens. */
+  describedBy?: string;
+  /** True while an action runs: Escape and the close button do nothing, so the dialog cannot vanish mid-request. */
+  locked?: boolean;
+  children: ReactNode;
+}) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
+    // The button that opened the dialog: when the dialog goes away (Cancel, Confirm, ✕ or Escape all unmount it),
+    // focus goes back there instead of falling to the page body (WCAG 2.4.3). If that button is gone too (its row was
+    // deleted, say), the page decides where focus goes.
+    const opener = document.activeElement;
     if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
   }, []);
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
+      onCancel={
+        locked
+          ? (e) => {
+              e.preventDefault();
+            }
+          : undefined
+      }
       onClose={onClose}
       className={cx(
         "m-auto w-[min(36rem,calc(100%-2rem))] rounded-xl bg-white p-0 text-ink-900 shadow-pop",
@@ -623,7 +652,7 @@ export function Modal({ title, onClose, children }: { title: ReactNode; onClose:
         <h2 id={titleId} className="text-base">
           {title}
         </h2>
-        <IconButton onClick={onClose} aria-label={t("common.close")} className="-me-1.5">
+        <IconButton onClick={onClose} disabled={locked} aria-label={t("common.close")} className="-me-1.5">
           <CloseIcon className="size-4.5" />
         </IconButton>
       </div>

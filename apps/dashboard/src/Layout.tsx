@@ -9,6 +9,7 @@ import {
   CalendarIcon,
   CardIcon,
   ChatIcon,
+  ClientsIcon,
   ChevronRightIcon,
   ClockIcon,
   CloseIcon,
@@ -39,6 +40,7 @@ interface MenuLink {
     | "nav.reminders"
     | "nav.calls"
     | "nav.team"
+    | "nav.clients"
     | "nav.billing"
     | "nav.account"
     | "nav.profile"
@@ -70,6 +72,7 @@ const GROUPS: readonly { key: "shell.daily" | "shell.setup" | "shell.business" |
       key: "shell.business",
       links: [
         { to: "/team", key: "nav.team", icon: TeamIcon },
+        { to: "/clients", key: "nav.clients", icon: ClientsIcon },
         { to: "/billing", key: "nav.billing", icon: CardIcon },
         { to: "/profile", key: "nav.profile", icon: UserIcon },
         { to: "/account", key: "nav.account", icon: LockIcon },

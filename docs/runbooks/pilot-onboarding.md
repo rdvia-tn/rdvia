@@ -87,7 +87,7 @@ From a phone that isn't the business's:
 1. Send "Bonjour, je voudrais un rendez-vous". The assistant answers and offers slots. Book one.
 2. The booking appears in the dashboard agenda, and a push reaches the owner if push is on.
 3. Ask for a person ("je veux parler à quelqu'un"). The conversation is flagged in the inbox. Answer it from the dashboard.
-4. Cancel the test booking, or delete the test client in the dashboard.
+4. Cancel the test booking, or delete the test client in the dashboard (Clients → Delete).
 5. In Logs Explorer, check that the requests carry a `correlationId` and that no phone number or message text appears.
 
 ## 8. Go live on prod (ask first)
@@ -119,5 +119,5 @@ Repeat steps 3–7 on prod, using the prod WABA, project and dashboard. Tell the
 
 - **The business leaves.** The owner deletes the business from the dashboard (Account → Delete the business). This deletes its Firestore data, recordings and number routing, and signs every member out. Then remove the number from the WABA in WhatsApp Manager, or give the business back control of it as Meta's docs describe.
 - **A member leaves.** They delete their own account under Account, or in the mobile app's settings. An owner first transfers the business to another member, or deletes it.
-- **A client asks for their data.** The business exports or deletes the client from the dashboard (`client.delete`).
+- **A client asks for their data.** The owner opens **Clients** in the dashboard (owner only, staff do not see it), finds the client by name or phone, then uses **Export data** (downloads a JSON file with the client, appointments, conversations, payments and calls: send it to the client through a safe channel) or **Delete** (confirm dialog; `client.export` / `client.delete`). Say that backups keep deleted data until they expire.
 - Backups and point-in-time recovery keep deleted data until they expire (`infra/terraform`, [restore runbook](restore.md)). Say so when you answer a deletion request.

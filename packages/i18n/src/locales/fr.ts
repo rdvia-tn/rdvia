@@ -21,6 +21,7 @@ export const fr: Messages<typeof en> = {
     account: "Compte",
     profile: "Profil",
     team: "Utilisateurs",
+    clients: "Clients",
     services: "Prestations",
     staff: "Équipe",
     hours: "Horaires",
@@ -452,6 +453,38 @@ export const fr: Messages<typeof en> = {
     expires: "Expire le {{date}}",
     anyEmail: "Toute personne ayant le lien",
     revoke: "Révoquer",
+  },
+  clients: {
+    title: "Clients",
+    intro:
+      "Répondez à la demande d'un client sur ses données. Exportez tout ce qui est enregistré sur un client, ou supprimez-le. Réservé au propriétaire.",
+    searchLabel: "Rechercher par nom ou téléphone",
+    emptyTitle: "Aucun client pour l'instant",
+    empty: "Un client est ajouté dès sa première réservation.",
+    noResults: "Aucun client ne correspond à cette recherche.",
+    loadError: "Impossible de charger les clients. Rechargez la page ou réessayez dans quelques minutes.",
+    showMore: "Afficher plus de clients",
+    loadingMore: "Chargement…",
+    partialSearch:
+      "La recherche ne porte que sur les {{count}} clients affichés. Affichez-en plus pour chercher plus loin.",
+    phone: "Téléphone",
+    noName: "Sans nom",
+    export: "Exporter les données",
+    exporting: "Export en cours…",
+    exportDone: "Le fichier a été enregistré dans vos téléchargements. Envoyez-le au client qui l'a demandé.",
+    delete: "Supprimer",
+    deleteTitle: "Supprimer ce client ?",
+    deleteIntro:
+      "Supprime <name>{{name}}</name> (<phone>{{phone}}</phone>), ses conversations et messages, ses enregistrements d'appels et ses rappels. Ses rendez-vous et paiements restent comme historique anonyme. Cette action est irréversible.",
+    deleteUpcoming:
+      "Ce client a encore des rendez-vous à venir. Après la suppression, ils restent dans l'agenda sans nom. Annulez-les ou déplacez-les d'abord si besoin.",
+    deleteBackupNote: "Nos sauvegardes conservent ces données jusqu'à leur expiration automatique.",
+    deleteConfirm: "Supprimer le client",
+    deleting: "Suppression…",
+    deleted:
+      "Client supprimé. Rendez-vous rendus anonymes : {{appointments}}. Conversations supprimées : {{conversations}}.",
+    recordingUnavailable:
+      "Les enregistrements d'appels n'ont pas pu être supprimés, donc rien n'a été supprimé. Réessayez plus tard.",
   },
   account: {
     title: "Compte",

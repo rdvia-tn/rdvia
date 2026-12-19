@@ -84,6 +84,15 @@ export const TeamIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** An address book: the clients of the business (their data, export and deletion). */
+export const ClientsIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="5" y="3" width="14" height="18" rx="3" />
+    <circle cx="12" cy="10" r="2.5" />
+    <path d="M7.5 17c.7-2 2.4-3 4.5-3s3.8 1 4.5 3" />
+  </Svg>
+);
+
 export const CardIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="2.5" y="5" width="19" height="14" rx="3" />
