@@ -8,6 +8,7 @@ export * from "./reminders.js";
 export * from "./payments.js";
 export * from "./voice.js";
 export * from "./push.js";
+export * from "./notifications.js";
 export * from "./billing.js";
 export * from "./records.js";
 export * from "./commands.js";

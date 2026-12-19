@@ -13,7 +13,7 @@ import {
   type ReasonCategory,
 } from "@rdvia/shared";
 import { checkBooking, getAvailableSlots, localDate, lockIds } from "@rdvia/scheduling";
-import { audit } from "../audit.js";
+import { appointmentDetails, audit } from "../audit.js";
 import type { DomainCtx } from "../deps.js";
 import { DomainError } from "../errors.js";
 import { paths, type TenantPaths } from "../paths.js";
@@ -146,7 +146,14 @@ export async function book(ctx: DomainCtx, businessId: string, input: BookInput)
     for (const id of locks) {
       tx.create(p.slotLocks.doc(id), { appointmentId: appointmentRef.id, staffId: input.staffId, createdAt: now });
     }
-    audit(ctx, p, tx, "appointment.create", { type: "appointment", id: appointmentRef.id });
+    audit(
+      ctx,
+      p,
+      tx,
+      "appointment.create",
+      { type: "appointment", id: appointmentRef.id },
+      appointmentDetails(appointment),
+    );
     return clientRef.id;
   });
 
@@ -245,7 +252,7 @@ export async function changeStatus(
       updatedAt: now,
     });
     if (counter && clientExists) tx.update(clientRef, { [counter]: FieldValue.increment(1), updatedAt: now });
-    audit(ctx, p, tx, `appointment.${status}`, { type: "appointment", id: appointmentId });
+    audit(ctx, p, tx, `appointment.${status}`, { type: "appointment", id: appointmentId }, appointmentDetails(appt));
   });
   if (!isActive(status)) await cancelReminders(ctx, businessId, appointmentId);
 }
@@ -305,7 +312,14 @@ export async function reschedule(
       lockIds: next,
       updatedAt: now,
     });
-    audit(ctx, p, tx, "appointment.reschedule", { type: "appointment", id: ref.id });
+    audit(
+      ctx,
+      p,
+      tx,
+      "appointment.reschedule",
+      { type: "appointment", id: ref.id },
+      appointmentDetails({ ...appt, staffId, startAt: Timestamp.fromMillis(check.start) }),
+    );
   });
   await scheduleRemindersSafely(
     ctx,

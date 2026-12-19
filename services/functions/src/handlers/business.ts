@@ -9,7 +9,7 @@ import {
   type MemberRecord,
   type WeeklyHours,
 } from "@rdvia/shared";
-import { audit } from "../audit.js";
+import { audit, notifyOperatorsIn } from "../audit.js";
 import { requireApprovedAccount } from "../authz.js";
 import { initialSubscription } from "../domain/billing.js";
 import type { Ctx } from "../deps.js";
@@ -86,6 +86,12 @@ export async function createBusiness(
   batch.create(p.business, business);
   batch.create(p.member(ctx.caller.uid), member);
   audit(ctx, p, batch, "business.create", { type: "business", id: businessId });
+  notifyOperatorsIn(ctx, batch, {
+    action: "business.create",
+    actor: { type: "user", uid: ctx.caller.uid },
+    target: { type: "business", id: businessId },
+    business: { id: businessId, name: business.name },
+  });
   await batch.commit();
 
   // Claims mirror membership for security rules. The client must refresh its ID token afterwards.

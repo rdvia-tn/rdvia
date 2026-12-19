@@ -8,7 +8,7 @@ import {
   type PaymentRefRecord,
 } from "@rdvia/shared";
 import type { VerifiedPayment } from "@rdvia/payments";
-import { audit } from "../audit.js";
+import { appointmentDetails, audit } from "../audit.js";
 import type { Deps, DomainCtx } from "../deps.js";
 import { DomainError } from "../errors.js";
 import type { Logger } from "../log.js";
@@ -154,7 +154,14 @@ export async function applyVerifiedPayment(
     });
     if (inTime) {
       tx.update(apptRef, { status: "confirmed", "deposit.paidAt": now, updatedAt: now });
-      audit(ctx, p, tx, "appointment.deposit_paid", { type: "appointment", id: payment.appointmentId });
+      audit(
+        ctx,
+        p,
+        tx,
+        "appointment.deposit_paid",
+        { type: "appointment", id: payment.appointmentId },
+        appointmentDetails(appt),
+      );
     } else {
       audit(ctx, p, tx, "payment.paid_late", { type: "payment", id: paymentId });
     }
@@ -249,7 +256,7 @@ async function expireHold(ctx: DomainCtx, businessId: string, d: QueryDocumentSn
     if (pending?.exists && (pending.data() as PaymentDoc).status === "pending") {
       tx.update(pending.ref, { status: "expired", updatedAt: now });
     }
-    audit(ctx, p, tx, "appointment.hold_expired", { type: "appointment", id: d.id });
+    audit(ctx, p, tx, "appointment.hold_expired", { type: "appointment", id: d.id }, appointmentDetails(appt));
     return appt;
   });
   if (!released) return false;

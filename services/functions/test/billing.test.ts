@@ -183,6 +183,16 @@ describe("invoices", () => {
       status: "paid",
       payment: { method: "bank_transfer", reference: "VIR-42", recordedBy: admin.uid },
     });
+    // The owner and the super admins are told (ADR-0024).
+    const told = await db
+      .collection(`businesses/${s.businessId}/notifications`)
+      .where("action", "==", "invoice.paid")
+      .get();
+    expect(told.docs.map((n) => n.data())).toMatchObject([{ audience: "owners", details: { invoiceNumber: 1 } }]);
+    const operators = await db.collection("operatorNotifications").where("business.id", "==", s.businessId).get();
+    expect(operators.docs.map((n) => n.data()).filter((n) => n.action === "invoice.paid")).toMatchObject([
+      { actor: { type: "operator", uid: admin.uid }, business: { name: "Cabinet El Menzah" } },
+    ]);
 
     // Nothing new until INVOICE_LEAD_DAYS before the paid period ends.
     await sweepAt(addMonths(trialEnd, 1) - INVOICE_LEAD_DAYS * DAY - 60_000);

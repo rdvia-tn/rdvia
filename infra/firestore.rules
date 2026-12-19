@@ -98,6 +98,14 @@ service cloud.firestore {
       match /supportAccess/{uid} {
         allow read, write: if false;
       }
+      // In-app notifications (ADR-0024), written by the `api` function with the audit entry of each change. Every
+      // member reads those for the team (`audience == 'team'`: bookings, the team); the owner reads them all
+      // (settings, billing, client data, support access). A query from staff must ask for the team's only.
+      match /notifications/{notificationId} {
+        allow read: if canReadAsOwner(businessId)
+          || (canRead(businessId) && resource.data.audience == 'team');
+        allow write: if false;
+      }
     }
 
     // Server-only messaging and payment plumbing (no client access): number routing, webhook idempotency, provider message
@@ -152,6 +160,13 @@ service cloud.firestore {
     match /operatorAudit/{id} {
       allow read, write: if false;
     }
+    // What Rdvia's super admins are told (ADR-0024): new accounts and their approval, businesses created, joined,
+    // paid for or deleted, account changes by another super admin, waitlist sign-ups. Ids and business names only;
+    // written by the functions, read by super admins (the `pa` claim and the operator list, as for support access).
+    match /operatorNotifications/{id} {
+      allow read: if isPlatformAdmin();
+      allow write: if false;
+    }
     // Approval of new accounts (ADR-0019): each user reads their own request, to see when it is approved. Only the
     // `api` function writes, so nobody approves themselves; operators list requests through it.
     match /accountRequests/{uid} {
@@ -179,13 +194,18 @@ service cloud.firestore {
       return role(businessId) == 'owner';
     }
 
-    // Support access (ADR-0022): the caller is a Rdvia operator who opened this business less than an hour ago.
-    // Three checks: the `pa` claim (free, so other users cost no document read), the operator list (revoking the
-    // role stops the access at once) and the unexpired access document written by the `api` function.
-    function hasSupportAccess(businessId) {
+    // A Rdvia operator (super admin): the `pa` claim (free, so other users cost no document read) and the operator
+    // list (revoking the role stops what it gives at once).
+    function isPlatformAdmin() {
       return request.auth != null
         && request.auth.token.get('pa', false) == true
-        && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid));
+    }
+
+    // Support access (ADR-0022): the caller is a Rdvia operator who opened this business less than an hour ago:
+    // an operator (above), with the unexpired access document written by the `api` function.
+    function hasSupportAccess(businessId) {
+      return isPlatformAdmin()
         && exists(/databases/$(database)/documents/businesses/$(businessId)/supportAccess/$(request.auth.uid))
         && get(/databases/$(database)/documents/businesses/$(businessId)/supportAccess/$(request.auth.uid)).data.expireAt > request.time;
     }

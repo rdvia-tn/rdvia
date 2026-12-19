@@ -8,7 +8,7 @@ import {
   type MemberRecord,
   type Role,
 } from "@rdvia/shared";
-import { audit, operatorAudit } from "../audit.js";
+import { audit, notifyOperators, operatorAudit } from "../audit.js";
 import type { Ctx } from "../deps.js";
 import { DomainError } from "../errors.js";
 import { globalPaths, paths } from "../paths.js";
@@ -163,6 +163,12 @@ export async function deleteBusiness(
   // The audit log went with the business: this line is the record of the deletion (ids and counts only), and
   // `operatorAudit` too when a super admin deleted it.
   if (support) await operatorAudit(ctx, "business.delete", { type: "business", id: cmd.businessId });
+  await notifyOperators(ctx, {
+    action: "business.delete",
+    actor: support ? { type: "operator", uid: ctx.caller.uid } : { type: "user", uid: ctx.caller.uid },
+    target: { type: "business", id: cmd.businessId },
+    business: { id: cmd.businessId, name: business.name },
+  });
   ctx.log.info("business deleted", { members: members.length, recordings: calls.size, indexes: indexed });
   return { ok: true, members: members.length };
 }

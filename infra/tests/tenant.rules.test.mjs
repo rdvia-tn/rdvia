@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from "firebase/firestore";
 
 const A = "bizA";
 const B = "bizB";
@@ -296,6 +296,74 @@ describe("support access (ADR-0022)", () => {
     await assertFails(getDoc(access(operator())));
     await assertFails(getDoc(access(owner())));
     await assertFails(getDocs(collection(owner(), "businesses", A, "supportAccess")));
+  });
+});
+
+describe("notifications (ADR-0024)", () => {
+  const HOUR = 60 * 60 * 1000;
+  const feed = (db, biz = A) => collection(db, "businesses", biz, "notifications");
+  const teamOnly = (db, biz = A) => query(feed(db, biz), where("audience", "==", "team"));
+  const superAdmin = (uid = "op") => env.authenticatedContext(uid, { pa: true }).firestore();
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (const biz of [A, B]) {
+        await setDoc(doc(db, "businesses", biz, "notifications", "team1"), { audience: "team", action: "appointment.create" });
+        await setDoc(doc(db, "businesses", biz, "notifications", "owner1"), { audience: "owners", action: "invoice.paid" });
+      }
+      await setDoc(doc(db, "operatorNotifications", "n1"), { action: "account.request" });
+      await setDoc(doc(db, "platformAdmins", "op"), { email: null });
+    });
+  });
+
+  test("the owner reads every notification of the business", async () => {
+    await assertSucceeds(getDocs(feed(owner())));
+    await assertSucceeds(getDoc(doc(feed(owner()), "owner1")));
+    await assertSucceeds(getDoc(doc(feed(owner()), "team1")));
+  });
+  test("staff read the team's only, and must ask for them", async () => {
+    await assertSucceeds(getDocs(teamOnly(staff())));
+    await assertSucceeds(getDoc(doc(feed(staff()), "team1")));
+    await assertFails(getDoc(doc(feed(staff()), "owner1")));
+    await assertFails(getDocs(feed(staff())));
+  });
+  test("another business and strangers read nothing", async () => {
+    for (const db of [ownerOfB(), noClaims(), anon()]) {
+      await assertFails(getDocs(feed(db)));
+      await assertFails(getDocs(teamOnly(db)));
+      await assertFails(getDoc(doc(feed(db), "team1")));
+    }
+  });
+  test("a super admin reads a business's notifications only with support access", async () => {
+    await assertFails(getDocs(feed(superAdmin())));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "businesses", A, "supportAccess", "op"), {
+        openedAt: new Date(),
+        expireAt: new Date(Date.now() + HOUR),
+      });
+    });
+    await assertSucceeds(getDocs(feed(superAdmin())));
+    await assertFails(getDocs(feed(superAdmin(), B)));
+  });
+  test("nobody writes one from a client", async () => {
+    for (const db of [owner(), staff(), superAdmin()]) {
+      await assertFails(setDoc(doc(feed(db), "x"), { audience: "team", action: "appointment.create" }));
+      await assertFails(updateDoc(doc(feed(db), "team1"), { audience: "owners" }));
+      await assertFails(deleteDoc(doc(feed(db), "team1")));
+    }
+  });
+  test("super admins read the platform's notifications; nobody else does, and nobody writes them", async () => {
+    await assertSucceeds(getDocs(collection(superAdmin(), "operatorNotifications")));
+    await assertSucceeds(getDoc(doc(superAdmin(), "operatorNotifications", "n1")));
+    // The claim alone is not enough: the operator list is checked too, so taking the role away ends it at once.
+    await assertFails(getDocs(collection(superAdmin("former"), "operatorNotifications")));
+    for (const db of [owner(), staff(), noClaims(), anon()]) {
+      await assertFails(getDocs(collection(db, "operatorNotifications")));
+      await assertFails(getDoc(doc(db, "operatorNotifications", "n1")));
+    }
+    await assertFails(setDoc(doc(superAdmin(), "operatorNotifications", "x"), { action: "account.request" }));
+    await assertFails(deleteDoc(doc(superAdmin(), "operatorNotifications", "n1")));
   });
 });
 
