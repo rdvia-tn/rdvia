@@ -1,3 +1,4 @@
+import { MIN_PASSWORD_LENGTH } from "@rdvia/shared";
 import { useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckIcon } from "../components/icons";
@@ -6,8 +7,6 @@ import { ThemeToggle } from "../components/ThemeToggle";
 import { Alert, Button, Logo, TextField, cx } from "../components/ui";
 import { useAuth } from "./AuthProvider";
 import { GoogleButton } from "./GoogleButton";
-
-export const MIN_PASSWORD_LENGTH = 8;
 
 type Mode = "signIn" | "signUp";
 type Field = "email" | "password";

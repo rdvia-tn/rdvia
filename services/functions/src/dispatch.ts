@@ -33,7 +33,13 @@ import { registerDevice, setNotifications, unregisterDevice } from "./handlers/d
 import { markPaymentRefunded } from "./handlers/payments.js";
 import { markConversationRead, replyToConversation, setConversationMode } from "./handlers/conversations.js";
 import { closeSupport, listBusinesses, listUsers, openSupport } from "./handlers/operator.js";
-import { deleteAccountAsOperator, setAccountDisabled, setPlatformAdmin } from "./handlers/operatorAccounts.js";
+import {
+  deleteAccountAsOperator,
+  sendPasswordResetAsOperator,
+  setAccountDisabled,
+  setPasswordAsOperator,
+  setPlatformAdmin,
+} from "./handlers/operatorAccounts.js";
 import { acceptInvitation, createInvitation, removeMember, revokeInvitation } from "./handlers/team.js";
 import { deleteException, upsertException, upsertService, upsertStaff } from "./handlers/config.js";
 import { createLogger, type Logger } from "./log.js";
@@ -88,6 +94,8 @@ const handlers: Handlers = {
   "operator.setAccountDisabled": setAccountDisabled,
   "operator.setPlatformAdmin": setPlatformAdmin,
   "operator.updateBusiness": updateProfile,
+  "operator.setPassword": setPasswordAsOperator,
+  "operator.sendPasswordReset": sendPasswordResetAsOperator,
 };
 
 /**

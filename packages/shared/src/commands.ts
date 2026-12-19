@@ -38,6 +38,11 @@ const emailSchema = z
  */
 const tenant = { businessId: idSchema };
 
+/** Shortest password Rdvia accepts: at sign-up and when a super admin sets one (ADR-0023). */
+export const MIN_PASSWORD_LENGTH = 8;
+/** Longest password a super admin may set. */
+export const MAX_PASSWORD_LENGTH = 128;
+
 export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("business.create"), profile: businessProfileSchema }).strict(),
   z.object({ type: z.literal("business.update"), ...tenant, profile: businessProfileSchema }).strict(),
@@ -224,6 +229,18 @@ export const commandSchema = z.discriminatedUnion("type", [
    * opening it (ADR-0023). Recorded in the business's audit log as `business.update` by an operator.
    */
   z.object({ type: z.literal("operator.updateBusiness"), ...tenant, profile: businessProfileSchema }).strict(),
+  /**
+   * Passwords, with the same limits as blocking: set a new one (the account's sessions end; never logged or stored by
+   * Rdvia), or record a reset so the dashboard has Firebase email the account its reset link.
+   */
+  z
+    .object({
+      type: z.literal("operator.setPassword"),
+      uid: idSchema,
+      password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
+    })
+    .strict(),
+  z.object({ type: z.literal("operator.sendPasswordReset"), uid: idSchema }).strict(),
 ]);
 export type Command = z.infer<typeof commandSchema>;
 export type CommandType = Command["type"];
@@ -270,6 +287,8 @@ export const PLATFORM_ADMIN_COMMANDS: ReadonlySet<CommandType> = new Set<Command
   "operator.setAccountDisabled",
   "operator.setPlatformAdmin",
   "operator.updateBusiness",
+  "operator.setPassword",
+  "operator.sendPasswordReset",
 ]);
 
 /**
@@ -416,6 +435,9 @@ export interface CommandResults {
   "operator.setAccountDisabled": { ok: true; disabled: boolean };
   "operator.setPlatformAdmin": { ok: true; admin: boolean };
   "operator.updateBusiness": { ok: true };
+  "operator.setPassword": { ok: true };
+  /** The address the dashboard sends the reset email to. */
+  "operator.sendPasswordReset": { ok: true; email: string };
 }
 
 /** Error codes returned in `HttpsError.details.code` for domain failures. */
@@ -458,5 +480,7 @@ export const DOMAIN_ERROR_CODES = [
   "super_admin_account",
   /** The account to delete still owns a business (ADR-0023). */
   "account_owns_business",
+  /** The account has no email address to send a password reset link to (ADR-0023). */
+  "account_without_email",
 ] as const;
 export type DomainErrorCode = (typeof DOMAIN_ERROR_CODES)[number];

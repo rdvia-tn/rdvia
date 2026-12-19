@@ -1,11 +1,10 @@
 import { isLanguage } from "@rdvia/i18n";
-import { LANGUAGES } from "@rdvia/shared";
+import { LANGUAGES, MIN_PASSWORD_LENGTH } from "@rdvia/shared";
 import { useState, type CSSProperties, type ReactNode, type SyntheticEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { isWrongPassword } from "../account/logic";
 import { useAuth } from "../auth/AuthProvider";
-import { MIN_PASSWORD_LENGTH } from "../auth/LoginPage";
 import { useBusiness } from "../business/BusinessProvider";
 import {
   ArrowRightIcon,
