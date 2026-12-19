@@ -54,12 +54,14 @@ export async function deleteAccountAsOperator(
 
 /**
  * A super admin blocks or unblocks an account (ADR-0023). Blocked, it cannot sign in or renew its session; its refresh
- * tokens are revoked, so the session it has ends when its ID token expires (within the hour).
+ * tokens are revoked, so the session it has ends when its ID token expires (within the hour). Needs a fresh sign-in:
+ * a stolen session must not lock the other super admins out.
  */
 export async function setAccountDisabled(
   ctx: Ctx,
   cmd: Cmd<"operator.setAccountDisabled">,
 ): Promise<CommandResults["operator.setAccountDisabled"]> {
+  requireRecentSignIn(ctx);
   // Unblocking a super admin is harmless; blocking one is refused like the other actions.
   const user = await targetAccount(ctx, cmd.uid, !cmd.disabled);
   if (user.disabled !== cmd.disabled) {
@@ -75,11 +77,13 @@ export async function setAccountDisabled(
  * A super admin gives or takes away the super admin role (ADR-0023), like `infra/scripts/platform-admin.mjs`: the
  * `platformAdmins/{uid}` document (what the `api` function and the rules check) and the `pa` claim (what the
  * dashboard shows). Taking it away also revokes the account's refresh tokens and ends its support access at once.
+ * Needs a fresh sign-in: a stolen session must not give itself a lasting super admin.
  */
 export async function setPlatformAdmin(
   ctx: Ctx,
   cmd: Cmd<"operator.setPlatformAdmin">,
 ): Promise<CommandResults["operator.setPlatformAdmin"]> {
+  requireRecentSignIn(ctx);
   const user = await targetAccount(ctx, cmd.uid, true);
   const ref = globalPaths(ctx.db).platformAdmins.doc(cmd.uid);
   const isAdmin = (await ref.get()).exists;

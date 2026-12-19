@@ -184,7 +184,7 @@ Rules to keep:
 
 - Open a business only when its owner asked for help, or to fix a problem Rdvia found. You are reading its clients' names, phone numbers and messages.
 - Never copy client data out of Rdvia (screenshots, tickets, chats).
-- You can also delete the business, hand it to a staff member (the owner stays on as staff) and invite people, from **Account** and **Users** ([ADR-0023](../adr/0023-super-admin-controls.md)). Do it only when the owner asked for it, or to remove a business that breaks the rules: deleting cannot be undone. A business you delete is recorded in `operatorAudit`, since its own audit log goes with it.
+- You can also delete the business, hand it to a staff member (the owner stays on as staff; never to yourself or another super admin) and invite people, from **Account** and **Users** ([ADR-0023](../adr/0023-super-admin-controls.md)). Do it only when the owner asked for it, or to remove a business that breaks the rules: deleting cannot be undone. A business you delete is recorded in `operatorAudit`, since its own audit log goes with it.
 - Notification preferences stay with each member.
 - Each opening is recorded (`support.open` in `businesses/{id}/auditLog`, with your uid, kept 12 months). At most 30 openings per hour.
 - Someone who should no longer have this access: `platform-admin revoke` (section 5). It ends an open access at once.
@@ -193,11 +193,11 @@ Try it locally with the demo data (section 1): sign in as `ops@example.test`, th
 
 ## 8. Manage accounts
 
-Super admins block, unblock and delete accounts, and give or take away the super admin role ([ADR-0023](../adr/0023-super-admin-controls.md)). Super admin page → **Users** → **Manage** on the account:
+Super admins block, unblock and delete accounts, and give or take away the super admin role ([ADR-0023](../adr/0023-super-admin-controls.md)). Super admin page → **Users** → **Manage** on the account. Each action asks for your password first (or Google, if you sign in with Google):
 
 - **Make super admin** / **Remove super admin**: see section 5. Removing it also ends what that person had opened.
 - **Block**: the account can no longer sign in. A session already open keeps working until its sign-in token expires, within the hour. **Unblock** undoes it.
-- **Delete the account**: removes the person from every team and deletes their sign-in. You confirm with your password, or with Google. Refused while the account owns a business: open the business, then hand it over or delete it from **Account**.
+- **Delete the account**: removes the person from every team and deletes their sign-in. Refused while the account owns a business: open the business, then hand it over or delete it from **Account**.
 - You cannot do any of this to your own account, and you cannot block or delete another super admin: remove that role first.
 
 Each action is recorded in `operatorAudit` (your uid, the action, the account's uid, kept 12 months), readable in the Firebase console. Firebase console → Authentication still shows the same accounts; prefer the dashboard, which records what you do.

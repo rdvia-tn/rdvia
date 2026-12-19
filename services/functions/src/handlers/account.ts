@@ -73,7 +73,11 @@ export async function transferOwnership(
   requireRecentSignIn(ctx);
   const p = paths(ctx.db, cmd.businessId);
   const support = ctx.actor.type === "operator";
-  if (!support && cmd.uid === ctx.caller.uid) throw new DomainError("cannot_transfer", "You already own this business");
+  if (cmd.uid === ctx.caller.uid) throw new DomainError("cannot_transfer", "Not to yourself");
+  // On the owner's behalf, never to a super admin: support access must not turn into owning the business.
+  if (support && (await globalPaths(ctx.db).platformAdmins.doc(cmd.uid).get()).exists) {
+    throw new DomainError("cannot_transfer", "Not to a super admin");
+  }
 
   // The new owner must not go over the ownership limit (same rule as business.create).
   const target = await ctx.auth.getUser(cmd.uid).catch(() => null);

@@ -1,6 +1,6 @@
 import { formatLocale } from "@rdvia/i18n";
 import { DEFAULT_TIMEZONE, type OperatorUserView } from "@rdvia/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../auth/AuthProvider";
 import { formatDate } from "../billing/logic";
@@ -25,6 +25,11 @@ export function Users({ businessNames }: { businessNames: ReadonlyMap<string, st
   const [search, setSearch] = useState("");
   const [managing, setManaging] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<string | null>(null);
+  // The deleted account's row took keyboard focus with it: move it to the message that says so (WCAG 2.4.3).
+  const deletedNotice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (deleted) deletedNotice.current?.focus();
+  }, [deleted]);
   const { state } = useAuth();
   const me = state.status === "signedIn" ? state.user.uid : null;
   const locale = formatLocale(currentLanguage());
@@ -76,7 +81,11 @@ export function Users({ businessNames }: { businessNames: ReadonlyMap<string, st
         hint={t("support.users.intro")}
       />
       {error && <Alert reference={error.ref}>{t(error.key)}</Alert>}
-      {deleted && <Alert tone="success">{t("support.users.deleted", { email: deleted })}</Alert>}
+      {deleted && (
+        <div ref={deletedNotice} tabIndex={-1} className="outline-none">
+          <Alert tone="success">{t("support.users.deleted", { email: deleted })}</Alert>
+        </div>
+      )}
       {shown === null ? (
         !error && <Spinner />
       ) : (

@@ -80,7 +80,7 @@ function ActionCard({
 
 function TransferCard({ businessId, businessName }: { businessId: string; businessName: string }) {
   const { t } = useTranslation();
-  const { refreshRoles } = useAuth();
+  const { refreshRoles, state } = useAuth();
   const { support } = useBusiness();
   const { db } = firebaseServices();
   const membersQuery = useMemo(
@@ -88,7 +88,9 @@ function TransferCard({ businessId, businessName }: { businessId: string; busine
     [db, businessId],
   );
   const members = useLiveQuery<MemberRecord<Timestamp>>(membersQuery);
-  const staff = (members.data ?? []).filter((m) => m.role === "staff");
+  // On the owner's behalf, never to the super admin themselves (ADR-0023; the server refuses it too).
+  const me = state.status === "signedIn" ? state.user.uid : null;
+  const staff = (members.data ?? []).filter((m) => m.role === "staff" && !(support && m.id === me));
   const [uid, setUid] = useState("");
   const [password, setPassword] = useState("");
   const [handedTo, setHandedTo] = useState<string | null>(null);

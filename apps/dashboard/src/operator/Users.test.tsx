@@ -165,10 +165,12 @@ describe("managing an account (ADR-0023)", () => {
     expect(confirm).toHaveBeenCalledWith(
       "Make lina@example.test a super admin? They will see every business and every account, and can open any business.",
     );
-    expect(run).toHaveBeenCalledWith({ type: "operator.setPlatformAdmin", uid: "u4", admin: true });
     expect(
       await lina.findByText("lina@example.test is now a super admin. They see it after signing in again."),
     ).toBeInTheDocument();
+    // Like the server, after confirming who is at the keyboard (ADR-0023).
+    expect(auth.confirmWithGoogle).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledWith({ type: "operator.setPlatformAdmin", uid: "u4", admin: true });
     expect(lina.getByText("Super admin", { selector: "span" })).toBeInTheDocument();
     expect(lina.getByRole("button", { name: "Remove super admin" })).toBeInTheDocument();
   });
@@ -188,6 +190,7 @@ describe("managing an account (ADR-0023)", () => {
     expect(confirm).toHaveBeenCalledWith("Block lina@example.test? They can't sign in until you unblock them.");
     expect(await lina.findByText("lina@example.test is blocked.")).toBeInTheDocument();
     expect(lina.getByText("Blocked")).toBeInTheDocument();
+    expect(auth.confirmWithGoogle).toHaveBeenCalledOnce();
 
     confirm.mockClear();
     await userEvent.click(lina.getByRole("button", { name: "Unblock" }));
@@ -208,6 +211,51 @@ describe("managing an account (ADR-0023)", () => {
     expect(auth.confirmWithGoogle).toHaveBeenCalledOnce();
     expect(run).toHaveBeenCalledWith({ type: "operator.deleteAccount", uid: "u4" });
     expect(screen.queryByText("Lina")).not.toBeInTheDocument();
+    // The row took keyboard focus with it: it moves to the message (WCAG 2.4.3).
+    expect(document.activeElement).toContainElement(screen.getByText("The account of lina@example.test was deleted."));
+  });
+
+  it("asks a super admin with a password for it before any action", async () => {
+    const google = auth.state.user.providerData;
+    auth.state.user.providerData = [{ providerId: "password" }];
+    auth.confirmPassword.mockReset().mockResolvedValue(undefined);
+    try {
+      render(<Users businessNames={NAMES} />);
+      const lina = await manage("Lina");
+      for (const name of ["Make super admin", "Block", "Delete the account"]) {
+        expect(lina.getByRole("button", { name })).toBeDisabled();
+      }
+      await userEvent.type(lina.getByLabelText("Your password"), "secret123");
+      await userEvent.click(lina.getByRole("button", { name: "Block" }));
+      expect(await lina.findByText("lina@example.test is blocked.")).toBeInTheDocument();
+      expect(auth.confirmPassword).toHaveBeenCalledWith("secret123");
+      // Asked again for the next action.
+      expect(lina.getByLabelText("Your password")).toHaveValue("");
+      expect(lina.getByRole("button", { name: "Unblock" })).toBeDisabled();
+    } finally {
+      auth.state.user.providerData = google;
+    }
+  });
+
+  it("keeps focus in the panel when the button used goes away", async () => {
+    const blockedAdmin = user({
+      uid: "u5",
+      email: "rania@example.test",
+      name: "Rania",
+      operator: true,
+      disabled: true,
+    });
+    run.mockImplementation((cmd: { type: string }) =>
+      Promise.resolve(
+        cmd.type === "operator.listUsers" ? { users: [blockedAdmin], nextPageToken: null } : { ok: true },
+      ),
+    );
+    render(<Users businessNames={NAMES} />);
+    const rania = await manage("Rania");
+    await userEvent.click(rania.getByRole("button", { name: "Unblock" }));
+    expect(await rania.findByText("rania@example.test can sign in again.")).toBeInTheDocument();
+    expect(rania.queryByRole("button", { name: "Unblock" })).not.toBeInTheDocument();
+    expect(document.getElementById("manage-u5")).toContainElement(document.activeElement as HTMLElement);
   });
 
   it("says why an owner or a super admin cannot be deleted or blocked yet", async () => {

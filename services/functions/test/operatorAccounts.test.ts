@@ -120,28 +120,63 @@ describe("operator.setAccountDisabled", () => {
   it("blocks and unblocks an account, with a record each time", async () => {
     const someone = await newUser();
     const admin = await superAdmin();
-    expect(await call(admin, { type: "operator.setAccountDisabled", uid: someone.uid, disabled: true })).toEqual({
-      ok: true,
-      disabled: true,
-    });
+    expect(await call(fresh(admin), { type: "operator.setAccountDisabled", uid: someone.uid, disabled: true })).toEqual(
+      {
+        ok: true,
+        disabled: true,
+      },
+    );
     expect((await auth.getUser(someone.uid)).disabled).toBe(true);
     // Blocking twice changes nothing and records nothing.
-    await call(admin, { type: "operator.setAccountDisabled", uid: someone.uid, disabled: true });
-    await call(admin, { type: "operator.setAccountDisabled", uid: someone.uid, disabled: false });
+    await call(fresh(admin), { type: "operator.setAccountDisabled", uid: someone.uid, disabled: true });
+    await call(fresh(admin), { type: "operator.setAccountDisabled", uid: someone.uid, disabled: false });
     expect((await auth.getUser(someone.uid)).disabled).toBe(false);
     expect((await records(someone.uid)).map((r) => r.action).sort()).toEqual(["account.disable", "account.enable"]);
+  });
+
+  it("needs a fresh sign-in, so a stolen session cannot lock the other super admins out", async () => {
+    const someone = await newUser();
+    await expectError(
+      call(await superAdmin(), { type: "operator.setAccountDisabled", uid: someone.uid, disabled: true }),
+      "failed-precondition",
+      "recent_login_required",
+    );
+    expect((await auth.getUser(someone.uid)).disabled).toBe(false);
+  });
+
+  it("ends the blocked account's session: its refresh tokens are revoked, not when unblocking", async () => {
+    const someone = await newUser();
+    const admin = fresh(await superAdmin());
+    const validSince = async () => Date.parse((await auth.getUser(someone.uid)).tokensValidAfterTime ?? "0");
+    const before = await validSince();
+    await new Promise((resolve) => setTimeout(resolve, 1100)); // the time is kept to the second
+    await call(admin, { type: "operator.setAccountDisabled", uid: someone.uid, disabled: true });
+    const blocked = await validSince();
+    expect(blocked).toBeGreaterThan(before);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await call(admin, { type: "operator.setAccountDisabled", uid: someone.uid, disabled: false });
+    expect(await validSince()).toBe(blocked);
+  });
+
+  it("unblocks another super admin", async () => {
+    const admin = await superAdmin();
+    const other = await superAdmin();
+    await auth.updateUser(other.uid, { disabled: true });
+    await call(fresh(admin), { type: "operator.setAccountDisabled", uid: other.uid, disabled: false });
+    expect((await auth.getUser(other.uid)).disabled).toBe(false);
+    expect((await records(other.uid)).map((r) => r.action)).toEqual(["account.enable"]);
   });
 
   it("never blocks the super admin's own account or another super admin's", async () => {
     const admin = await superAdmin();
     const other = await superAdmin();
     await expectError(
-      call(admin, { type: "operator.setAccountDisabled", uid: admin.uid, disabled: true }),
+      call(fresh(admin), { type: "operator.setAccountDisabled", uid: admin.uid, disabled: true }),
       "failed-precondition",
       "own_account",
     );
     await expectError(
-      call(admin, { type: "operator.setAccountDisabled", uid: other.uid, disabled: true }),
+      call(fresh(admin), { type: "operator.setAccountDisabled", uid: other.uid, disabled: true }),
       "failed-precondition",
       "super_admin_account",
     );
@@ -163,13 +198,13 @@ describe("operator.setPlatformAdmin", () => {
     const staff = await staffOf(b.businessId);
     const admin = await superAdmin();
 
-    await call(admin, { type: "operator.setPlatformAdmin", uid: staff.uid, admin: true });
+    await call(fresh(admin), { type: "operator.setPlatformAdmin", uid: staff.uid, admin: true });
     expect((await db.doc(`platformAdmins/${staff.uid}`).get()).get("email")).toBe(staff.email);
     expect((await auth.getUser(staff.uid)).customClaims).toEqual({ r: { [b.businessId]: "staff" }, pa: true });
     // The new super admin runs super admin commands at once.
     await call(staff, { type: "operator.listBusinesses" });
 
-    await call(admin, { type: "operator.setPlatformAdmin", uid: staff.uid, admin: false });
+    await call(fresh(admin), { type: "operator.setPlatformAdmin", uid: staff.uid, admin: false });
     expect((await db.doc(`platformAdmins/${staff.uid}`).get()).exists).toBe(false);
     expect((await auth.getUser(staff.uid)).customClaims).toEqual({ r: { [b.businessId]: "staff" } });
     await expectError(call(staff, { type: "operator.listBusinesses" }), "permission-denied");
@@ -179,11 +214,29 @@ describe("operator.setPlatformAdmin", () => {
     ]);
   });
 
+  it("needs a fresh sign-in, so a stolen session cannot make a lasting super admin", async () => {
+    const someone = await newUser();
+    await expectError(
+      call(await superAdmin(), { type: "operator.setPlatformAdmin", uid: someone.uid, admin: true }),
+      "failed-precondition",
+      "recent_login_required",
+    );
+    expect((await db.doc(`platformAdmins/${someone.uid}`).get()).exists).toBe(false);
+  });
+
+  it("taking the role away revokes the account's refresh tokens", async () => {
+    const other = await superAdmin();
+    const before = Date.parse((await auth.getUser(other.uid)).tokensValidAfterTime ?? "0");
+    await new Promise((resolve) => setTimeout(resolve, 1100)); // the time is kept to the second
+    await call(fresh(await superAdmin()), { type: "operator.setPlatformAdmin", uid: other.uid, admin: false });
+    expect(Date.parse((await auth.getUser(other.uid)).tokensValidAfterTime ?? "0")).toBeGreaterThan(before);
+  });
+
   it("taking the role away ends the support access that account had open", async () => {
     const b = await setupBusiness();
     const other = await superAdmin();
     await call(other, { type: "support.open", businessId: b.businessId });
-    await call(await superAdmin(), { type: "operator.setPlatformAdmin", uid: other.uid, admin: false });
+    await call(fresh(await superAdmin()), { type: "operator.setPlatformAdmin", uid: other.uid, admin: false });
     await expectError(
       call(other, {
         type: "service.upsert",
@@ -204,15 +257,15 @@ describe("operator.setPlatformAdmin", () => {
   it("giving it twice changes nothing and records it once", async () => {
     const someone = await newUser();
     const admin = await superAdmin();
-    await call(admin, { type: "operator.setPlatformAdmin", uid: someone.uid, admin: true });
-    await call(admin, { type: "operator.setPlatformAdmin", uid: someone.uid, admin: true });
+    await call(fresh(admin), { type: "operator.setPlatformAdmin", uid: someone.uid, admin: true });
+    await call(fresh(admin), { type: "operator.setPlatformAdmin", uid: someone.uid, admin: true });
     expect((await records(someone.uid)).map((r) => r.action)).toEqual(["platformAdmin.grant"]);
   });
 
   it("never changes the super admin's own role", async () => {
     const admin = await superAdmin();
     await expectError(
-      call(admin, { type: "operator.setPlatformAdmin", uid: admin.uid, admin: false }),
+      call(fresh(admin), { type: "operator.setPlatformAdmin", uid: admin.uid, admin: false }),
       "failed-precondition",
       "own_account",
     );

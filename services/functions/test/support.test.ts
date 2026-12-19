@@ -174,6 +174,29 @@ describe("support access", () => {
     }
   });
 
+  it("never hands the business to the super admin or to another super admin (ADR-0023)", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    const other = await operator();
+    // Both joined the team (an invitation they created and accepted): support must still not make them owner.
+    for (const u of [admin, other]) {
+      await db
+        .doc(`businesses/${b.businessId}/members/${u.uid}`)
+        .set({ role: "staff", email: u.email, createdAt: Timestamp.now() });
+      await auth.setCustomUserClaims(u.uid, { pa: true, r: { [b.businessId]: "staff" } });
+    }
+    await open(admin, b.businessId);
+    const fresh = { ...admin, authTime: Math.floor(NOW / 1000) };
+    for (const uid of [admin.uid, other.uid]) {
+      await expectError(
+        call(fresh, { type: "business.transferOwnership", businessId: b.businessId, uid }),
+        "failed-precondition",
+        "cannot_transfer",
+      );
+    }
+    expect((await db.doc(`businesses/${b.businessId}`).get()).get("ownerUid")).toBe(b.owner.uid);
+  });
+
   it("deletes the business, and keeps a record of it outside the business (ADR-0023)", async () => {
     const b = await setupBusiness();
     const admin = await operator();

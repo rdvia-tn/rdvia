@@ -31,7 +31,7 @@ vi.mock("../lib/api", async (original) => ({ ...(await original<typeof Api>()), 
 
 const signedIn = (...providers: string[]) => ({
   status: "signedIn",
-  user: { email: "amina@example.tn", providerData: providers.map((providerId) => ({ providerId })) },
+  user: { uid: "op1", email: "amina@example.tn", providerData: providers.map((providerId) => ({ providerId })) },
   roles: {},
 });
 let confirmSpy: MockInstance<typeof window.confirm>;
@@ -90,8 +90,11 @@ describe("a super admin working in a business (ADR-0023)", () => {
     mocks.members = [
       { id: "owner1", role: "owner", email: "owner@example.tn" },
       { id: "s1", role: "staff", email: "sami@example.tn" },
+      // The super admin joined the team: never offered as the new owner.
+      { id: "op1", role: "staff", email: "amina@example.tn" },
     ];
     render(<AccountPage />);
+    expect(screen.queryByRole("option", { name: "amina@example.tn" })).not.toBeInTheDocument();
     expect(
       screen.getByText(
         "Give ownership to a staff member. They get every owner right; the current owner stays on the team as staff.",

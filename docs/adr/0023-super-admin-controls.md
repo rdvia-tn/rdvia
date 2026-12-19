@@ -18,7 +18,7 @@ How do super admins get these powers without one mistake, or one stolen session,
 
 - Super admins can do from the dashboard what today needs a terminal or the Firebase console.
 - Same path as everything else: `api` commands, zod validation, the rate limiter, structured logs (ADR-0005, ADR-0006). No new client writes.
-- Destructive actions ask for a fresh sign-in, as they do for owners (ADR-0014).
+- Every action asks for a fresh sign-in, as destructive actions do for owners (ADR-0014): a stolen or left-open session must not make a lasting super admin or lock the others out.
 - A super admin cannot lock out or erase other super admins in one step, and cannot act on their own account from the users list.
 - Every action leaves a record that survives what it deletes.
 
@@ -35,8 +35,8 @@ Chosen option: "Super admin commands for accounts, and support access without th
 **Accounts** (operator commands, `PLATFORM_ADMIN_COMMANDS`, run from **Manage** on the Super admin page's users list):
 
 - `operator.deleteAccount {uid}`: the same deletion as `account.delete` (memberships with an audit entry `member.remove` in each business, accepted invitations' email, push devices, account request, then the Firebase Auth user). Refused while the account owns a business (`account_owns_business`): delete or hand over the business first. Needs a sign-in from the last few minutes (`recent_login_required`), like every deletion.
-- `operator.setAccountDisabled {uid, disabled}`: blocks or unblocks the Firebase Auth user ([update a user](https://firebase.google.com/docs/auth/admin/manage-users#update_a_user)). Blocking also revokes its refresh tokens ([revoke refresh tokens](https://firebase.google.com/docs/auth/admin/manage-sessions#revoke_refresh_tokens)): it cannot sign in again or renew its session. The ID token it already has keeps working until it expires, within the hour; neither the rules nor the `api` function check revocation on every request.
-- `operator.setPlatformAdmin {uid, admin}`: does what `platform-admin grant|revoke` does: the `platformAdmins/{uid}` document and the `pa` claim, keeping the business roles in the claims. Taking the role away also revokes the refresh tokens; the document's deletion ends the account's support access at once (ADR-0022). The person sees a new role after signing in again.
+- `operator.setAccountDisabled {uid, disabled}`: needs a fresh sign-in too. Blocks or unblocks the Firebase Auth user ([update a user](https://firebase.google.com/docs/auth/admin/manage-users#update_a_user)). Blocking also revokes its refresh tokens ([revoke refresh tokens](https://firebase.google.com/docs/auth/admin/manage-sessions#revoke_refresh_tokens)): it cannot sign in again or renew its session. The ID token it already has keeps working until it expires, within the hour; neither the rules nor the `api` function check revocation on every request.
+- `operator.setPlatformAdmin {uid, admin}`: needs a fresh sign-in too. Does what `platform-admin grant|revoke` does: the `platformAdmins/{uid}` document and the `pa` claim, keeping the business roles in the claims. Taking the role away also revokes the refresh tokens; the document's deletion ends the account's support access at once (ADR-0022). The person sees a new role after signing in again.
 
 **Limits** (on the server; the dashboard explains them instead of offering the button):
 
@@ -47,7 +47,7 @@ Chosen option: "Super admin commands for accounts, and support access without th
 **In a business opened with support access:** `SUPPORT_BLOCKED_COMMANDS` keeps only `member.setNotifications`, which belongs to one member. The super admin can now:
 
 - delete the business (the owner's command, with the business name typed and a fresh sign-in);
-- hand it over to a staff member on the owner's behalf: the owner stays on the team as staff, exactly as when the owner hands it over;
+- hand it over to a staff member on the owner's behalf: the owner stays on the team as staff, exactly as when the owner hands it over. Never to the super admin themselves or to another super admin (`cannot_transfer`): support access must not turn into owning the business;
 - create invitations. This brings back what ADR-0022 blocked: a super admin can invite themselves and stay on the team after the hour and after losing the role. The product owner accepts it; the invitation and the new member are in the business's audit log, by uid, and the owner can remove the member.
 
 **Record.** Each account action, and a business deleted by a super admin, writes `operatorAudit/{id}`: actor uid, action (`account.delete`, `account.disable`, `account.enable`, `platformAdmin.grant`, `platformAdmin.revoke`, `business.delete`), target type and id, correlation id, time, and `expireAt` after the audit retention (12 months, TTL). Ids only. Server-only: no client reads or writes it; it is read in the Firebase console. A deleted business's own audit log goes with it, so this is the trace that stays. Actions inside a business stay in its audit log under `actor: {type: "operator"}` (ADR-0022).
