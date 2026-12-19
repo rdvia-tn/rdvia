@@ -87,6 +87,24 @@ describe("rate limits", () => {
     await expectError(send(user, denied), "permission-denied");
   });
 
+  it("counts commands sent at the same moment once each, and never lets more than the budget through", async () => {
+    d.setNow(NOW);
+    const user = await newUser();
+    const outcomes = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        send(user, denied).then(
+          () => "ok",
+          (err: unknown) => (err as { code: string }).code,
+        ),
+      ),
+    );
+    // Within the budget a command reaches the permission check; beyond it, it is refused before that.
+    expect(outcomes.filter((code) => code === "permission-denied").length).toBeLessThanOrEqual(3);
+    expect(outcomes.filter((code) => code === "resource-exhausted").length).toBeGreaterThanOrEqual(5);
+    const counters = await db.collection("rateLimits").where("uid", "==", user.uid).get();
+    expect(counters.docs.map((doc) => doc.get("count") as number)).toEqual([8]);
+  });
+
   it("stores one expiring counter per user, bucket and window", async () => {
     d.setNow(NOW);
     const user = await newUser();

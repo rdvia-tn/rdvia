@@ -1,6 +1,6 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { canSend, serviceWindow, type Command, type CommandResults } from "@rdvia/shared";
-import type { Ctx } from "../deps.js";
+import { callerActor, type Ctx } from "../deps.js";
 import { loadBusiness } from "../domain/schedule.js";
 import { DomainError } from "../errors.js";
 import { loadConversation } from "../messaging/conversations.js";
@@ -34,14 +34,7 @@ export async function replyToConversation(
   if (!from || !conv.clientPhone) throw new DomainError("no_recipient", "No WhatsApp number to send from or to");
 
   const messageId = ctx.newId();
-  await recordOutbound(
-    ctx,
-    cmd.businessId,
-    cmd.conversationId,
-    messageId,
-    { type: "member", uid: ctx.caller.uid },
-    content,
-  );
+  await recordOutbound(ctx, cmd.businessId, cmd.conversationId, messageId, callerActor(ctx), content);
   await p.conversations.doc(cmd.conversationId).update({
     mode: "human",
     needsAttention: false,

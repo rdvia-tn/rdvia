@@ -37,6 +37,7 @@ import type {
  *   businesses/{businessId}/payments/{paymentId}                (members read, server writes)
  *   businesses/{businessId}/calls/{sha256(whatsapp:callId)}     (members read, server writes)
  *   businesses/{businessId}/invoices/{invoiceId}                (owners read, server writes: subscription invoices)
+ *   businesses/{businessId}/supportAccess/{uid}                 (server only: a Rdvia operator's open support access, ADR-0022)
  *   whatsappNumbers/{phoneNumberId}                             (server only: WhatsApp number → business)
  *   webhookEvents/{sha256(provider event id)}                   (server only: idempotency + task payload)
  *   providerMessages/{sha256(wamid)}                            (server only: outbound wamid → message)
@@ -83,6 +84,7 @@ export const COLLECTIONS = {
   pushTickets: "pushTickets",
   rateLimits: "rateLimits",
   invoices: "invoices",
+  supportAccess: "supportAccess",
   platformAdmins: "platformAdmins",
   accountRequests: "accountRequests",
   waitlist: "waitlist",
@@ -163,10 +165,21 @@ export interface InvoiceCheckout<T> {
   expiresAt: T;
 }
 
-/** A Rdvia operator allowed to run the billing operator commands. Granted with infra/scripts/platform-admin.mjs. */
+/** A Rdvia operator allowed to run the operator commands. Granted with infra/scripts/platform-admin.mjs. */
 export interface PlatformAdminRecord<T> {
   email: string | null;
   createdAt: T;
+}
+
+/**
+ * `businesses/{businessId}/supportAccess/{uid}`: a Rdvia operator opened this business (ADR-0022). Until `expireAt`
+ * the operator reads it and runs its commands like its owner; each opening is written to the audit log. Written
+ * only by the `api` function. Firestore TTL deletes the document some time after `expireAt`, so the rules and the
+ * function compare the time themselves.
+ */
+export interface SupportAccessRecord<T> {
+  openedAt: T;
+  expireAt: T;
 }
 
 export const ACCOUNT_REQUEST_STATUSES = ["pending", "approved", "rejected"] as const;
@@ -234,7 +247,8 @@ export interface AppointmentRecord<T> {
   status: AppointmentStatus;
   reasonCategory: ReasonCategory;
   channel: Channel;
-  createdBy: { type: "member"; uid: string } | { type: "ai" } | { type: "client" };
+  /** `operator`: a Rdvia operator working in the business with support access (ADR-0022). */
+  createdBy: { type: "member"; uid: string } | { type: "operator"; uid: string } | { type: "ai" } | { type: "client" };
   /** Slot lock document ids held while the appointment is active. */
   lockIds: string[];
   /**
@@ -349,7 +363,13 @@ export interface ConversationRecord<T> {
   updatedAt: T;
 }
 
-export type MessageSender = { type: "client" } | { type: "ai" } | { type: "member"; uid: string } | { type: "system" };
+/** `operator`: a Rdvia operator answering for the business with support access (ADR-0022). */
+export type MessageSender =
+  | { type: "client" }
+  | { type: "ai" }
+  | { type: "member"; uid: string }
+  | { type: "operator"; uid: string }
+  | { type: "system" };
 
 export interface MessageRecord<T> {
   direction: MessageDirection;

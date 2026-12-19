@@ -174,7 +174,7 @@ A manual deploy skips the `__VERSION__` stamping; prefer CI.
 
 ## Operators (billing)
 
-Rdvia operators record subscription payments received outside Rdvia, cancel invoices and extend trials from the dashboard's Operator page (`/operator`, ADR-0015). `platform-admin` grants, revokes and lists the role; it writes `platformAdmins/{uid}` and the `pa` claim:
+Rdvia operators record subscription payments received outside Rdvia, cancel invoices and extend trials from the dashboard's Operator page (`/operator`, ADR-0015). They also approve new accounts (ADR-0019), see every business and account, and can open a business for an hour to help its team (support access, ADR-0022): the role gives access to every business's client data, so grant it sparingly. `platform-admin` grants, revokes and lists the role; it writes `platformAdmins/{uid}` and the `pa` claim:
 
 ```bash
 # emulators

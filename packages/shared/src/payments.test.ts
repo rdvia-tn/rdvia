@@ -18,6 +18,7 @@ describe("needsDepositHold", () => {
     expect(needsDepositHold({ type: "ai" }, 10_000)).toBe(true);
     expect(needsDepositHold({ type: "client" }, 10_000)).toBe(true);
     expect(needsDepositHold({ type: "member" }, 10_000)).toBe(false);
+    expect(needsDepositHold({ type: "operator" }, 10_000)).toBe(false);
     expect(needsDepositHold({ type: "ai" }, 0)).toBe(false);
   });
 });

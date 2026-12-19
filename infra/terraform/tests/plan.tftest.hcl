@@ -63,7 +63,7 @@ run "production_defaults" {
     error_message = "Weekly backup runs on Sunday."
   }
   assert {
-    condition     = alltrue([for c in ["messages", "webhookEvents", "deadLetters", "auditLog", "rateLimits", "pushTickets"] : contains(keys(google_firestore_field.ttl), c)])
+    condition     = alltrue([for c in ["messages", "webhookEvents", "deadLetters", "auditLog", "rateLimits", "pushTickets", "supportAccess"] : contains(keys(google_firestore_field.ttl), c)])
     error_message = "TTL must cover the retention collections."
   }
   assert {

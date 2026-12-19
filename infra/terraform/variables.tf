@@ -71,6 +71,7 @@ variable "ttl_collection_groups" {
     "deadLetters",
     "auditLog",
     "rateLimits",
+    "supportAccess",
   ]
 }
 

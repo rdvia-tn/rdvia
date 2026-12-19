@@ -3,8 +3,9 @@ rules_version = '2';
 // Deny by default. Two areas:
 //  - waitlist: the landing page may only CREATE one well-formed sign-up per WhatsApp number.
 //  - businesses/{businessId}/...: tenant data. Members READ their own business (role from the `r` custom
-//    claim, set by the `api` function). Clients never WRITE tenant data: every write goes through the `api`
-//    callable function, which validates, authorises against the members doc and writes an audit entry.
+//    claim, set by the `api` function). A Rdvia operator reads a business they opened with support access, until
+//    it ends (ADR-0022). Clients never WRITE tenant data: every write goes through the `api` callable function,
+//    which validates, authorises against the members doc and writes an audit entry.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -14,35 +15,35 @@ service cloud.firestore {
     }
 
     match /businesses/{businessId} {
-      allow get: if isMember(businessId);
+      allow get: if canRead(businessId);
       allow list, write: if false;
 
       match /members/{uid} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       match /services/{serviceId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       match /staff/{staffId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       match /exceptions/{exceptionId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       match /clients/{clientId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       match /appointments/{appointmentId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       match /auditLog/{entryId} {
-        allow read: if isOwner(businessId);
+        allow read: if canReadAsOwner(businessId);
         allow write: if false;
       }
       match /slotLocks/{lockId} {
@@ -52,11 +53,11 @@ service cloud.firestore {
       // WhatsApp conversations and their messages: the inbox. Written by the webhook pipeline and the `api`
       // function (staff replies), read by every member (staff answer clients too).
       match /conversations/{conversationId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
 
         match /messages/{messageId} {
-          allow read: if isMember(businessId);
+          allow read: if canRead(businessId);
           allow write: if false;
         }
       }
@@ -66,29 +67,36 @@ service cloud.firestore {
       // Appointment reminders and deposit payments: shown in the agenda to every member. Written only by the
       // server (reminder tasks, verified payment webhooks).
       match /reminders/{reminderId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       match /payments/{paymentId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       // WhatsApp calls (status, duration, recording path): shown in the inbox to every member, written by the
       // webhook and the voice endpoints. Recordings themselves are only reachable through owner-only signed URLs.
       match /calls/{callId} {
-        allow read: if isMember(businessId);
+        allow read: if canRead(businessId);
         allow write: if false;
       }
       // Subscription invoices (ADR-0015): owners see what they owe and what they paid. Issued by the sweep, paid by
       // Rdvia operators through the `api` function; never written by clients.
       match /invoices/{invoiceId} {
-        allow read: if isOwner(businessId);
+        allow read: if canReadAsOwner(businessId);
         allow write: if false;
       }
       // Staff invitations: owners manage the team. Holds only a hash of the link token.
       match /invitations/{invitationId} {
-        allow read: if isOwner(businessId);
+        allow read: if canReadAsOwner(businessId);
         allow write: if false;
+      }
+      // Support access (ADR-0022): one document per Rdvia operator who opened this business, with the time it ends.
+      // Written by the `api` function (`support.open`), read by hasSupportAccess below. No client access: an
+      // operator cannot open a business from the browser, and a business does not list who opened it from here
+      // (the audit log does).
+      match /supportAccess/{uid} {
+        allow read, write: if false;
       }
     }
 
@@ -164,6 +172,27 @@ service cloud.firestore {
 
     function isOwner(businessId) {
       return role(businessId) == 'owner';
+    }
+
+    // Support access (ADR-0022): the caller is a Rdvia operator who opened this business less than an hour ago.
+    // Three checks: the `pa` claim (free, so other users cost no document read), the operator list (revoking the
+    // role stops the access at once) and the unexpired access document written by the `api` function.
+    function hasSupportAccess(businessId) {
+      return request.auth != null
+        && request.auth.token.get('pa', false) == true
+        && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/businesses/$(businessId)/supportAccess/$(request.auth.uid))
+        && get(/databases/$(database)/documents/businesses/$(businessId)/supportAccess/$(request.auth.uid)).data.expireAt > request.time;
+    }
+
+    // What every member reads.
+    function canRead(businessId) {
+      return isMember(businessId) || hasSupportAccess(businessId);
+    }
+
+    // What only the owner reads (audit log, invoices, invitations).
+    function canReadAsOwner(businessId) {
+      return isOwner(businessId) || hasSupportAccess(businessId);
     }
 
     // ---------- waitlist ----------

@@ -7,6 +7,10 @@ import { Layout } from "./Layout";
 const mocks = vi.hoisted(() => ({
   auth: { platformAdmin: false, displayName: null as string | null, signOut: vi.fn(() => Promise.resolve()) },
   role: "owner",
+  support: null as { uid: string; businessId: string; name: string; expiresAt: number } | null,
+  enterSupport: vi.fn(),
+  leaveSupport: vi.fn(),
+  run: vi.fn(() => Promise.resolve({ ok: true })),
 }));
 vi.mock("./auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -18,9 +22,18 @@ vi.mock("./auth/AuthProvider", () => ({
     signOut: mocks.auth.signOut,
   }),
 }));
-vi.mock("./business/BusinessProvider", () => ({
-  useLoadedBusiness: () => ({ business: { name: "Salon Yasmine", type: "salon" }, role: mocks.role }),
-}));
+vi.mock("./business/BusinessProvider", () => {
+  const context = () => ({
+    business: { name: "Salon Yasmine", type: "salon" },
+    role: mocks.role,
+    support: mocks.support,
+    enterSupport: mocks.enterSupport,
+    leaveSupport: mocks.leaveSupport,
+  });
+  return { useBusiness: context, useLoadedBusiness: context };
+});
+vi.mock("./lib/firebase", () => ({ services: () => ({}) }));
+vi.mock("./lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), run: mocks.run }));
 vi.mock("./billing/BillingBanner", () => ({ BillingBanner: () => null }));
 
 function open(path = "/agenda") {
@@ -31,6 +44,7 @@ function open(path = "/agenda") {
           <Route path="/agenda" element={<h1>agenda page</h1>} />
           <Route path="/inbox" element={<h1>inbox page</h1>} />
           <Route path="/profile" element={<h1>profile page</h1>} />
+          <Route path="/operator" element={<h1>operator page</h1>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -48,6 +62,67 @@ describe("Layout", () => {
     mocks.auth.platformAdmin = false;
     mocks.auth.displayName = null;
     mocks.auth.signOut.mockClear();
+    mocks.support = null;
+    mocks.leaveSupport.mockClear();
+    mocks.enterSupport.mockClear();
+    mocks.run.mockClear();
+  });
+
+  describe("support access (ADR-0022)", () => {
+    const SUPPORT = { uid: "op1", businessId: "b1", name: "Salon Yasmine", expiresAt: Date.now() + 3_600_000 };
+
+    it("says nothing in the person's own business", () => {
+      open();
+      expect(screen.queryByText(/Support access/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Leave" })).not.toBeInTheDocument();
+    });
+
+    it("says whose business a Rdvia operator is working in, and as what", () => {
+      mocks.auth.platformAdmin = true;
+      mocks.support = SUPPORT;
+      open();
+      expect(
+        screen.getByText(/^Support access: you are working in Salon Yasmine as Rdvia support, until \d/),
+      ).toBeInTheDocument();
+      // Under their name: not "Owner", which they are not.
+      const profile = screen.getByRole("link", { name: /^Profile: / });
+      expect(profile).toHaveTextContent("Rdvia support");
+      expect(profile).not.toHaveTextContent("Owner");
+      // Plenty of time left: no warning yet.
+      expect(screen.queryByRole("button", { name: "Stay one more hour" })).not.toBeInTheDocument();
+    });
+
+    it("warns five minutes before the end, and opens the business for one more hour on request", async () => {
+      const later = "2026-12-19T18:00:00.000Z";
+      mocks.auth.platformAdmin = true;
+      mocks.support = { ...SUPPORT, expiresAt: Date.now() + 2 * 60_000 };
+      mocks.run.mockResolvedValueOnce({ ok: true, expiresAt: later } as never);
+      open();
+      expect(await screen.findByText(/^Your support access to Salon Yasmine ends at \d/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Stay one more hour" }));
+      expect(mocks.run).toHaveBeenCalledWith({ type: "support.open", businessId: "b1" });
+      expect(mocks.enterSupport).toHaveBeenCalledWith("b1", "Salon Yasmine", Date.parse(later));
+    });
+
+    it("ends the access on the server and goes back to the operator page when they leave", async () => {
+      mocks.auth.platformAdmin = true;
+      mocks.support = SUPPORT;
+      open();
+      await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+      expect(mocks.run).toHaveBeenCalledWith({ type: "support.close", businessId: "b1" });
+      expect(mocks.leaveSupport).toHaveBeenCalledOnce();
+      expect(await screen.findByRole("heading", { name: "operator page" })).toBeInTheDocument();
+    });
+
+    it("still leaves the screen when the server cannot be reached", async () => {
+      mocks.auth.platformAdmin = true;
+      mocks.support = SUPPORT;
+      mocks.run.mockRejectedValueOnce(new Error("offline"));
+      open();
+      await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+      expect(mocks.leaveSupport).toHaveBeenCalledOnce();
+      expect(await screen.findByRole("heading", { name: "operator page" })).toBeInTheDocument();
+    });
   });
 
   it("gives the owner every page, grouped by what it is for", () => {

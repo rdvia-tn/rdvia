@@ -43,7 +43,7 @@ What happened on the server: `billing.payOnline` → Flouci Generate Payment →
    FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 pnpm --filter @rdvia/infra platform-admin -- grant you@example.test --project demo-rdvia
    ```
    Then sign out and in again so the `pa` claim reaches the dashboard.
-9. An operator with no business lands on the Operator page; with a business, **Operator** is in the menu (or open http://127.0.0.1:5173/app/operator). Enter the business id (`billingDemo`) and click **Open**.
+9. An operator with no business lands on the Operator page; with a business, **Operator** is in the menu (or open http://127.0.0.1:5173/app/operator). Under **Businesses**, click **Billing** on "Demo clinic" (or paste its id, `billingDemo`, under **Plan and invoices of a business** and click **Show**).
 10. On the open invoice, choose the method (bank transfer, cash, cheque or other), enter the reference (transfer or cheque number, never a card number), then click **Record payment** and confirm. The owner's page shows the invoice paid with that method.
 11. Also try **Extend** the trial, and **Cancel invoice**: the next `sweep` run issues a new one at the current plan.
 
@@ -91,7 +91,7 @@ The API facts below are those the code relies on, from Flouci's developer docume
    ```bash
    pnpm --filter @rdvia/infra platform-admin -- grant <your email> --project <project> --yes
    ```
-2. Create a test business. On the operator page, note its id. To get an invoice now, either wait for the sweep (7 days before the trial ends), or shorten the trial in the Firestore console (`subscription.trialEndsAt` and `subscription.coveredUntil` a few days ahead). The sweep issues the invoice within 5 minutes.
+2. Create a test business. On the Operator page it appears under **Businesses**: **Billing** shows its plan and invoices. To get an invoice now, either wait for the sweep (7 days before the trial ends), or shorten the trial in the Firestore console (`subscription.trialEndsAt` and `subscription.coveredUntil` a few days ahead). The sweep issues the invoice within 5 minutes.
 3. **Online:** as the owner, click **Pay … online** and pay with Flouci's test method. Check that you come back to `/billing?payment=success`, and that the invoice turns paid within a minute. Then check the functions logs for `invoice checkout created`, `payment event queued` and `invoice paid`.
 4. **Failure:** cancel on Flouci's page. You come back with "Payment not completed", and the invoice stays open.
 5. **Manual:** on a new invoice, record a bank transfer from `/operator`, then check the owner's page.
@@ -106,7 +106,7 @@ Switch to the **live** app's keys in prod's Secret Manager (step 2.3), deploy, t
 
 ## 5. Operators on a real project
 
-How to make someone a Rdvia operator on a deployed project, starting with the first one. **Ask the tech lead first.** An operator can record payments, cancel invoices and extend trials for every business. An operator cannot read a business's clients, appointments or messages.
+How to make someone a Rdvia operator on a deployed project, starting with the first one. **Ask the tech lead first.** An operator can approve accounts, record payments, cancel invoices and extend trials for every business. An operator also sees every business and account, and can open any business to read and change it like its owner, clients and messages included (section 7). Give the role to as few people as possible.
 
 **From GitHub instead** (no key, once set up: `infra/README.md`, "Operators (billing)"): after step 1, run **Actions → Platform admin** with `grant`, the email and **confirm** unchecked; check the account in the run summary as in step 4, then run it again with **confirm** checked, and go on with step 6. `list` and `revoke` work the same way. Without that setup, use the steps below.
 
@@ -163,3 +163,27 @@ Anyone can create an account, but a new account sets up a business only after an
 Before approving, check the email looks like a real business owner you expect (for example someone from the waitlist). A password account's email is not verified: anyone can type someone else's address.
 
 No approval is needed for accounts that already own a business, for operators, or for team members joining through an invitation (the owner who invited them vouches for them). A rejected account leaves the list; changing that decision has no button yet.
+
+## 7. See every business and account, and open a business (support access)
+
+Operators see who is on Rdvia, and can work inside a business to help its team ([ADR-0022](../adr/0022-support-access.md)).
+
+- **Businesses** (Operator page): every business, newest first, with its owner's email, number of users, plan and billing status. **Billing** shows its plan and invoices lower on the page. **Refresh** reloads the list.
+- **Users**: every account, with how it signs in, when it was created and last signed in, and the businesses it belongs to with its role. Search by name, email or business; **Show more** loads the next 100 accounts.
+
+To work inside a business:
+
+1. **Open** on the business, then confirm. You see it as its owner does: agenda, clients, inbox, team, settings, billing.
+2. A blue banner stays on every page: "Support access: you are working in … as Rdvia support, until …". Your name card reads **Rdvia support**.
+3. Do what the owner asked for. What you change is recorded in the business's audit log as done by an operator, and a message you send shows in the inbox as sent by Rdvia support.
+4. **Leave** in the banner when you are done: it ends the access now. Otherwise it ends by itself after 60 minutes; closing the tab does not end it sooner. Five minutes before the end the banner turns yellow and offers **Stay one more hour**. When the access ends by itself, you are taken back to the Operator page, which says so; **Open** again to go on.
+
+Rules to keep:
+
+- Open a business only when its owner asked for help, or to fix a problem Rdvia found. You are reading its clients' names, phone numbers and messages.
+- Never copy client data out of Rdvia (screenshots, tickets, chats).
+- You cannot delete a business, hand it to another owner, or invite people to its team: that stays with its owner.
+- Each opening is recorded (`support.open` in `businesses/{id}/auditLog`, with your uid, kept 12 months). At most 30 openings per hour.
+- Someone who should no longer have this access: `platform-admin revoke` (section 5). It ends an open access at once.
+
+Try it locally with the demo data (section 1): sign in as `ops@example.test`, then **Open** on "Demo clinic".

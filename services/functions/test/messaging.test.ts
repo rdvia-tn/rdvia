@@ -489,6 +489,25 @@ describe("inbox commands", () => {
     );
   });
 
+  it("records a reply sent with support access as Rdvia support (ADR-0022)", async () => {
+    const s = await setup();
+    await run(s.d, await s.receive("Bonjour"));
+    const { id } = await s.conversation();
+    const admin = await newUser();
+    await db.doc(`platformAdmins/${admin.uid}`).set({ email: admin.email, createdAt: Timestamp.now() });
+    await auth.setCustomUserClaims(admin.uid, { pa: true });
+    const reply = { type: "conversation.reply", businessId: s.businessId, conversationId: id, text: "Bonjour" };
+    await expectError(call(admin, reply, s.d), "permission-denied");
+
+    await call(admin, { type: "support.open", businessId: s.businessId }, s.d);
+    const { messageId } = await call<{ messageId: string }>(admin, reply, s.d);
+    const { messages } = await s.conversation();
+    expect(messages.find((m) => m.id === messageId)).toMatchObject({
+      sender: { type: "operator", uid: admin.uid },
+      status: "sent",
+    });
+  });
+
   it("switches modes and clears unread counts", async () => {
     const s = await setup();
     await run(s.d, await s.receive("Bonjour"));

@@ -25,6 +25,7 @@ import {
 } from "./components/icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { Avatar, IconButton, Logo, cx } from "./components/ui";
+import { SupportBanner } from "./operator/SupportBanner";
 import { shownName } from "./profile/logic";
 
 type Icon = (p: IconProps) => ReactNode;
@@ -141,6 +142,7 @@ export function Layout() {
         </Drawer>
       )}
 
+      <SupportBanner />
       <BillingBanner />
       <main id="main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {/* Keyed by path: each page fades in when it opens. */}
@@ -156,7 +158,7 @@ export function Layout() {
 function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeButton?: ReactNode }) {
   const { t } = useTranslation();
   const { signOut, state } = useAuth();
-  const { business, role } = useLoadedBusiness();
+  const { business, role, support } = useLoadedBusiness();
   const operator = state.status === "signedIn" && state.platformAdmin;
   const name = state.status === "signedIn" ? shownName(state.user) : "";
   const groups = GROUPS.map((group) => ({
@@ -238,7 +240,9 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
             <span className="block truncate text-sm font-medium text-ink-900" dir="auto">
               {name}
             </span>
-            <span className="block text-xs text-ink-400">{t(role === "owner" ? "team.owner" : "team.staffRole")}</span>
+            <span className="block text-xs text-ink-400">
+              {t(support ? "support.role" : role === "owner" ? "team.owner" : "team.staffRole")}
+            </span>
           </span>
           <ChevronRightIcon className="size-4 shrink-0 text-ink-300 transition-colors group-hover:text-ink-600 rtl:-scale-x-100" />
         </NavLink>

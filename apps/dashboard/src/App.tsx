@@ -16,6 +16,7 @@ import { Layout } from "./Layout";
 import { basePath } from "./lib/base";
 import { firebase } from "./lib/firebase";
 import { OnboardingPage } from "./onboarding/OnboardingPage";
+import { SupportBanner } from "./operator/SupportBanner";
 import { paymentOutcome, PaymentResultPage } from "./payments/PaymentResultPage";
 import { ProfilePage } from "./profile/ProfilePage";
 import { CallsPage, HoursPage, RemindersPage, ServicesPage, StaffPage } from "./settings/pages";
@@ -101,41 +102,45 @@ function AppRoutes() {
 
   if (!business?.onboarded) {
     return (
-      <Routes>
-        {/* A new account sets up its business once a Rdvia operator approves it (ADR-0019); operators need no approval. */}
-        <Route
-          path="/onboarding"
-          element={
-            businessId || operator ? (
-              <OnboardingPage />
-            ) : (
-              <ApprovalGate>
+      <>
+        {/* An operator who opened a business still being set up (ADR-0022) keeps the way out. */}
+        <SupportBanner />
+        <Routes>
+          {/* A new account sets up its business once a Rdvia operator approves it (ADR-0019); operators need no approval. */}
+          <Route
+            path="/onboarding"
+            element={
+              businessId || operator ? (
                 <OnboardingPage />
-              </ApprovalGate>
-            )
-          }
-        />
-        <Route path="/join" element={<JoinPage />} />
-        {operator && <Route path="/operator" element={<OperatorOutside settingUp={Boolean(business)} />} />}
-        <Route
-          path="/profile"
-          element={
-            <BeforeSetup other={{ to: "/account", label: t("nav.account") }}>
-              <ProfilePage />
-            </BeforeSetup>
-          }
-        />
-        <Route
-          path="/account"
-          element={
-            <BeforeSetup other={{ to: "/profile", label: t("nav.profile") }}>
-              <AccountPage />
-            </BeforeSetup>
-          }
-        />
-        {/* An operator with no business comes for the operator page; everyone else starts by setting one up. */}
-        <Route path="*" element={<Navigate to={operator && !businessId ? "/operator" : "/onboarding"} replace />} />
-      </Routes>
+              ) : (
+                <ApprovalGate>
+                  <OnboardingPage />
+                </ApprovalGate>
+              )
+            }
+          />
+          <Route path="/join" element={<JoinPage />} />
+          {operator && <Route path="/operator" element={<OperatorOutside settingUp={Boolean(business)} />} />}
+          <Route
+            path="/profile"
+            element={
+              <BeforeSetup other={{ to: "/account", label: t("nav.account") }}>
+                <ProfilePage />
+              </BeforeSetup>
+            }
+          />
+          <Route
+            path="/account"
+            element={
+              <BeforeSetup other={{ to: "/profile", label: t("nav.profile") }}>
+                <AccountPage />
+              </BeforeSetup>
+            }
+          />
+          {/* An operator with no business comes for the operator page; everyone else starts by setting one up. */}
+          <Route path="*" element={<Navigate to={operator && !businessId ? "/operator" : "/onboarding"} replace />} />
+        </Routes>
+      </>
     );
   }
   return (

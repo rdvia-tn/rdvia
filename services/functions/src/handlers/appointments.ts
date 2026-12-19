@@ -1,6 +1,6 @@
 import type { Command, CommandResults } from "@rdvia/shared";
 import { iso } from "../convert.js";
-import type { Ctx } from "../deps.js";
+import { callerActor, type Ctx } from "../deps.js";
 import { availableSlots, book, changeStatus } from "../domain/booking.js";
 
 type Cmd<T extends Command["type"]> = Extract<Command, { type: T }>;
@@ -36,7 +36,7 @@ export async function createAppointment(
       consentWhatsapp: cmd.client.consent.whatsapp,
     },
     channel: "dashboard",
-    createdBy: { type: "member", uid: ctx.caller.uid },
+    createdBy: callerActor(ctx),
     applyClientLimits: false,
   });
   return { appointmentId: booked.appointmentId, clientId: booked.clientId };

@@ -35,7 +35,7 @@ const formatDate = (ms: number, locale: string) =>
 /** Owner page: members, staff invitations (one-time links) and removal. */
 export function TeamPage() {
   const { t } = useTranslation();
-  const { businessId } = useLoadedBusiness();
+  const { businessId, support } = useLoadedBusiness();
   const { state } = useAuth();
   const { db } = firebaseServices();
   const myUid = state.status === "signedIn" ? state.user.uid : null;
@@ -112,7 +112,8 @@ export function TeamPage() {
         )}
       </Card>
 
-      <InviteCard />
+      {/* Inviting stays with the owner: Rdvia support cannot create a link to join the team (ADR-0022). */}
+      {!support && <InviteCard />}
 
       <Card>
         <SectionTitle>{t("team.pending")}</SectionTitle>

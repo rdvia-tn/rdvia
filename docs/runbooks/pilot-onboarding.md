@@ -111,7 +111,7 @@ Repeat steps 3–7 on prod, using the prod WABA, project and dashboard. Tell the
   They sign out and in again. With no business they land on the Operator page; with one, **Operator** is in the menu.
 
 - The sweep issues an invoice 7 days before the trial or paid period ends, and the owner sees it under Plan & billing.
-- When the money arrives (bank transfer, cash or cheque), open the business on `/operator` and record the payment with its method and reference. Never record card numbers.
+- When the money arrives (bank transfer, cash or cheque), click **Billing** on the business on `/operator` and record the payment with its method and reference. Never record card numbers.
 - If nothing is paid, the assistant stops answering 7 days after the period ends. Messages are flagged in the inbox and calls are declined. Recording the payment turns the assistant back on at once.
 - Wrong amount or plan agreed by phone: cancel the invoice on `/operator`. A new one is issued within 5 minutes at the current plan.
 

@@ -1,5 +1,6 @@
 // Firestore rules tests for tenant data under businesses/{businessId}. Run with: pnpm test:rules.
 // Clients only read their own business (role claim `r`), never write: writes go through the `api` function.
+// A Rdvia operator reads a business they opened with support access, until it ends (ADR-0022).
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
@@ -7,6 +8,8 @@ import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc } from "
 
 const A = "bizA";
 const B = "bizB";
+const OWNER_ONLY = ["auditLog", "invitations", "invoices"];
+const SERVER_ONLY = ["slotLocks", "conversationKeys", "supportAccess"];
 const SUBCOLLECTIONS = [
   "members",
   "services",
@@ -51,7 +54,7 @@ beforeEach(async () => {
     const db = ctx.firestore();
     for (const biz of [A, B]) {
       await setDoc(doc(db, "businesses", biz), { name: biz });
-      for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks", "conversationKeys", "invitations", "invoices"]) {
+      for (const sub of [...SUBCOLLECTIONS, ...OWNER_ONLY, ...SERVER_ONLY]) {
         await setDoc(doc(db, "businesses", biz, sub, "doc1"), { v: 1 });
       }
       await setDoc(doc(db, "businesses", biz, "conversations", "doc1", "messages", "m1"), { v: 1 });
@@ -195,6 +198,102 @@ describe("invoices", () => {
   });
 });
 
+describe("support access (ADR-0022)", () => {
+  const HOUR = 60 * 60 * 1000;
+  const operator = (uid = "op") => env.authenticatedContext(uid, { pa: true }).firestore();
+  const messages = (db, biz = A) => collection(db, "businesses", biz, "conversations", "doc1", "messages");
+
+  /** What the `api` function writes: the operator list, and the access an operator opened on a business. */
+  async function grant({ uid = "op", admin = true, biz = A, expireAt = new Date(Date.now() + HOUR) } = {}) {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      if (admin) await setDoc(doc(db, "platformAdmins", uid), { email: null });
+      if (expireAt) await setDoc(doc(db, "businesses", biz, "supportAccess", uid), { openedAt: new Date(), expireAt });
+    });
+  }
+  const readsNothing = async (db, biz = A) => {
+    await assertFails(getDoc(doc(db, "businesses", biz)));
+    for (const sub of [...SUBCOLLECTIONS, ...OWNER_ONLY]) {
+      await assertFails(getDoc(doc(db, "businesses", biz, sub, "doc1")));
+      await assertFails(getDocs(collection(db, "businesses", biz, sub)));
+    }
+    await assertFails(getDocs(messages(db, biz)));
+  };
+
+  test("an operator who opened the business reads what its owner reads", async () => {
+    await grant();
+    const db = operator();
+    await assertSucceeds(getDoc(doc(db, "businesses", A)));
+    for (const sub of [...SUBCOLLECTIONS, ...OWNER_ONLY]) {
+      await assertSucceeds(getDoc(doc(db, "businesses", A, sub, "doc1")));
+      await assertSucceeds(getDocs(collection(db, "businesses", A, sub)));
+    }
+    await assertSucceeds(getDocs(messages(db)));
+    await assertSucceeds(getDoc(doc(messages(db), "m1")));
+  });
+  test("and still writes nothing from a client", async () => {
+    await grant();
+    const db = operator();
+    await assertFails(updateDoc(doc(db, "businesses", A), { name: "x" }));
+    for (const sub of [...SUBCOLLECTIONS, ...OWNER_ONLY]) {
+      await assertFails(setDoc(doc(db, "businesses", A, sub, "new"), { v: 1 }));
+      await assertFails(updateDoc(doc(db, "businesses", A, sub, "doc1"), { v: 2 }));
+      await assertFails(deleteDoc(doc(db, "businesses", A, sub, "doc1")));
+    }
+    await assertFails(setDoc(doc(messages(db), "new"), { text: "hi" }));
+  });
+  test("server-only data stays closed, and businesses cannot be listed", async () => {
+    await grant();
+    const db = operator();
+    for (const sub of SERVER_ONLY) {
+      await assertFails(getDoc(doc(db, "businesses", A, sub, "doc1")));
+      await assertFails(getDocs(collection(db, "businesses", A, sub)));
+    }
+    await assertFails(getDocs(collection(db, "businesses")));
+    await assertFails(getDoc(doc(db, "platformAdmins", "op")));
+  });
+  test("only the opened business is readable", async () => {
+    await grant();
+    await readsNothing(operator(), B);
+  });
+  test("an operator who has not opened the business reads nothing", async () => {
+    await grant({ expireAt: null });
+    await readsNothing(operator());
+  });
+  test("the access ends at its time", async () => {
+    await grant({ expireAt: new Date(Date.now() - 1000) });
+    await readsNothing(operator());
+  });
+  test("another operator's access does not count", async () => {
+    await grant();
+    await grant({ uid: "op2", expireAt: null });
+    await readsNothing(operator("op2"));
+  });
+  test("a revoked operator reads nothing, even with access still open", async () => {
+    await grant({ admin: false });
+    await readsNothing(operator());
+  });
+  test("the access document alone is not enough: the `pa` claim is needed", async () => {
+    await grant({ uid: "nobody" });
+    await readsNothing(noClaims());
+    await grant({ uid: "other" });
+    await readsNothing(ownerOfB());
+  });
+  test("nobody opens a business from a client or reads who did", async () => {
+    await grant({ expireAt: null });
+    const access = (db, uid = "op") => doc(db, "businesses", A, "supportAccess", uid);
+    const forged = { openedAt: new Date(), expireAt: new Date(Date.now() + HOUR) };
+    await assertFails(setDoc(access(operator()), forged));
+    await assertFails(setDoc(access(owner(), "owner"), forged));
+    await grant();
+    await assertFails(updateDoc(access(operator()), { expireAt: new Date(Date.now() + 24 * HOUR) }));
+    await assertFails(deleteDoc(access(operator())));
+    await assertFails(getDoc(access(operator())));
+    await assertFails(getDoc(access(owner())));
+    await assertFails(getDocs(collection(owner(), "businesses", A, "supportAccess")));
+  });
+});
+
 describe("server-only data", () => {
   test("conversation keys are not readable or writable by clients", async () => {
     await assertFails(getDocs(collection(owner(), "businesses", A, "conversationKeys")));
@@ -221,7 +320,7 @@ describe("server-only data", () => {
 
 test("fixture sanity: rules file mentions every tenant subcollection", () => {
   const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
-  for (const sub of [...SUBCOLLECTIONS, "auditLog", "slotLocks", "conversationKeys", "invitations", "invoices", "messages"]) {
+  for (const sub of [...SUBCOLLECTIONS, ...OWNER_ONLY, ...SERVER_ONLY, "messages"]) {
     expect(rules).toContain(`/${sub}/`);
   }
   for (const top of SERVER_ONLY_TOP_LEVEL) expect(rules).toContain(`/${top}/`);
