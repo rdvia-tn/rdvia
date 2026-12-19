@@ -189,6 +189,35 @@ describe("tenant isolation and roles", () => {
   });
 });
 
+describe("business details", () => {
+  it("lets the owner change them, in the audit log, and refuses staff and outsiders", async () => {
+    const b = await setupBusiness();
+    const profile = { name: "Cabinet Lac 2", type: "clinic", defaultLanguage: "ar", phone: "+21671123456" } as const;
+    await expect(call(b.owner, { type: "business.update", businessId: b.businessId, profile })).resolves.toEqual({
+      ok: true,
+    });
+    expect((await db.doc(`businesses/${b.businessId}`).get()).data()).toMatchObject(profile);
+    const audits = await db
+      .collection(`businesses/${b.businessId}/auditLog`)
+      .where("action", "==", "business.update")
+      .get();
+    expect(audits.docs.map((d) => d.data())).toContainEqual(
+      expect.objectContaining({ actor: { type: "member", uid: b.owner.uid } }),
+    );
+    // Leaving the phone out clears it.
+    const { phone: _phone, ...withoutPhone } = profile;
+    await call(b.owner, { type: "business.update", businessId: b.businessId, profile: withoutPhone });
+    expect((await db.doc(`businesses/${b.businessId}`).get()).get("phone")).toBeNull();
+    for (const caller of [await addStaffMember(b.businessId), await newUser()]) {
+      await expectError(
+        call(caller, { type: "business.update", businessId: b.businessId, profile: { ...profile, name: "Taken" } }),
+        "permission-denied",
+      );
+    }
+    expect((await db.doc(`businesses/${b.businessId}`).get()).get("name")).toBe("Cabinet Lac 2");
+  });
+});
+
 describe("configuration", () => {
   it("rejects staff linked to unknown services and updates of missing documents", async () => {
     const b = await setupBusiness();

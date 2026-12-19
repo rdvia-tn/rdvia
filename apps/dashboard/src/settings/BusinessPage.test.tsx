@@ -6,7 +6,7 @@ import { BusinessPage } from "./pages";
 const mocks = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock("../lib/firebase", () => ({ services: () => ({}) }));
 vi.mock("../lib/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../lib/api")>()),
+  ...(await importOriginal<object>()),
   run: mocks.run,
 }));
 vi.mock("../business/BusinessProvider", () => ({
@@ -36,10 +36,11 @@ describe("BusinessPage", () => {
     await user.clear(name);
     await user.type(name, "Salon Yasmine Lac");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(mocks.run).toHaveBeenCalledWith({
+    expect(mocks.run).toHaveBeenCalledOnce();
+    expect(mocks.run.mock.calls[0]?.[0]).toMatchObject({
       type: "business.update",
       businessId: "b1",
-      profile: expect.objectContaining({ name: "Salon Yasmine Lac", type: "salon", defaultLanguage: "fr" }),
+      profile: { name: "Salon Yasmine Lac", type: "salon", defaultLanguage: "fr" },
     });
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     await user.type(name, "!");
