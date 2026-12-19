@@ -1,8 +1,13 @@
 # @rdvia/calendar
 
-Calendar sync for owners who want their appointments in Google Calendar (ADR-0024). **Not enabled yet**: this first
-slice only holds the rule for what an event contains. The Google adapter, the sync task and the Settings card come in
-later PRs.
+Calendar sync for owners who want their appointments in Google Calendar (ADR-0024). **Not enabled yet**: this package
+holds the rule for what an event contains and the interface a calendar provider implements. The sync logic is
+`syncAppointment` in `services/functions/src/domain/calendar.ts`. The Google adapter, the task that calls the sync and
+the Settings card come in later PRs.
+
+- `CalendarProvider`: `upsertEvent` (create the event with this id, or replace it) and `deleteEvent` (a missing event
+  is a success). Both must be safe to repeat, because the sync task is retried. An answer is `{ ok: true }` or
+  `{ ok: false, retryable, code }`, with no event titles or client data.
 
 - `appointmentToEvent(appointment)`: the event to write for one appointment: title `<service> · <client>` (the
   service alone when the client was deleted or has no name), start and end with the business's timezone, and our

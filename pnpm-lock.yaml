@@ -336,6 +336,9 @@ importers:
       '@rdvia/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@rdvia/calendar':
+        specifier: workspace:*
+        version: link:../../packages/calendar
       '@rdvia/channels':
         specifier: workspace:*
         version: link:../../packages/channels
