@@ -1,5 +1,13 @@
 {
   "skills": {
+    "app-store-screenshots": {
+      "commit": "70ead1e5a599b3d3ad5cd1e76464e7ca6034bb7f",
+      "computedHash": "da1ebbc0eaf59be2ac9b30086a30c3996c6f787ada8b0d390c07cad86b6367c3",
+      "installMode": "copy",
+      "skillPath": "skills/app-store-screenshots/SKILL.md",
+      "source": "ParthJadhav/app-store-screenshots",
+      "sourceType": "github"
+    },
     "better-accessibility": {
       "commit": "f8457b0f6c786ae1342d20ecd85ef8e332d652a2",
       "computedHash": "c2abc1bad387f7ba4a051b7fa0c7afb5fedda8a87e75c30388747b5713eb1ea5",
