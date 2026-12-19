@@ -6,8 +6,9 @@ import { confirmPopup, popup } from "../test/popup";
 import { Users } from "./Users";
 
 // Super admins see every account and the businesses it belongs to (ADR-0022), and manage it (ADR-0023).
-const { run, auth } = vi.hoisted(() => ({
+const { run, auth, emailPasswordReset } = vi.hoisted(() => ({
   run: vi.fn(),
+  emailPasswordReset: vi.fn(),
   auth: {
     // The super admin signed in, with Google: deleting confirms with Google again.
     state: {
@@ -21,6 +22,7 @@ const { run, auth } = vi.hoisted(() => ({
 vi.mock("../lib/firebase", () => ({ services: () => ({}) }));
 vi.mock("../lib/api", async (importOriginal) => ({ ...(await importOriginal<object>()), run }));
 vi.mock("../auth/AuthProvider", () => ({ useAuth: () => auth }));
+vi.mock("./passwordReset", () => ({ emailPasswordReset }));
 
 const user = (over: Partial<OperatorUserView>): OperatorUserView => ({
   uid: "u1",
@@ -287,8 +289,10 @@ describe("managing an account (ADR-0023)", () => {
     expect(yasmine.queryByRole("button", { name: "Delete the account" })).not.toBeInTheDocument();
 
     const ops = await manage("ops@example.test");
-    expect(ops.getAllByText("Remove the super admin role first.")).toHaveLength(2);
+    expect(ops.getAllByText("Remove the super admin role first.")).toHaveLength(3);
     expect(ops.queryByRole("button", { name: "Block" })).not.toBeInTheDocument();
+    expect(ops.queryByRole("button", { name: "Send reset link" })).not.toBeInTheDocument();
+    expect(ops.queryByLabelText("New password")).not.toBeInTheDocument();
     expect(ops.queryByRole("button", { name: "Delete the account" })).not.toBeInTheDocument();
     expect(ops.getByRole("button", { name: "Remove super admin" })).toBeInTheDocument();
   });
@@ -305,5 +309,68 @@ describe("managing an account (ADR-0023)", () => {
     await confirmPopup();
     expect(await lina.findByRole("alert")).toBeInTheDocument();
     expect(lina.queryByText("Blocked")).not.toBeInTheDocument();
+  });
+
+  it("sends a password reset link after asking, through the server first", async () => {
+    emailPasswordReset.mockReset().mockResolvedValue(undefined);
+    run.mockImplementation((cmd: { type: string }) =>
+      Promise.resolve(
+        cmd.type === "operator.listUsers"
+          ? { users: [LINA], nextPageToken: null }
+          : { ok: true, email: "lina@example.test" },
+      ),
+    );
+    render(<Users businessNames={NAMES} />);
+    const lina = await manage("Lina");
+    await userEvent.click(lina.getByRole("button", { name: "Send reset link" }));
+    const asked = await popup();
+    expect(asked.text).toContain("Email a password reset link to lina@example.test?");
+    await asked.confirm();
+    expect(
+      await lina.findByText(
+        "A reset link was sent to lina@example.test. It can take a few minutes and may land in spam.",
+      ),
+    ).toBeInTheDocument();
+    expect(run).toHaveBeenCalledWith({ type: "operator.sendPasswordReset", uid: "u4" });
+    expect(emailPasswordReset).toHaveBeenCalledWith("lina@example.test");
+    expect(auth.confirmWithGoogle).toHaveBeenCalledOnce();
+  });
+
+  it("sets a new password: too short is refused on the spot, otherwise asked and sent", async () => {
+    run.mockImplementation((cmd: { type: string }) =>
+      Promise.resolve(cmd.type === "operator.listUsers" ? { users: [LINA], nextPageToken: null } : { ok: true }),
+    );
+    render(<Users businessNames={NAMES} />);
+    const lina = await manage("Lina");
+    const field = lina.getByLabelText("New password");
+    // Shown as typed, so a typo can be seen before the person is given it.
+    expect(field).toHaveAttribute("type", "text");
+    await userEvent.type(field, "short");
+    await userEvent.click(lina.getByRole("button", { name: "Set password" }));
+    expect(lina.getByText("Use at least 8 characters.")).toBeInTheDocument();
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    await userEvent.type(field, "-and-long");
+    await userEvent.click(lina.getByRole("button", { name: "Set password" }));
+    const asked = await popup();
+    expect(asked.text).toContain("Set this new password for lina@example.test?");
+    await asked.confirm();
+    expect(
+      await lina.findByText("The password of lina@example.test was changed. Give it to them privately."),
+    ).toBeInTheDocument();
+    expect(run).toHaveBeenCalledWith({ type: "operator.setPassword", uid: "u4", password: "short-and-long" });
+    // Still there to read out or copy after it is set.
+    expect(field).toHaveValue("short-and-long");
+  });
+
+  it("offers no password action to an account without an email address", async () => {
+    const noEmail = user({ uid: "u6", email: null, name: "Sami", providers: ["phone"], memberships: [] });
+    run.mockImplementation(() => Promise.resolve({ users: [noEmail], nextPageToken: null }));
+    render(<Users businessNames={NAMES} />);
+    const sami = await manage("Sami");
+    expect(sami.getByText("This account has no email address, so it has no password to reset.")).toBeInTheDocument();
+    expect(sami.queryByRole("button", { name: "Send reset link" })).not.toBeInTheDocument();
+    expect(sami.queryByLabelText("New password")).not.toBeInTheDocument();
   });
 });

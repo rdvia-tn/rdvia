@@ -176,6 +176,7 @@ export const en = {
       own_account: "You can't do this to your own account.",
       super_admin_account: "This account is a super admin. Remove that role first.",
       account_owns_business: "This account owns a business. Delete the business or hand it to another owner first.",
+      account_without_email: "This account has no email address, so it has no password to reset.",
     },
   },
   auth: {
@@ -627,6 +628,19 @@ export const en = {
         "This account owns a business. Open the business, then go to Account to hand it over or delete it first.",
       deleteButton: "Delete the account",
       deleteConfirm: "Delete the account of {{email}}? This cannot be undone.",
+      passwordTitle: "Password",
+      passwordHint: "Email a link so they choose a new password, or set one below and tell them yourself.",
+      noEmailHint: "This account has no email address, so it has no password to reset.",
+      sendReset: "Send reset link",
+      sendResetConfirm:
+        "Email a password reset link to {{email}}? Their current password keeps working until they choose a new one.",
+      resetSent: "A reset link was sent to {{email}}. It can take a few minutes and may land in spam.",
+      newPassword: "New password",
+      newPasswordHint: "At least {{min}} characters, shown as you type. Give it to them privately, never by email.",
+      setPassword: "Set password",
+      setPasswordConfirm:
+        "Set this new password for {{email}}? They are signed out of their other devices within the hour.",
+      passwordSet: "The password of {{email}} was changed. Give it to them privately.",
     },
     businesses: {
       title: "Businesses",
