@@ -38,6 +38,7 @@ import type {
  *   businesses/{businessId}/calls/{sha256(whatsapp:callId)}     (members read, server writes)
  *   businesses/{businessId}/invoices/{invoiceId}                (owners read, server writes: subscription invoices)
  *   businesses/{businessId}/supportAccess/{uid}                 (server only: a Rdvia operator's open support access, ADR-0022)
+ *   businesses/{businessId}/notifications/{auditEntryId}        (server writes; members read the team's, owners all: ADR-0024)
  *   whatsappNumbers/{phoneNumberId}                             (server only: WhatsApp number → business)
  *   webhookEvents/{sha256(provider event id)}                   (server only: idempotency + task payload)
  *   providerMessages/{sha256(wamid)}                            (server only: outbound wamid → message)
@@ -53,7 +54,8 @@ import type {
  *   platformAdmins/{uid}                                        (server only: Rdvia operators, ADR-0015)
  *   accountRequests/{uid}                                       (server writes, the user reads their own: approval, ADR-0019)
  *   operatorAudit/{entryId}                                     (server only: super admins' account actions, ADR-0023)
- *   waitlist/{e164}                                             (landing page, create only)
+ *   operatorNotifications/{id}                                  (server writes, super admins read: ADR-0024)
+ *   waitlist/{e164}                                           (landing page, create only)
  */
 export const COLLECTIONS = {
   businesses: "businesses",
@@ -89,6 +91,8 @@ export const COLLECTIONS = {
   platformAdmins: "platformAdmins",
   accountRequests: "accountRequests",
   operatorAudit: "operatorAudit",
+  notifications: "notifications",
+  operatorNotifications: "operatorNotifications",
   waitlist: "waitlist",
 } as const;
 

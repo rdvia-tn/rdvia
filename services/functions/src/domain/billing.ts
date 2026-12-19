@@ -18,7 +18,7 @@ import {
   type SubscriptionRecord,
   type SubscriptionState,
 } from "@rdvia/shared";
-import { audit } from "../audit.js";
+import { audit, notifyOperatorsIn } from "../audit.js";
 import type { Deps, DomainCtx } from "../deps.js";
 import { DomainError } from "../errors.js";
 import type { Logger } from "../log.js";
@@ -94,7 +94,7 @@ function issueIfDue(ctx: DomainCtx, p: TenantPaths, tx: Transaction, sub: Subscr
     "subscription.invoiceCount": sub.invoiceCount + 1,
     "subscription.updatedAt": ts,
   });
-  audit(ctx, p, tx, "invoice.issue", { type: "invoice", id: ref.id });
+  audit(ctx, p, tx, "invoice.issue", { type: "invoice", id: ref.id }, { invoiceNumber: invoice.number });
   return ref.id;
 }
 
@@ -170,10 +170,12 @@ function markPaid(
   ctx: DomainCtx,
   p: TenantPaths,
   tx: Transaction,
-  sub: SubscriptionDoc,
-  invoiceId: string,
+  business: { name: string; sub: SubscriptionDoc },
+  invoice: { id: string; number: number },
   payment: InvoicePayment,
 ): number {
+  const { sub } = business;
+  const invoiceId = invoice.id;
   const now = ctx.now();
   const period = nextPeriod(toState(sub), now);
   const ts = Timestamp.fromMillis(now);
@@ -194,7 +196,14 @@ function markPaid(
     updatedAt: ts,
   };
   tx.update(p.business, { subscription: updated });
-  audit(ctx, p, tx, "invoice.paid", { type: "invoice", id: invoiceId });
+  audit(ctx, p, tx, "invoice.paid", { type: "invoice", id: invoiceId }, { invoiceNumber: invoice.number });
+  // Rdvia's super admins see money come in, whoever recorded it (ADR-0024).
+  notifyOperatorsIn(ctx, tx, {
+    action: "invoice.paid",
+    actor: payment.recordedBy ? { type: "operator", uid: payment.recordedBy } : { type: "system" },
+    target: { type: "business", id: p.business.id },
+    business: { id: p.business.id, name: business.name },
+  });
   return period.end;
 }
 
@@ -209,12 +218,21 @@ export async function recordPayment(
   const ref = p.invoices.doc(invoiceId);
   return ctx.db.runTransaction(async (tx) => {
     const [businessSnap, invoiceSnap] = await Promise.all([tx.get(p.business), tx.get(ref)]);
-    const sub = requireSubscription(businessSnap.data() as BusinessDoc | undefined);
+    const businessDoc = businessSnap.data() as BusinessDoc | undefined;
+    const sub = requireSubscription(businessDoc);
     const invoice = invoiceSnap.data() as InvoiceDoc | undefined;
     if (!invoice) throw new DomainError("not_found", "Invoice not found");
     if (invoice.status === "paid") throw new DomainError("already_paid", "Invoice already paid");
     if (invoice.status !== "open") throw new DomainError("invalid_transition", "Only open invoices can be paid");
-    return { paidThrough: markPaid(ctx, p, tx, sub, invoiceId, payment) };
+    const paidThrough = markPaid(
+      ctx,
+      p,
+      tx,
+      { name: businessDoc?.name ?? "", sub },
+      { id: invoiceId, number: invoice.number },
+      payment,
+    );
+    return { paidThrough };
   });
 }
 
@@ -330,7 +348,8 @@ export async function applyVerifiedInvoicePayment(
   }
   const outcome = await ctx.db.runTransaction(async (tx): Promise<InvoicePaymentOutcome> => {
     const [businessSnap, invoiceSnap] = await Promise.all([tx.get(p.business), tx.get(ref)]);
-    const sub = requireSubscription(businessSnap.data() as BusinessDoc | undefined);
+    const businessDoc = businessSnap.data() as BusinessDoc | undefined;
+    const sub = requireSubscription(businessDoc);
     const invoice = invoiceSnap.data() as InvoiceDoc | undefined;
     if (!invoice) throw new Error("invoice record missing");
     if (invoice.payment?.method === "online" && invoice.payment.reference === verified.providerPaymentId) {
@@ -338,11 +357,14 @@ export async function applyVerifiedInvoicePayment(
     }
     if (invoice.status !== "open") return "not_open";
     if (verified.amountMillimes !== invoice.amountMillimes) return "amount_mismatch";
-    markPaid(ctx, p, tx, sub, invoiceId, {
-      method: "online",
-      reference: verified.providerPaymentId,
-      recordedBy: null,
-    });
+    markPaid(
+      ctx,
+      p,
+      tx,
+      { name: businessDoc?.name ?? "", sub },
+      { id: invoiceId, number: invoice.number },
+      { method: "online", reference: verified.providerPaymentId, recordedBy: null },
+    );
     return "paid";
   });
   if (outcome === "paid") ctx.log.info("invoice paid", { invoiceId, method: "online" });

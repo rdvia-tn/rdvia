@@ -1,6 +1,7 @@
 import { HttpsError } from "firebase-functions/https";
 import { Timestamp } from "firebase-admin/firestore";
 import type { AccountRequestRecord, AccountRequestStatus, Command, CommandResults } from "@rdvia/shared";
+import { notifyOperatorsIn } from "../audit.js";
 import type { Ctx } from "../deps.js";
 import { globalPaths } from "../paths.js";
 
@@ -25,6 +26,12 @@ export async function requestAccess(ctx: Ctx): Promise<CommandResults["account.r
       decidedBy: null,
     };
     tx.create(ref, request);
+    // Super admins are told there is someone to approve (ADR-0024).
+    notifyOperatorsIn(ctx, tx, {
+      action: "account.request",
+      actor: { type: "user", uid: ctx.caller.uid },
+      target: { type: "account", id: ctx.caller.uid },
+    });
     return { status: "pending" as AccountRequestStatus, created: true };
   });
   if (created) ctx.log.info("account request created");
@@ -76,6 +83,11 @@ export async function decideAccountRequest(
     if (!snap.exists) throw new HttpsError("not-found", "No request for this account");
     if ((snap.data() as AccountRequestRecord<Timestamp>).status === status) return false;
     tx.update(ref, { status, decidedAt: Timestamp.fromMillis(ctx.now()), decidedBy: ctx.caller.uid });
+    notifyOperatorsIn(ctx, tx, {
+      action: status === "approved" ? "account.approved" : "account.rejected",
+      actor: { type: "operator", uid: ctx.caller.uid },
+      target: { type: "account", id: cmd.uid },
+    });
     return true;
   });
   if (changed) ctx.log.info("account request decided", { account: cmd.uid, status });

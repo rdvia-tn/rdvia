@@ -73,6 +73,8 @@ variable "ttl_collection_groups" {
     "rateLimits",
     "supportAccess",
     "operatorAudit",
+    "notifications",
+    "operatorNotifications",
   ]
 }
 

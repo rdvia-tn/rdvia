@@ -1,28 +1,52 @@
-import type { AppointmentRecord, ConversationRecord } from "@rdvia/shared";
+import type {
+  AppointmentRecord,
+  BusinessNotificationAction,
+  ConversationRecord,
+  NotificationRecord,
+  OperatorNotificationRecord,
+} from "@rdvia/shared";
 import type { Timestamp } from "firebase/firestore";
 import type { Banner } from "../billing/logic";
 import type { Doc } from "../lib/live";
 
 type Conversation = Doc<ConversationRecord<Timestamp>>;
-type Appointment = Doc<AppointmentRecord<Timestamp>>;
+type BusinessNotification = Doc<NotificationRecord<Timestamp>>;
+type OperatorNotification = Doc<OperatorNotificationRecord<Timestamp>>;
 
-/** How far back new bookings are shown, in the notifications and on the home page. */
+/** How far back new bookings are shown on the home page. */
 export const RECENT_MS = 24 * 3_600_000;
+/** The most the bell lists, all sources together. */
+export const MAX_ITEMS = 60;
 
-/** One notification: something that happened and the page that deals with it. */
+/**
+ * One notification: something that happened and the page that deals with it (`href`, or null when no page of the
+ * dashboard does). `mine`: the person did it themselves: it is listed, but never counted as new.
+ */
 export type ActivityItem =
-  | { kind: "attention"; id: string; at: number; href: string; name: string | null }
+  | { kind: "attention"; id: string; at: number; href: string; name: string | null; mine: false }
   | {
-      kind: "booking";
+      kind: "event";
       id: string;
       at: number;
       href: string;
-      name: string | null;
-      serviceId: string;
-      startAt: number;
-      status: Appointment["status"];
+      mine: boolean;
+      action: BusinessNotificationAction;
+      actor: NotificationRecord<unknown>["actor"];
+      target: NotificationRecord<unknown>["target"];
+      details: NotificationRecord<unknown>["details"];
     }
-  | { kind: "billing"; id: string; at: number; href: string; banner: NonNullable<Banner> };
+  | {
+      kind: "platform";
+      id: string;
+      at: number;
+      href: string | null;
+      mine: boolean;
+      action: OperatorNotificationRecord<unknown>["action"];
+      actor: OperatorNotificationRecord<unknown>["actor"];
+      business: OperatorNotificationRecord<unknown>["business"];
+      businessType: OperatorNotificationRecord<unknown>["businessType"];
+    }
+  | { kind: "billing"; id: string; at: number; href: string; banner: NonNullable<Banner>; mine: false };
 
 /** What the person has already seen: everything up to `at`, and the billing reminder with this id. */
 export interface Seen {
@@ -55,45 +79,104 @@ export function todaySummary<A extends Pick<AppointmentRecord<Millis>, "status" 
   return { todays, upcoming, next };
 }
 
-/** Notifications, newest first: the billing reminder (owners), clients waiting for a reply, new bookings. */
+/** Owner-only pages: staff who follow a link there land on the home page instead. */
+const OWNER_PAGES: readonly [prefix: string, href: string][] = [
+  ["member.", "/team"],
+  ["invitation.", "/team"],
+  ["business.transferOwnership", "/team"],
+  ["business.setSettings", "/reminders"],
+  ["business.setOpeningHours", "/hours"],
+  ["business.completeOnboarding", "/home"],
+  ["business.", "/business"],
+  ["service.", "/services"],
+  ["staff.", "/staff"],
+  ["exception.", "/hours"],
+  ["invoice.", "/billing"],
+  ["billing.", "/billing"],
+  ["support.", "/home"],
+];
+
+/** The page that deals with a change in the business. */
+export function eventHref(action: BusinessNotificationAction, owner: boolean): string {
+  if (action.startsWith("appointment.") || action.startsWith("payment.") || action.startsWith("client.")) {
+    return "/agenda";
+  }
+  const page = OWNER_PAGES.find(([prefix]) => action.startsWith(prefix))?.[1] ?? "/home";
+  return owner ? page : "/home";
+}
+
+/** Who is looking, to tell their own actions apart and send them to the pages they can open. */
+export interface Viewer {
+  uid: string | null;
+  owner: boolean;
+}
+
+/**
+ * Notifications, newest first: the billing reminder (owners) on top, then clients waiting for a reply, what changed
+ * in the business (bookings, the team, settings, billing) and, for super admins, what happened on the platform.
+ */
 export function activityItems(
-  attention: readonly Conversation[],
-  bookings: readonly Appointment[],
+  sources: {
+    attention: readonly Conversation[];
+    events: readonly BusinessNotification[];
+    platform: readonly OperatorNotification[];
+  },
   banner: Banner,
   now: number,
+  viewer: Viewer,
 ): ActivityItem[] {
   const items: ActivityItem[] = [
-    ...attention.map((c): ActivityItem => ({
+    ...sources.attention.map((c): ActivityItem => ({
       kind: "attention",
       id: `attention:${c.id}`,
       at: c.lastMessageAt.toMillis(),
       href: `/inbox/${c.id}`,
       name: c.profileName ?? c.clientPhone,
+      mine: false,
     })),
-    ...bookings
-      .filter((a) => byAssistant(a) && a.status !== "cancelled")
-      .map((a): ActivityItem => ({
-        kind: "booking",
-        id: `booking:${a.id}`,
-        at: a.createdAt.toMillis(),
-        href: "/agenda",
-        name: a.clientName,
-        serviceId: a.serviceId,
-        startAt: a.startAt.toMillis(),
-        status: a.status,
-      })),
+    ...sources.events.map((n): ActivityItem => ({
+      kind: "event",
+      id: `event:${n.id}`,
+      at: n.at.toMillis(),
+      href: eventHref(n.action, viewer.owner),
+      mine: "uid" in n.actor && n.actor.uid === viewer.uid,
+      action: n.action,
+      actor: n.actor,
+      target: n.target,
+      details: n.details,
+    })),
+    ...sources.platform.map((n): ActivityItem => ({
+      kind: "platform",
+      id: `platform:${n.id}`,
+      at: n.at.toMillis(),
+      href: n.action === "waitlist.signup" ? null : "/operator",
+      mine: "uid" in n.actor && n.actor.uid === viewer.uid,
+      action: n.action,
+      actor: n.actor,
+      business: n.business,
+      businessType: n.businessType,
+    })),
   ];
   items.sort((x, y) => y.at - x.at);
+  items.splice(MAX_ITEMS);
   if (banner) {
     const date = banner.kind === "suspended" ? "" : String(banner.date);
-    items.unshift({ kind: "billing", id: `billing:${banner.kind}:${date}`, at: now, href: "/billing", banner });
+    items.unshift({
+      kind: "billing",
+      id: `billing:${banner.kind}:${date}`,
+      at: now,
+      href: "/billing",
+      banner,
+      mine: false,
+    });
   }
   return items;
 }
 
-/** Whether a notification arrived after the person last opened the list. */
+/** Whether a notification arrived after the person last opened the list. What they did themselves is never new. */
 export function isUnread(item: ActivityItem, seen: Seen): boolean {
-  return item.kind === "billing" ? item.id !== seen.billing : item.at > seen.at;
+  if (item.kind === "billing") return item.id !== seen.billing;
+  return !item.mine && item.at > seen.at;
 }
 
 /** Everything in `items` marked as seen, from `now` on. */
@@ -101,12 +184,12 @@ export function seenNow(items: readonly ActivityItem[], now: number): Seen {
   return { at: now, billing: items.find((i) => i.kind === "billing")?.id ?? null };
 }
 
-const storageKey = (businessId: string) => `rdvia.notifications.${businessId}`;
+const storageKey = (scope: string) => `rdvia.notifications.${scope}`;
 
-/** What was seen in this business on this device (nothing when storage is blocked or holds something else). */
-export function readSeen(businessId: string): Seen {
+/** What was seen in this business (or, outside one, on the platform) on this device. */
+export function readSeen(scope: string): Seen {
   try {
-    const raw = window.localStorage.getItem(storageKey(businessId));
+    const raw = window.localStorage.getItem(storageKey(scope));
     const value: unknown = raw ? JSON.parse(raw) : null;
     if (value && typeof value === "object" && "at" in value && typeof value.at === "number") {
       const billing = "billing" in value && typeof value.billing === "string" ? value.billing : null;
@@ -118,9 +201,9 @@ export function readSeen(businessId: string): Seen {
   return NOTHING_SEEN;
 }
 
-export function writeSeen(businessId: string, seen: Seen): void {
+export function writeSeen(scope: string, seen: Seen): void {
   try {
-    window.localStorage.setItem(storageKey(businessId), JSON.stringify(seen));
+    window.localStorage.setItem(storageKey(scope), JSON.stringify(seen));
   } catch {
     // Blocked storage: the list is marked read for this visit only.
   }

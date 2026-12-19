@@ -1,5 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { activityItems, isUnread, NOTHING_SEEN, readSeen, seenNow, timeAgo, todaySummary, writeSeen } from "./activity";
+import {
+  activityItems,
+  eventHref,
+  isUnread,
+  MAX_ITEMS,
+  NOTHING_SEEN,
+  readSeen,
+  seenNow,
+  timeAgo,
+  todaySummary,
+  writeSeen,
+} from "./activity";
 
 const ts = (ms: number) => ({ toMillis: () => ms });
 const H = 3_600_000;
@@ -8,37 +19,105 @@ const NOW = 100 * H;
 function conversation(id: string, at: number, profileName: string | null = "Lina") {
   return { id, lastMessageAt: ts(at), profileName, clientPhone: null } as never;
 }
-function booking(id: string, createdAt: number, by: "ai" | "client" | "member", status = "confirmed") {
+function event(id: string, at: number, action: string, actor: object = { type: "member", uid: "u2" }) {
   return {
     id,
-    createdAt: ts(createdAt),
-    startAt: ts(NOW + 24 * H),
-    createdBy: by === "member" ? { type: "member", uid: "u1" } : { type: by },
-    status,
-    clientName: "Sami",
-    serviceId: "s1",
+    at: ts(at),
+    action,
+    actor,
+    target: { type: "appointment", id: "a1" },
+    audience: "team",
+    details: {},
   } as never;
 }
+function platform(id: string, at: number, action: string, actor: object = { type: "user", uid: "u3" }) {
+  return {
+    id,
+    at: ts(at),
+    action,
+    actor,
+    target: { type: "account", id: "u3" },
+    business: null,
+    businessType: null,
+  } as never;
+}
+const OWNER = { uid: "me", owner: true };
+const STAFF = { uid: "me", owner: false };
+const sources = (s: { attention?: never[]; events?: never[]; platform?: never[] }) => ({
+  attention: s.attention ?? [],
+  events: s.events ?? [],
+  platform: s.platform ?? [],
+});
 
 describe("activityItems", () => {
-  it("lists clients waiting and the assistant's bookings, newest first", () => {
+  it("lists clients waiting, changes in the business and the platform's news, newest first", () => {
     const items = activityItems(
-      [conversation("c1", NOW - 3 * H)],
-      [booking("a1", NOW - H, "ai"), booking("a2", NOW - 5 * H, "client")],
+      sources({
+        attention: [conversation("c1", NOW - 3 * H)],
+        events: [event("n1", NOW - H, "appointment.create"), event("n2", NOW - 5 * H, "member.add")],
+        platform: [platform("p1", NOW - 2 * H, "account.request")],
+      }),
       null,
       NOW,
+      OWNER,
     );
-    expect(items.map((i) => i.id)).toEqual(["booking:a1", "attention:c1", "booking:a2"]);
-    expect(items[1]).toMatchObject({ kind: "attention", href: "/inbox/c1", name: "Lina" });
+    expect(items.map((i) => i.id)).toEqual(["event:n1", "platform:p1", "attention:c1", "event:n2"]);
+    expect(items[2]).toMatchObject({ kind: "attention", href: "/inbox/c1", name: "Lina" });
+    expect(items[0]).toMatchObject({ kind: "event", action: "appointment.create", href: "/agenda", mine: false });
+    expect(items[1]).toMatchObject({ kind: "platform", href: "/operator" });
   });
 
-  it("leaves out bookings a member typed in and cancelled ones", () => {
-    const items = activityItems([], [booking("a1", NOW, "member"), booking("a2", NOW, "ai", "cancelled")], null, NOW);
-    expect(items).toEqual([]);
+  it("keeps bookings made in the dashboard, by anyone", () => {
+    const items = activityItems(
+      sources({ events: [event("n1", NOW, "appointment.create", { type: "member", uid: "u2" })] }),
+      null,
+      NOW,
+      STAFF,
+    );
+    expect(items).toHaveLength(1);
+  });
+
+  it("marks what the person did themselves", () => {
+    const items = activityItems(
+      sources({
+        events: [event("n1", NOW, "appointment.create", { type: "member", uid: "me" })],
+        platform: [platform("p1", NOW, "account.approved", { type: "operator", uid: "me" })],
+      }),
+      null,
+      NOW,
+      OWNER,
+    );
+    expect(items.map((i) => i.mine)).toEqual([true, true]);
+  });
+
+  it("sends staff home instead of to the owner's pages", () => {
+    const one = (viewer: typeof OWNER) =>
+      activityItems(sources({ events: [event("n1", NOW, "member.add")] }), null, NOW, viewer)[0]?.href;
+    expect(one(OWNER)).toBe("/team");
+    expect(one(STAFF)).toBe("/home");
+  });
+
+  it("gives a waitlist sign-up no page", () => {
+    const [item] = activityItems(sources({ platform: [platform("p1", NOW, "waitlist.signup")] }), null, NOW, OWNER);
+    expect(item?.href).toBeNull();
+  });
+
+  it("keeps the newest when there are too many", () => {
+    const events = Array.from({ length: MAX_ITEMS + 5 }, (_, i) =>
+      event(`n${String(i)}`, NOW - i * 60_000, "appointment.create"),
+    );
+    const items = activityItems(sources({ events }), null, NOW, OWNER);
+    expect(items).toHaveLength(MAX_ITEMS);
+    expect(items[0]?.id).toBe("event:n0");
   });
 
   it("puts the billing reminder first", () => {
-    const items = activityItems([conversation("c1", NOW)], [], { kind: "pastDue", date: NOW + 48 * H }, NOW);
+    const items = activityItems(
+      sources({ attention: [conversation("c1", NOW)] }),
+      { kind: "pastDue", date: NOW + 48 * H },
+      NOW,
+      OWNER,
+    );
     expect(items[0]).toMatchObject({
       kind: "billing",
       href: "/billing",
@@ -47,22 +126,45 @@ describe("activityItems", () => {
   });
 });
 
+describe("eventHref", () => {
+  it("opens the page that deals with the change", () => {
+    expect(eventHref("appointment.cancelled", false)).toBe("/agenda");
+    expect(eventHref("payment.refunded", true)).toBe("/agenda");
+    expect(eventHref("service.update", true)).toBe("/services");
+    expect(eventHref("exception.create", true)).toBe("/hours");
+    expect(eventHref("business.setSettings", true)).toBe("/reminders");
+    expect(eventHref("business.update", true)).toBe("/business");
+    expect(eventHref("invoice.paid", true)).toBe("/billing");
+    expect(eventHref("support.open", true)).toBe("/home");
+  });
+});
+
 describe("what is unread", () => {
   const items = activityItems(
-    [conversation("c1", NOW - H)],
-    [booking("a1", NOW - 2 * H, "ai")],
+    sources({
+      attention: [conversation("c1", NOW - H)],
+      events: [
+        event("n1", NOW - 2 * H, "appointment.create"),
+        event("n2", NOW - 30 * 60_000, "service.create", { type: "member", uid: "me" }),
+      ],
+    }),
     { kind: "suspended" },
     NOW,
+    OWNER,
   );
 
-  it("is everything the first time", () => {
-    expect(items.filter((i) => isUnread(i, NOTHING_SEEN))).toHaveLength(3);
+  it("is everything the first time, except what the person did", () => {
+    expect(items.filter((i) => isUnread(i, NOTHING_SEEN)).map((i) => i.id)).toEqual([
+      "billing:suspended:",
+      "attention:c1",
+      "event:n1",
+    ]);
   });
 
   it("is only what came after the list was opened, and a new billing reminder", () => {
     const seen = seenNow(items, NOW - 90 * 60_000);
     expect(items.filter((i) => isUnread(i, seen)).map((i) => i.id)).toEqual(["attention:c1"]);
-    const later = activityItems([], [], { kind: "pastDue", date: NOW }, NOW);
+    const later = activityItems(sources({}), { kind: "pastDue", date: NOW }, NOW, OWNER);
     expect(isUnread(later[0] as never, seen)).toBe(true);
   });
 });
@@ -72,10 +174,11 @@ describe("what was seen, on this device", () => {
     window.localStorage.clear();
   });
 
-  it("is kept per business", () => {
+  it("is kept per business, and for the platform", () => {
     writeSeen("b1", { at: 42, billing: "billing:suspended:" });
     expect(readSeen("b1")).toEqual({ at: 42, billing: "billing:suspended:" });
     expect(readSeen("b2")).toEqual(NOTHING_SEEN);
+    expect(readSeen("platform")).toEqual(NOTHING_SEEN);
   });
 
   it("starts again from a broken value", () => {

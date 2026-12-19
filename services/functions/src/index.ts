@@ -18,6 +18,7 @@ import { expireHolds } from "./domain/deposits.js";
 import { dispatchReminders, REMINDER_QUEUE, sendReminder as handleReminder } from "./domain/reminders.js";
 import { checkHealth } from "./health.js";
 import { createLogger } from "./log.js";
+import { onWaitlistSignup } from "./notifications.js";
 import { INBOUND_QUEUE, processInbound as handleInbound } from "./messaging/inbound.js";
 import { handleWhatsAppWebhook } from "./messaging/webhook.js";
 import { handlePaymentWebhook, PAYMENT_QUEUE, processPayment as handlePayment } from "./payments/pipeline.js";
@@ -389,6 +390,20 @@ export const pushOnBooking = onDocumentCreated(
     }
   },
 );
+
+/**
+ * Tell Rdvia's super admins about a landing page sign-up (ADR-0024). The document id is the person's WhatsApp number:
+ * it is never logged or copied.
+ */
+export const notifyOnWaitlist = onDocumentCreated("waitlist/{signupId}", async (event) => {
+  const correlationId = randomUUID();
+  const log = createLogger({ correlationId });
+  try {
+    await onWaitlistSignup(deps, { id: event.id }, event.data?.data(), log);
+  } catch (err) {
+    log.error("waitlist notification failed", { error: err instanceof Error ? err.message : String(err) });
+  }
+});
 
 /** One push event to the team's devices through the Expo Push Service. */
 export const sendPush = onTaskDispatched<PushTask>(

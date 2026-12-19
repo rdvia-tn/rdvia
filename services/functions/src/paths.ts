@@ -26,6 +26,7 @@ export function paths(db: Firestore, businessId: string) {
     calls: business.collection(COLLECTIONS.calls),
     invoices: business.collection(COLLECTIONS.invoices),
     supportAccess: business.collection(COLLECTIONS.supportAccess),
+    notifications: business.collection(COLLECTIONS.notifications),
   };
 }
 export type TenantPaths = ReturnType<typeof paths>;
@@ -47,6 +48,7 @@ export function globalPaths(db: Firestore) {
     platformAdmins: db.collection(COLLECTIONS.platformAdmins),
     accountRequests: db.collection(COLLECTIONS.accountRequests),
     operatorAudit: db.collection(COLLECTIONS.operatorAudit),
+    operatorNotifications: db.collection(COLLECTIONS.operatorNotifications),
   };
 }
 

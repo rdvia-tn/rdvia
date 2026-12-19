@@ -9,7 +9,7 @@ import {
   type InvitationRecord,
   type MemberRecord,
 } from "@rdvia/shared";
-import { audit } from "../audit.js";
+import { audit, notifyOperatorsIn } from "../audit.js";
 import { iso } from "../convert.js";
 import type { Ctx } from "../deps.js";
 import { businessEntitlements } from "../domain/billing.js";
@@ -117,6 +117,13 @@ export async function acceptInvitation(
     const member: MemberRecord<Timestamp> = { role: inv.role, email: ctx.caller.email, createdAt: now };
     tx.create(p.member(ctx.caller.uid), member);
     audit(ctx, p, tx, "member.add", { type: "member", id: ctx.caller.uid });
+    // An account that joins by invitation needs no approval (ADR-0019): super admins are told it arrived.
+    notifyOperatorsIn(ctx, tx, {
+      action: "member.add",
+      actor: { type: "user", uid: ctx.caller.uid },
+      target: { type: "account", id: ctx.caller.uid },
+      business: { id: businessId, name: (businessSnap.data() as BusinessRecord<Timestamp>).name },
+    });
     return inv.role;
   });
 

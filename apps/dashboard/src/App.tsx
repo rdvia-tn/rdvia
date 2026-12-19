@@ -5,6 +5,7 @@ import { AccountPage } from "./account/AccountPage";
 import { ApprovalGate } from "./account/ApprovalGate";
 import { AgendaPage } from "./agenda/AgendaPage";
 import { HomePage } from "./home/HomePage";
+import { NotificationBell, NotificationsProvider } from "./home/notifications";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { BillingPage } from "./billing/BillingPage";
 import { OperatorPage } from "./billing/OperatorPage";
@@ -184,21 +185,27 @@ function BeforeSetup({ other, children }: { other: { to: string; label: string }
   );
 }
 
-/** The operator page for an operator whose dashboard is not there (no business, or one still being set up). */
+/**
+ * The operator page for an operator whose dashboard is not there (no business, or one still being set up), with the
+ * bell: new accounts, businesses and waitlist sign-ups reach super admins here too (ADR-0024).
+ */
 function OperatorOutside({ settingUp }: { settingUp: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="mx-auto flex min-h-dvh max-w-4xl flex-col gap-6 px-4 py-8">
-      <OutsideHeader
-        links={[
-          ...(settingUp ? [{ to: "/onboarding", label: t("onboarding.title") }] : []),
-          { to: "/profile", label: t("nav.profile") },
-          { to: "/account", label: t("nav.account") },
-        ]}
-      />
-      <main>
-        <OperatorPage />
-      </main>
-    </div>
+    <NotificationsProvider>
+      <div className="mx-auto flex min-h-dvh max-w-4xl flex-col gap-6 px-4 py-8">
+        <OutsideHeader
+          links={[
+            ...(settingUp ? [{ to: "/onboarding", label: t("onboarding.title") }] : []),
+            { to: "/profile", label: t("nav.profile") },
+            { to: "/account", label: t("nav.account") },
+          ]}
+          extra={<NotificationBell variant="icon" anchor="parent" />}
+        />
+        <main>
+          <OperatorPage />
+        </main>
+      </div>
+    </NotificationsProvider>
   );
 }
