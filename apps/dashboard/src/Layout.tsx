@@ -24,6 +24,7 @@ import {
   type IconProps,
 } from "./components/icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { Avatar, IconButton, Logo, cx } from "./components/ui";
 import { SupportBanner } from "./operator/SupportBanner";
 import { shownName } from "./profile/logic";
@@ -93,18 +94,18 @@ export function Layout() {
     <div className="min-h-dvh lg:ps-64">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:shadow-lift"
+        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lift"
       >
         {t("app.skipToContent")}
       </a>
 
       {/* Wide screens: the menu stays on the side. */}
-      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/70 bg-white lg:block">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/70 bg-surface lg:block">
         <SideMenu />
       </aside>
 
       {/* Small screens: a top bar, and the same menu in a drawer. */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/70 bg-white/85 px-3 py-2 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/70 bg-surface/85 px-3 py-2 backdrop-blur-md lg:hidden">
         <IconButton
           aria-label={t("shell.openMenu")}
           aria-expanded={menuOpen}
@@ -172,9 +173,10 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
       <header className="flex items-center gap-2 px-5 pt-5 pb-4">
         <Logo className="me-auto" />
         <LanguageSwitcher />
+        <ThemeToggle />
         {closeButton}
       </header>
-      <div className="mx-3 flex items-center gap-3 rounded-2xl border border-brand-100 bg-linear-to-b from-brand-50 to-white p-2.5">
+      <div className="mx-3 flex items-center gap-3 rounded-2xl border border-brand-100 bg-linear-to-b from-brand-50 to-surface p-2.5">
         <Avatar name={business.name} size="sm" />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink-900">{business.name}</p>
@@ -194,7 +196,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cx(
-                        "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium",
+                        "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium",
                         "transition-colors duration-200",
                         "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
                         // A bar on the start edge grows in for the page that is open.
@@ -295,7 +297,7 @@ function Drawer({ label, onClose, children }: { label: string; onClose: () => vo
         if (e.target === e.currentTarget) onClose();
       }}
       className={cx(
-        "m-0 h-dvh max-h-none w-72 max-w-[86vw] bg-white p-0 shadow-pop",
+        "m-0 h-dvh max-h-none w-72 max-w-[86vw] bg-surface p-0 shadow-pop",
         "backdrop:bg-ink-950/50",
         "motion-safe:animate-drawer motion-safe:backdrop:animate-fade-in",
       )}

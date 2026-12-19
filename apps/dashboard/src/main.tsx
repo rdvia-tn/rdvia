@@ -12,10 +12,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { initI18n } from "./i18n";
+import { initTheme } from "./lib/theme";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing");
 
+initTheme();
 await initI18n();
 createRoot(root).render(
   <StrictMode>

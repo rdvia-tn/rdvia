@@ -199,8 +199,8 @@ export function NewAppointmentDialog({
                         "rounded-lg border px-3 py-1.5 text-sm font-medium tabular-nums transition duration-150",
                         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
                         chosen
-                          ? "border-brand bg-brand text-white"
-                          : "border-ink-200 bg-white text-ink-700 hover:border-brand hover:bg-brand-50",
+                          ? "border-brand bg-brand text-on-brand"
+                          : "border-ink-200 bg-surface text-ink-700 hover:border-brand hover:bg-brand-50",
                       )}
                     >
                       <span dir="ltr">{formatTime(Date.parse(s.startAt), zone, locale)}</span>

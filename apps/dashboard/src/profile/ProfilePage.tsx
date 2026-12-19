@@ -92,7 +92,7 @@ function IdentityCard({ user, operator }: { user: ProfileUser; operator: boolean
   return (
     <section
       aria-label={t("profile.identity")}
-      className="overflow-hidden rounded-xl border border-ink-200/80 bg-white shadow-card"
+      className="overflow-hidden rounded-xl border border-ink-200/80 bg-surface shadow-card"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-5 sm:p-6">
         <Avatar name={name || "?"} size="xl" />
@@ -136,7 +136,7 @@ function IdentityCard({ user, operator }: { user: ProfileUser; operator: boolean
 
 function Fact({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 bg-white px-5 py-4 sm:px-6">
+    <div className="flex items-start gap-3 bg-surface px-5 py-4 sm:px-6">
       <span aria-hidden className="mt-0.5 text-ink-400">
         {icon}
       </span>
@@ -372,7 +372,7 @@ function LanguageCard() {
                   "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
                   selected
                     ? "border-brand bg-brand-50 text-brand-800"
-                    : "border-ink-200 bg-white text-ink-700 hover:border-ink-300 hover:bg-ink-50",
+                    : "border-ink-200 bg-surface text-ink-700 hover:border-ink-300 hover:bg-ink-50",
                 )}
               >
                 <input
@@ -392,7 +392,7 @@ function LanguageCard() {
                   aria-hidden
                   className={cx(
                     "grid size-5 place-items-center rounded-full transition",
-                    selected ? "bg-brand text-white motion-safe:animate-pop" : "border border-ink-300",
+                    selected ? "bg-brand text-on-brand motion-safe:animate-pop" : "border border-ink-300",
                   )}
                 >
                   {selected && <CheckIcon className="size-3.5" />}

@@ -58,7 +58,7 @@ export function RemindersForm() {
               key={offset}
               className={cx(
                 "rounded-xl border px-3.5 py-2.5 transition duration-200",
-                offsets.includes(offset) ? "border-brand/40 bg-brand-50/60" : "border-ink-100 bg-white",
+                offsets.includes(offset) ? "border-brand/40 bg-brand-50/60" : "border-ink-100 bg-surface",
               )}
             >
               <Checkbox

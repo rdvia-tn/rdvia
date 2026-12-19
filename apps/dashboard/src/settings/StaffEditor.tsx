@@ -99,7 +99,7 @@ function StaffForm({ member, onDone }: { member?: Staff; onDone: () => void }) {
             }}
           />
           {customHours && (
-            <div className="rounded-xl border border-ink-100 bg-white px-3.5">
+            <div className="rounded-xl border border-ink-100 bg-surface px-3.5">
               <HoursEditor value={customHours} onChange={setCustomHours} idPrefix={`staff-${member?.id ?? "new"}`} />
             </div>
           )}

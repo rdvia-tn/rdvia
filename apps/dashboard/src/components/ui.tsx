@@ -30,20 +30,22 @@ const LIFT =
 
 const VARIANTS: Record<Variant, string> = {
   primary: cx(
-    "bg-brand text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.16),0_1px_2px_rgb(10_15_28/0.14)]",
+    // A soft light from the top over the brand colour: one hue, a little depth.
+    "bg-brand bg-linear-to-b from-white/14 to-transparent text-on-brand",
+    "shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(10_15_28/0.16)]",
     "not-disabled:hover:bg-brand-dark not-disabled:hover:shadow-glow",
-    "disabled:bg-ink-100 disabled:text-ink-400 disabled:shadow-none",
+    "disabled:bg-ink-100 disabled:bg-none disabled:text-ink-400 disabled:shadow-none",
     LIFT,
   ),
   secondary: cx(
-    "border border-ink-200 bg-white text-ink-900 shadow-card",
+    "border border-ink-200 bg-surface text-ink-900 shadow-card",
     "not-disabled:hover:border-brand-200 not-disabled:hover:text-brand-700 not-disabled:hover:shadow-lift",
     "disabled:text-ink-300 disabled:shadow-none",
     LIFT,
   ),
   ghost: "text-ink-500 hover:bg-ink-100 hover:text-ink-900 disabled:text-ink-300 not-disabled:active:scale-[0.97]",
   danger: cx(
-    "border border-red-200 bg-white text-red-700",
+    "border border-red-200 bg-surface text-red-700",
     "not-disabled:hover:border-red-300 not-disabled:hover:bg-red-50",
     "disabled:border-ink-200 disabled:text-ink-300",
     LIFT,
@@ -51,15 +53,16 @@ const VARIANTS: Record<Variant, string> = {
   dangerSolid: cx(
     "bg-red-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14)]",
     "not-disabled:hover:bg-red-700 not-disabled:hover:shadow-[0_8px_20px_-8px_rgb(220_38_38/0.55)]",
+    "dark:not-disabled:hover:bg-red-500",
     "disabled:bg-ink-100 disabled:text-ink-400 disabled:shadow-none",
     LIFT,
   ),
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "gap-1.5 rounded-lg px-3 py-1.5 text-sm",
-  md: "gap-2 rounded-[0.625rem] px-4 py-2 text-sm",
-  lg: "gap-2 rounded-xl px-5 py-2.5 text-base",
+  sm: "min-h-8 gap-1.5 rounded-lg px-3 py-1 text-sm",
+  md: "min-h-10 gap-2 rounded-xl px-4 py-2 text-sm",
+  lg: "min-h-12 gap-2 rounded-xl px-5 py-2.5 text-base",
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -136,7 +139,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-[0.625rem] bg-ink-100 p-0.5">
+    <div role="group" aria-label={label} className="inline-flex rounded-xl bg-ink-100 p-1">
       {options.map((option) => (
         <button
           key={option.value}
@@ -150,7 +153,7 @@ export function Segmented<T extends string>({
             "transition-[background-color,color,box-shadow] duration-200",
             FOCUS,
             value === option.value
-              ? "bg-white text-brand-700 shadow-[0_1px_3px_rgb(20_26_40/0.12)]"
+              ? "bg-surface text-brand-700 shadow-[0_1px_3px_rgb(20_26_40/0.12)]"
               : "text-ink-500 hover:text-ink-900",
           )}
         >
@@ -194,9 +197,10 @@ function FieldShell({ id, label, hint, error, children }: FieldProps & { id: str
 /** Look of every text input, select and text area. */
 export const inputClass = (error?: unknown): string =>
   cx(
-    "w-full rounded-[0.625rem] border bg-white px-3 py-2.5 text-sm text-ink-900",
+    "min-h-11 w-full rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink-900",
+    "shadow-[inset_0_1px_2px_rgb(20_26_40/0.04)]",
     "transition-[border-color,box-shadow] duration-150",
-    "placeholder:text-ink-400 hover:border-ink-300 focus:ring-3 focus:outline-none",
+    "placeholder:text-ink-400 hover:border-ink-300 focus:ring-4 focus:outline-none",
     "disabled:cursor-not-allowed disabled:bg-ink-50 disabled:text-ink-400",
     error
       ? "border-red-400 focus:border-red-500 focus:ring-red-500/15"
@@ -250,7 +254,7 @@ export function TextField({
             setShown((s) => !s);
           }}
           className={cx(
-            "absolute inset-y-0 end-0 grid w-11 place-items-center rounded-e-[0.625rem] text-ink-400",
+            "absolute inset-y-0 end-0 grid w-11 place-items-center rounded-e-xl text-ink-400",
             "transition-[color,transform] duration-150 hover:text-brand-700 not-disabled:active:scale-90",
             "disabled:cursor-not-allowed disabled:opacity-40",
             "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
@@ -346,7 +350,7 @@ export function Switch({
         className={cx(
           "relative h-5.5 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-ink-200 transition-colors",
           "duration-200 checked:bg-brand disabled:cursor-not-allowed disabled:opacity-50",
-          "before:absolute before:start-0.5 before:top-0.5 before:size-4.5 before:rounded-full before:bg-white",
+          "before:absolute before:start-0.5 before:top-0.5 before:size-4.5 before:rounded-full before:bg-surface",
           "before:shadow-sm before:transition-transform before:duration-200",
           "checked:before:translate-x-[1.125rem] rtl:checked:before:-translate-x-[1.125rem]",
           FOCUS,
@@ -360,7 +364,7 @@ export function Switch({
 
 /** Look of the small time inputs of the hours editors. */
 export const TIME_INPUT =
-  "rounded-lg border border-ink-200 bg-white px-1.5 py-1.5 font-mono text-sm text-ink-900 tabular-nums sm:px-2.5 " +
+  "rounded-lg border border-ink-200 bg-surface px-1.5 py-1.5 font-mono text-sm text-ink-900 tabular-nums sm:px-2.5 " +
   "transition-[border-color,box-shadow] duration-150 hover:border-ink-300 focus:border-brand focus:ring-3 " +
   "focus:ring-brand/15 focus:outline-none";
 
@@ -379,7 +383,7 @@ export function Card({
   return (
     <section
       className={cx(
-        "rounded-2xl border bg-white p-5 shadow-card sm:p-6",
+        "rounded-2xl border bg-surface p-5 shadow-card sm:p-6",
         tone === "danger" ? "border-red-200" : "border-ink-200/80",
         className,
       )}
@@ -402,7 +406,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-[1.75rem] leading-tight text-ink-900">{title}</h1>
+        <h1 className="text-[2rem] leading-tight tracking-tight text-ink-900 rtl:tracking-normal">{title}</h1>
         {description && <p className="mt-1 max-w-prose text-sm text-ink-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -415,12 +419,12 @@ export const FORM_PANEL = "rounded-2xl border border-brand-100 bg-brand-50/40 p-
 
 /** One row of a list (service, staff member, user…): a surface step under the pointer. */
 export const LIST_ROW =
-  "flex items-center gap-3 rounded-xl border border-ink-200/80 bg-white px-4 py-3 " +
+  "flex items-center gap-3 rounded-xl border border-ink-200/80 bg-surface px-4 py-3 " +
   "transition-[border-color,box-shadow] duration-200 hover:border-brand-200 hover:shadow-lift";
 
 /** Small neutral tile for the icon at the start of a row. */
 export const ROW_ICON =
-  "grid size-10 shrink-0 place-items-center rounded-[0.625rem] bg-brand-50 text-brand-600 ring-1 ring-brand-100";
+  "grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100";
 
 /** Heading of a card: a small muted icon, the title, one line of help and the card's own actions. */
 export function CardHeader({
@@ -471,7 +475,7 @@ const ALERT_TONES: Record<Tone, { box: string; icon: ReactNode }> = {
   error: { box: "border-red-200 bg-red-50 text-red-800", icon: <AlertCircleIcon className="size-4.5" /> },
   warning: { box: "border-amber-200 bg-amber-50 text-amber-900", icon: <AlertTriangleIcon className="size-4.5" /> },
   success: { box: "border-emerald-200 bg-emerald-50 text-emerald-900", icon: <CheckCircleIcon className="size-4.5" /> },
-  info: { box: "border-ink-200 bg-white text-ink-700", icon: <InfoIcon className="size-4.5" /> },
+  info: { box: "border-ink-200 bg-surface text-ink-700", icon: <InfoIcon className="size-4.5" /> },
 };
 
 /**
@@ -492,7 +496,7 @@ export function Alert({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className={cx("flex gap-2.5 rounded-lg border px-3 py-2.5 text-sm motion-safe:animate-fade-in", look.box)}
+      className={cx("flex gap-2.5 rounded-xl border px-3.5 py-3 text-sm motion-safe:animate-fade-in", look.box)}
     >
       <span className="mt-px shrink-0">{look.icon}</span>
       <div className="min-w-0">
@@ -566,7 +570,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset",
+        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset",
         BADGE_TONES[tone],
         className,
       )}
@@ -708,7 +712,7 @@ export function Modal({ title, onClose, children }: { title: ReactNode; onClose:
       aria-labelledby={titleId}
       onClose={onClose}
       className={cx(
-        "m-auto w-[min(36rem,calc(100%-2rem))] rounded-2xl bg-white p-0 text-ink-900 shadow-pop",
+        "m-auto w-[min(36rem,calc(100%-2rem))] rounded-2xl bg-surface p-0 text-ink-900 shadow-pop",
         "backdrop:bg-ink-950/50 backdrop:backdrop-blur-[2px]",
         "motion-safe:animate-pop motion-safe:backdrop:animate-fade-in",
       )}

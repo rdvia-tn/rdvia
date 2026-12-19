@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { SignOutIcon } from "./icons";
 import { Button, Logo } from "./ui";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ThemeToggle } from "./ThemeToggle";
 
 /**
  * Header of the pages shown outside the dashboard layout (no business set up yet, or an operator without one):
@@ -26,6 +27,7 @@ export function OutsideHeader({ links }: { links: readonly { to: string; label: 
           </Link>
         ))}
         <LanguageSwitcher />
+        <ThemeToggle />
         <Button
           variant="ghost"
           icon={<SignOutIcon className="size-4 rtl:-scale-x-100" />}

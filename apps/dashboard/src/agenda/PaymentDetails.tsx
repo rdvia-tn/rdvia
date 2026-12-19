@@ -72,7 +72,7 @@ export function PaymentDetails({ appointment: a, locale }: { appointment: Appoin
       {payments.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label={t("appointment.payment")}>
           {payments.map((p) => (
-            <li key={p.id} className="rounded-lg border border-ink-100 bg-white p-3">
+            <li key={p.id} className="rounded-lg border border-ink-100 bg-surface p-3">
               <p>
                 <span className="font-medium">{t(`payments.status.${p.status}`)}</span>
                 <span className="text-ink-500"> · {money(p.amountMillimes)}</span>

@@ -32,6 +32,7 @@ export const fr: Messages<typeof en> = {
     signOut: "Se déconnecter",
   },
   shell: {
+    darkMode: "Mode sombre",
     openMenu: "Ouvrir le menu",
     closeMenu: "Fermer le menu",
     daily: "Au quotidien",

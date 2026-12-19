@@ -56,7 +56,7 @@ const STATUS_STYLE: Record<Appointment["status"], string> = {
   pending_deposit: "border-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100",
   completed: "border-ink-300 bg-ink-100 text-ink-600 hover:bg-ink-200/70",
   no_show: "border-red-400 bg-red-50 text-red-800 hover:bg-red-100",
-  cancelled: "border-ink-200 bg-white text-ink-400 line-through",
+  cancelled: "border-ink-200 bg-surface text-ink-400 line-through",
 };
 
 /** Statuses explained under the grid, with the colour of their blocks. */
@@ -202,7 +202,7 @@ export function AgendaPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-ink-200/80 bg-white p-2 shadow-card">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-ink-200/80 bg-surface p-2 shadow-card">
         <Segmented
           label={t("agenda.view")}
           value={view}
@@ -276,7 +276,7 @@ export function AgendaPage() {
           </EmptyState>
         </Card>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-ink-200/80 bg-white shadow-card">
+        <div className="overflow-hidden rounded-xl border border-ink-200/80 bg-surface shadow-card">
           <div className="overflow-x-auto">
             <div
               className="grid min-w-max"
@@ -299,7 +299,9 @@ export function AgendaPage() {
                         <span className="truncate">{col.label}</span>
                       </>
                     ) : (
-                      <span className={cx(isToday && "rounded-md bg-brand px-2 py-0.5 text-white")}>{col.label}</span>
+                      <span className={cx(isToday && "rounded-md bg-brand px-2 py-0.5 text-on-brand")}>
+                        {col.label}
+                      </span>
                     )}
                   </div>
                 );
@@ -335,7 +337,7 @@ export function AgendaPage() {
                     {open.map((o) => (
                       <div
                         key={`${String(o.start)}-${String(o.end)}`}
-                        className="absolute inset-x-0 bg-white"
+                        className="absolute inset-x-0 bg-surface"
                         style={{
                           insetBlockStart: y(o.start),
                           blockSize: `${String((o.end - o.start) * PX_PER_MIN)}px`,

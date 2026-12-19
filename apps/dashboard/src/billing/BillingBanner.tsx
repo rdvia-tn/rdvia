@@ -48,8 +48,8 @@ export function BillingBanner() {
             "rounded-lg px-3 py-1 text-xs font-medium text-white transition-colors duration-150",
             "focus-visible:outline-2 focus-visible:outline-offset-2",
             banner.kind === "suspended"
-              ? "bg-red-700 hover:bg-red-800 focus-visible:outline-red-700"
-              : "bg-amber-700 hover:bg-amber-800 focus-visible:outline-amber-700",
+              ? "bg-red-700 hover:bg-red-800 focus-visible:outline-red-700 dark:bg-red-500 dark:text-ink-950 dark:hover:bg-red-400"
+              : "bg-amber-700 hover:bg-amber-800 focus-visible:outline-amber-700 dark:bg-amber-400 dark:text-ink-950 dark:hover:bg-amber-500",
           )}
         >
           {/* Something to pay: say so; otherwise point to the page. */}

@@ -104,13 +104,18 @@ export function ConfirmDialog({
       onCancel={(e) => {
         if (busy) e.preventDefault(); // Escape waits for the action to finish
       }}
-      onClose={onCancel}
+      onClose={() => {
+        // A second Escape can close a modal dialog even when its cancel event is prevented: open it again, so the
+        // action's result still has somewhere to show.
+        if (busy) ref.current?.showModal();
+        else onCancel();
+      }}
       onClick={(e) => {
         // A click on the backdrop (the dialog element itself, outside its content) cancels.
         if (e.target === e.currentTarget && !busy) onCancel();
       }}
       className={cx(
-        "m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-white p-0 text-ink-900 shadow-pop",
+        "m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-surface p-0 text-ink-900 shadow-pop",
         "backdrop:bg-ink-950/50 backdrop:backdrop-blur-[2px]",
         "motion-safe:animate-pop motion-safe:backdrop:animate-fade-in",
       )}

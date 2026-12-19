@@ -2,17 +2,19 @@ import type { ButtonHTMLAttributes } from "react";
 
 /**
  * "Continue with Google" button, by Google's rules for a custom button
- * (https://developers.google.com/identity/branding-guidelines): white fill, 1px #747775 stroke, #1F1F1F text, the
- * standard colour "G" unchanged on white, 12px before the logo and 10px after it. The shape and the font are the
- * app's (the guidelines name Google Sans, which the app does not ship).
+ * (https://developers.google.com/identity/branding-guidelines): white fill, 1px #747775 stroke, #1F1F1F text; in dark
+ * mode Google's dark theme, #131314 fill, 1px #8E918F stroke, #E3E3E3 text. The standard colour "G" stays unchanged,
+ * 12px before the logo and 10px after it. The shape and the font are the app's (the guidelines name Google Sans,
+ * which the app does not ship).
  */
 export function GoogleButton({ children, ...props }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type">) {
   return (
     <button
       type="button"
       className={
-        "inline-flex w-full items-center justify-center gap-2.5 rounded-lg border border-[#747775] bg-white px-4 py-2.5 " +
-        "text-base font-medium text-[#1F1F1F] transition-[background-color,transform] duration-150 hover:bg-ink-50 " +
+        "inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-[#747775] bg-white " +
+        "px-4 py-2.5 text-base font-medium text-[#1F1F1F] transition-[background-color,transform] duration-150 " +
+        "hover:bg-[#f8fafd] dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1f1f21] " +
         "enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 " +
         "focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
       }

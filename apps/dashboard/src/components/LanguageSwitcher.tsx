@@ -35,12 +35,12 @@ export function LanguageSwitcher({ tone = "light" }: { tone?: "light" | "dark" }
           "focus-visible:outline-2 focus-visible:outline-offset-1",
           tone === "dark"
             ? "border-white/10 bg-white/6 text-ink-100 hover:bg-white/10 focus-visible:outline-brand-300"
-            : "border-ink-200 bg-white text-ink-700 hover:border-ink-300 focus-visible:outline-brand",
+            : "border-ink-200 bg-surface text-ink-700 hover:border-ink-300 focus-visible:outline-brand",
         )}
       >
         {LANGUAGES.map((lang) => (
           // The list itself is drawn by the system: dark text on its own light background.
-          <option key={lang} value={lang} lang={lang} className="bg-white text-ink-900">
+          <option key={lang} value={lang} lang={lang} className="bg-surface text-ink-900">
             {t(`languages.${lang}`)}
           </option>
         ))}
