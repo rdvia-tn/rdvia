@@ -121,7 +121,10 @@ export function Users({ businessNames }: { businessNames: ReadonlyMap<string, st
                     )}
                     <p className="text-sm text-ink-500">
                       {[
-                        ...u.providers.map((p) => providerLabel(p, t)),
+                        ...u.providers.map((p) => {
+                          const key = providerKey(p);
+                          return key ? t(key) : p;
+                        }),
                         ...(u.createdAt ? [t("support.users.created", { date: date(u.createdAt) })] : []),
                         u.lastSignInAt
                           ? t("support.users.lastSignIn", { date: date(u.lastSignInAt) })
@@ -187,8 +190,11 @@ export function Users({ businessNames }: { businessNames: ReadonlyMap<string, st
   );
 }
 
-function providerLabel(providerId: string, t: ReturnType<typeof useTranslation>["t"]): string {
-  if (providerId === "password") return t("accountRequests.providers.password");
-  if (providerId === "google.com") return t("accountRequests.providers.google");
-  return providerId;
+/** The string key of a sign-in method, or null for one shown as it is (a `t` parameter is too deep a type here). */
+function providerKey(
+  providerId: string,
+): "accountRequests.providers.password" | "accountRequests.providers.google" | null {
+  if (providerId === "password") return "accountRequests.providers.password";
+  if (providerId === "google.com") return "accountRequests.providers.google";
+  return null;
 }

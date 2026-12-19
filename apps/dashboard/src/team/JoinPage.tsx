@@ -30,7 +30,7 @@ export function JoinPage() {
       rememberBusiness(businessId);
       window.history.replaceState(null, "", window.location.pathname); // drop the token from the address bar
       await refreshRoles();
-      void navigate("/agenda", { replace: true });
+      void navigate("/home", { replace: true });
     } catch (err) {
       setError(describeError(err));
       setBusy(false);

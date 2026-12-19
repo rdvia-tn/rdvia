@@ -28,6 +28,11 @@ vi.mock("./business/BusinessProvider", () => ({
 }));
 vi.mock("./Layout", async () => ({ Layout: (await import("react-router")).Outlet }));
 vi.mock("./agenda/AgendaPage", () => ({ AgendaPage: page("agenda page") }));
+vi.mock("./home/HomePage", () => ({ HomePage: page("home page") }));
+vi.mock("./home/notifications", () => ({
+  NotificationsProvider: ({ children }: { children: ReactNode }) => children,
+  NotificationBell: () => null,
+}));
 vi.mock("./billing/BillingPage", () => ({ BillingPage: page("billing page") }));
 vi.mock("./billing/OperatorPage", () => ({ OperatorPage: page("operator page") }));
 vi.mock("./settings/pages", () => ({

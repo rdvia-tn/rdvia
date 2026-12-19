@@ -12,6 +12,7 @@ import {
   ChevronRightIcon,
   ClockIcon,
   CloseIcon,
+  HomeIcon,
   LockIcon,
   MenuIcon,
   PhoneIcon,
@@ -26,6 +27,7 @@ import {
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { ThemeSwitch, ThemeToggle } from "./components/ThemeToggle";
 import { Avatar, IconButton, Logo, cx } from "./components/ui";
+import { NotificationBell, NotificationsProvider } from "./home/notifications";
 import { SupportBanner } from "./operator/SupportBanner";
 import { shownName } from "./profile/logic";
 
@@ -33,6 +35,7 @@ type Icon = (p: IconProps) => ReactNode;
 interface MenuLink {
   to: string;
   key:
+    | "nav.home"
     | "nav.agenda"
     | "nav.inbox"
     | "nav.services"
@@ -54,6 +57,7 @@ const GROUPS: readonly { key: "shell.daily" | "shell.setup" | "shell.business" |
     {
       key: "shell.daily",
       links: [
+        { to: "/home", key: "nav.home", icon: HomeIcon },
         { to: "/agenda", key: "nav.agenda", icon: CalendarIcon },
         { to: "/inbox", key: "nav.inbox", icon: ChatIcon },
       ],
@@ -82,7 +86,7 @@ const GROUPS: readonly { key: "shell.daily" | "shell.setup" | "shell.business" |
   ];
 
 /** Pages every member sees; the others are owner-only. */
-const MEMBER_LINKS = new Set<string>(["/agenda", "/inbox", "/profile", "/account"]);
+const MEMBER_LINKS = new Set<string>(["/home", "/agenda", "/inbox", "/profile", "/account"]);
 
 /** Dashboard frame: the side menu (a drawer on small screens), the billing reminder and the page. */
 export function Layout() {
@@ -91,70 +95,73 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-dvh lg:ps-64">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lift"
-      >
-        {t("app.skipToContent")}
-      </a>
-
-      {/* Wide screens: the menu stays on the side. */}
-      <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/70 bg-surface lg:block">
-        <SideMenu />
-      </aside>
-
-      {/* Small screens: a top bar, and the same menu in a drawer. */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/70 bg-surface/85 px-3 py-2 backdrop-blur-md lg:hidden">
-        <IconButton
-          aria-label={t("shell.openMenu")}
-          aria-expanded={menuOpen}
-          onClick={() => {
-            setMenuOpen(true);
-          }}
+    <NotificationsProvider>
+      <div className="min-h-dvh lg:ps-64">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lift"
         >
-          <MenuIcon />
-        </IconButton>
-        <Logo />
-        <div className="ms-auto">
-          <ThemeToggle />
-        </div>
-      </header>
-      {menuOpen && (
-        <Drawer
-          label={t("nav.main")}
-          onClose={() => {
-            setMenuOpen(false);
-          }}
-        >
-          <SideMenu
-            onNavigate={() => {
+          {t("app.skipToContent")}
+        </a>
+
+        {/* Wide screens: the menu stays on the side. */}
+        <aside className="fixed inset-y-0 start-0 z-30 hidden w-64 border-e border-ink-200/70 bg-surface lg:block">
+          <SideMenu />
+        </aside>
+
+        {/* Small screens: a top bar, and the same menu in a drawer. */}
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-ink-200/70 bg-surface/85 px-3 py-2 backdrop-blur-md lg:hidden">
+          <IconButton
+            aria-label={t("shell.openMenu")}
+            aria-expanded={menuOpen}
+            onClick={() => {
+              setMenuOpen(true);
+            }}
+          >
+            <MenuIcon />
+          </IconButton>
+          <Logo />
+          <div className="ms-auto flex items-center gap-1">
+            <ThemeToggle />
+            <NotificationBell variant="icon" />
+          </div>
+        </header>
+        {menuOpen && (
+          <Drawer
+            label={t("nav.main")}
+            onClose={() => {
               setMenuOpen(false);
             }}
-            closeButton={
-              <IconButton
-                data-autofocus
-                aria-label={t("shell.closeMenu")}
-                onClick={() => {
-                  setMenuOpen(false);
-                }}
-              >
-                <CloseIcon />
-              </IconButton>
-            }
-          />
-        </Drawer>
-      )}
+          >
+            <SideMenu
+              onNavigate={() => {
+                setMenuOpen(false);
+              }}
+              closeButton={
+                <IconButton
+                  data-autofocus
+                  aria-label={t("shell.closeMenu")}
+                  onClick={() => {
+                    setMenuOpen(false);
+                  }}
+                >
+                  <CloseIcon />
+                </IconButton>
+              }
+            />
+          </Drawer>
+        )}
 
-      <SupportBanner />
-      <BillingBanner />
-      <main id="main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        {/* Keyed by path: each page fades in when it opens. */}
-        <div key={location.pathname} className="motion-safe:animate-fade-up">
-          <Outlet />
-        </div>
-      </main>
-    </div>
+        <SupportBanner />
+        <BillingBanner />
+        <main id="main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {/* Keyed by path: each page fades in when it opens. */}
+          <div key={location.pathname} className="motion-safe:animate-fade-up">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </NotificationsProvider>
   );
 }
 
@@ -185,6 +192,13 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
           <p className="truncate text-xs text-ink-400">{t(`business.types.${business.type}`)}</p>
         </div>
       </div>
+
+      {/* Phones have the bell in the top bar; the drawer is a modal, so the list could not open beside it. */}
+      {!closeButton && (
+        <div className="mx-3 mt-3">
+          <NotificationBell variant="row" />
+        </div>
+      )}
 
       <nav aria-label={t("nav.main")} className="mt-4 flex-1 overflow-y-auto px-3 pb-4">
         {groups.map((group) => (
