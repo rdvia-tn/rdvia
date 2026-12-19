@@ -217,9 +217,17 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 /**
  * The bell: a button that opens the list of notifications below it (`icon`, in the top bar on phones and outside the
  * dashboard) or beside it (`row`, in the side menu). Escape or a click elsewhere closes it, and focus goes back to the
- * button. Opening it marks everything as read; what was new keeps its dot until it closes.
+ * button. Opening it marks everything as read; what was new keeps its dot until it closes. `anchor: "parent"` opens
+ * the list against the nearest positioned ancestor (the header outside the dashboard, made `relative`) instead of the
+ * button: there the bell is not at the edge of the screen, and a list pinned to it would open off-screen on a phone.
  */
-export function NotificationBell({ variant }: { variant: "icon" | "row" }) {
+export function NotificationBell({
+  variant,
+  anchor = "button",
+}: {
+  variant: "icon" | "row";
+  anchor?: "button" | "parent";
+}) {
   const { t } = useTranslation();
   const { items, incomplete, seen, unread, markRead } = useNotifications();
   const now = useNow();
@@ -260,7 +268,7 @@ export function NotificationBell({ variant }: { variant: "icon" | "row" }) {
   return (
     <div
       ref={wrapper}
-      className="relative"
+      className={anchor === "button" ? "relative" : undefined}
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
           e.stopPropagation();
@@ -317,7 +325,8 @@ export function NotificationBell({ variant }: { variant: "icon" | "row" }) {
         aria-labelledby={headingId}
         hidden={!open}
         className={cx(
-          "absolute z-40 w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-ink-200/80 bg-surface shadow-pop",
+          "absolute z-40 overflow-hidden rounded-2xl border border-ink-200/80 bg-surface shadow-pop",
+          anchor === "button" ? "w-[min(23rem,calc(100vw-1.5rem))]" : "w-[min(23rem,100%)]",
           "motion-safe:animate-pop",
           variant === "icon" ? "end-0 top-full mt-2" : "start-full top-0 ms-3",
         )}

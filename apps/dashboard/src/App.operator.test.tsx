@@ -33,7 +33,7 @@ vi.mock("./agenda/AgendaPage", () => ({ AgendaPage: page("agenda page") }));
 vi.mock("./home/HomePage", () => ({ HomePage: page("home page") }));
 vi.mock("./home/notifications", () => ({
   NotificationsProvider: ({ children }: { children: ReactNode }) => children,
-  NotificationBell: () => <span data-testid="bell" />,
+  NotificationBell: ({ anchor }: { anchor?: string }) => <span data-testid="bell" data-anchor={anchor} />,
 }));
 vi.mock("./inbox/InboxPage", () => ({ InboxPage: page("inbox page") }));
 vi.mock("./account/AccountPage", () => ({ AccountPage: page("account page") }));
@@ -96,7 +96,10 @@ describe("a Rdvia operator", () => {
       open("/", OPERATOR, NO_BUSINESS);
       expect(heading("operator page")).toBeInTheDocument();
       expect(window.location.pathname).toBe("/operator");
-      expect(screen.getByTestId("bell")).toBeInTheDocument();
+      // Its list opens against the whole header: the bell is not at the screen's edge there (WCAG 1.4.10).
+      const bell = screen.getByTestId("bell");
+      expect(bell).toHaveAttribute("data-anchor", "parent");
+      expect(bell.closest("header")).toHaveClass("relative");
     });
 
     it("can sign out, change language and open their account from there", async () => {

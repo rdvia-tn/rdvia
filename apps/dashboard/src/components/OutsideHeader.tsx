@@ -10,6 +10,7 @@ import { ThemeToggle } from "./ThemeToggle";
 /**
  * Header of the pages shown outside the dashboard layout (no business set up yet, or an operator without one):
  * the brand, the links the page gives, the language, `extra` controls (the super admin's bell) and the way out.
+ * Positioned, so a popup in `extra` can open against the whole header (`NotificationBell anchor="parent"`).
  */
 export function OutsideHeader({
   links,
@@ -21,7 +22,7 @@ export function OutsideHeader({
   const { t } = useTranslation();
   const { signOut } = useAuth();
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+    <header className="relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <Logo className="text-2xl" />
       <span className="flex flex-wrap items-center gap-x-2 gap-y-2">
         {links.map((link) => (

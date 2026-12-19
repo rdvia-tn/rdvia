@@ -200,7 +200,7 @@ function OperatorOutside({ settingUp }: { settingUp: boolean }) {
             { to: "/profile", label: t("nav.profile") },
             { to: "/account", label: t("nav.account") },
           ]}
-          extra={<NotificationBell variant="icon" />}
+          extra={<NotificationBell variant="icon" anchor="parent" />}
         />
         <main>
           <OperatorPage />

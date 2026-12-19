@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -61,7 +61,7 @@ const platform = (over: Partial<Extract<ActivityItem, { kind: "platform" }>>): A
   ...over,
 });
 
-function show(value: Partial<Notifications> = {}) {
+function show(value: Partial<Notifications> = {}, anchor: "button" | "parent" = "button") {
   const markRead = vi.fn();
   const context: Notifications = {
     items: ITEMS,
@@ -78,7 +78,7 @@ function show(value: Partial<Notifications> = {}) {
     <MemoryRouter initialEntries={["/home"]}>
       <NotificationsContext.Provider value={context}>
         <button type="button">elsewhere</button>
-        <NotificationBell variant="icon" />
+        <NotificationBell variant="icon" anchor={anchor} />
         <Routes>
           <Route path="/home" element={<h1>home page</h1>} />
           <Route path="/inbox/:id" element={<h1>inbox page</h1>} />
@@ -141,6 +141,22 @@ describe("NotificationBell", () => {
     await userEvent.click(screen.getByRole("link", { name: /Lina\u2069 is waiting/ }));
     expect(screen.getByRole("heading", { name: "inbox page" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens its list under the bell, or against the header where the bell is not at the screen's edge", async () => {
+    show();
+    await userEvent.click(bell());
+    const pinned = screen.getByRole("dialog");
+    expect(pinned.parentElement).toHaveClass("relative");
+    expect(pinned).toHaveClass("end-0", "top-full", "w-[min(23rem,calc(100vw-1.5rem))]");
+    cleanup();
+
+    show({}, "parent");
+    await userEvent.click(bell());
+    const header = screen.getByRole("dialog");
+    // No positioned wrapper: the list takes the header's end edge and at most its width (WCAG 1.4.10).
+    expect(header.parentElement).not.toHaveClass("relative");
+    expect(header).toHaveClass("end-0", "top-full", "w-[min(23rem,100%)]");
   });
 
   it("says when there is nothing", async () => {
