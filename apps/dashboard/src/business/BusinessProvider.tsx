@@ -2,6 +2,7 @@ import {
   COLLECTIONS,
   type BusinessRecord,
   type LocalizedText,
+  type MemberRecord,
   type Role,
   type ServiceRecord,
   type StaffRecord,
@@ -11,6 +12,7 @@ import { createContext, use, useMemo, type ReactNode } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { services as firebaseServices } from "../lib/firebase";
 import { useLiveDoc, useLiveQuery, type Doc } from "../lib/live";
+import { useRoleRefresh } from "./useRoleRefresh";
 
 export type Business = Doc<BusinessRecord<Timestamp>>;
 export type Service = Doc<ServiceRecord<Timestamp>>;
@@ -46,24 +48,36 @@ function savedBusiness(): string | null {
 }
 
 export function BusinessProvider({ children }: { children: ReactNode }) {
-  const { state } = useAuth();
+  const { state, refreshRoles } = useAuth();
   const { db } = firebaseServices();
+  const uid = state.status === "signedIn" ? state.user.uid : null;
   const roles = useMemo(() => (state.status === "signedIn" ? state.roles : NO_ROLES), [state]);
   const businessId = pickBusiness(roles, savedBusiness());
 
   const refs = useMemo(() => {
-    if (!businessId) return { business: null, services: null, staff: null };
+    if (!businessId) return { business: null, member: null, services: null, staff: null };
     const base = doc(db, COLLECTIONS.businesses, businessId);
     return {
       business: base,
+      member: uid ? doc(base, COLLECTIONS.members, uid) : null,
       services: collection(base, COLLECTIONS.services),
       staff: collection(base, COLLECTIONS.staff),
     };
-  }, [db, businessId]);
+  }, [db, businessId, uid]);
 
   const business = useLiveDoc<BusinessRecord<Timestamp>>(refs.business);
+  const member = useLiveDoc<MemberRecord<Timestamp>>(refs.member);
   const services = useLiveQuery<ServiceRecord<Timestamp>>(refs.services);
   const staff = useLiveQuery<StaffRecord<Timestamp>>(refs.staff);
+
+  // The role lives in the sign-in token (custom claim), which only refreshes by itself about every hour. When the
+  // members document says something else (an ownership transfer, or the member was removed), fetch a new token now:
+  // otherwise the new owner keeps the staff menu, and a removed member keeps the agenda, until the next sign-in.
+  // `recordedRole` is undefined while the document loads, null when it does not exist.
+  const claimedRole = businessId ? (roles[businessId] ?? null) : null;
+  const memberDoc = refs.member ? member.data : undefined;
+  const recordedRole = memberDoc === undefined ? undefined : (memberDoc?.role ?? null);
+  useRoleRefresh(recordedRole, claimedRole, refreshRoles);
 
   const value = useMemo<BusinessContextValue>(
     () => ({
