@@ -281,3 +281,123 @@ describe("operator.setPlatformAdmin", () => {
     expect((await db.doc(`platformAdmins/${someone.uid}`).get()).exists).toBe(false);
   });
 });
+
+/** Signs in with a password through the Auth emulator's REST API (any key works there): true when accepted. */
+async function signsInWith(email: string, password: string): Promise<boolean> {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? "";
+  const res = await fetch(`http://${host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  return res.ok;
+}
+
+describe("operator.setPassword", () => {
+  it("sets a new password, ends the other sessions and records it without the password", async () => {
+    const someone = await newUser();
+    const admin = await superAdmin();
+    const validSince = async () => Date.parse((await auth.getUser(someone.uid)).tokensValidAfterTime ?? "0");
+    const before = await validSince();
+    await new Promise((resolve) => setTimeout(resolve, 1100)); // the time is kept to the second
+
+    const res = await call(fresh(admin), { type: "operator.setPassword", uid: someone.uid, password: "new-secret-42" });
+    expect(res).toEqual({ ok: true });
+    expect(await signsInWith(someone.email ?? "", "new-secret-42")).toBe(true);
+    expect(await signsInWith(someone.email ?? "", "secret123")).toBe(false);
+    expect(await validSince()).toBeGreaterThan(before);
+    const recorded = await records(someone.uid);
+    expect(recorded).toEqual([
+      expect.objectContaining({ action: "account.setPassword", actor: { type: "operator", uid: admin.uid } }),
+    ]);
+    expect(JSON.stringify(recorded)).not.toContain("new-secret-42");
+  });
+
+  it("needs a fresh sign-in", async () => {
+    const someone = await newUser();
+    await expectError(
+      call(await superAdmin(), { type: "operator.setPassword", uid: someone.uid, password: "new-secret-42" }),
+      "failed-precondition",
+      "recent_login_required",
+    );
+    expect(await signsInWith(someone.email ?? "", "secret123")).toBe(true);
+  });
+
+  it("refuses a short password, the super admin's own account and another super admin", async () => {
+    const admin = await superAdmin();
+    const other = await superAdmin();
+    const someone = await newUser();
+    await expectError(
+      call(fresh(admin), { type: "operator.setPassword", uid: someone.uid, password: "short" }),
+      "invalid-argument",
+    );
+    await expectError(
+      call(fresh(admin), { type: "operator.setPassword", uid: admin.uid, password: "new-secret-42" }),
+      "failed-precondition",
+      "own_account",
+    );
+    await expectError(
+      call(fresh(admin), { type: "operator.setPassword", uid: other.uid, password: "new-secret-42" }),
+      "failed-precondition",
+      "super_admin_account",
+    );
+    expect(await signsInWith(other.email ?? "", "secret123")).toBe(true);
+  });
+
+  it("is for super admins only", async () => {
+    const b = await setupBusiness();
+    const staff = await staffOf(b.businessId);
+    await expectError(
+      call(fresh(b.owner), { type: "operator.setPassword", uid: staff.uid, password: "new-secret-42" }),
+      "permission-denied",
+    );
+    expect(await signsInWith(staff.email ?? "", "secret123")).toBe(true);
+  });
+});
+
+describe("operator.sendPasswordReset", () => {
+  it("returns the address to email and records it", async () => {
+    const someone = await newUser();
+    const admin = await superAdmin();
+    expect(await call(fresh(admin), { type: "operator.sendPasswordReset", uid: someone.uid })).toEqual({
+      ok: true,
+      email: someone.email,
+    });
+    expect(await records(someone.uid)).toEqual([
+      expect.objectContaining({ action: "account.sendPasswordReset", actor: { type: "operator", uid: admin.uid } }),
+    ]);
+  });
+
+  it("says when the account has no email address", async () => {
+    const phoneOnly = await auth.createUser({});
+    await expectError(
+      call(fresh(await superAdmin()), { type: "operator.sendPasswordReset", uid: phoneOnly.uid }),
+      "failed-precondition",
+      "account_without_email",
+    );
+    expect(await records(phoneOnly.uid)).toEqual([]);
+  });
+
+  it("needs a fresh sign-in and is refused on another super admin", async () => {
+    const admin = await superAdmin();
+    const someone = await newUser();
+    await expectError(
+      call(admin, { type: "operator.sendPasswordReset", uid: someone.uid }),
+      "failed-precondition",
+      "recent_login_required",
+    );
+    await expectError(
+      call(fresh(admin), { type: "operator.sendPasswordReset", uid: (await superAdmin()).uid }),
+      "failed-precondition",
+      "super_admin_account",
+    );
+  });
+
+  it("is for super admins only", async () => {
+    const someone = await newUser();
+    await expectError(
+      call(fresh(someone), { type: "operator.sendPasswordReset", uid: someone.uid }),
+      "permission-denied",
+    );
+  });
+});

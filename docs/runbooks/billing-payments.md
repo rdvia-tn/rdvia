@@ -193,11 +193,13 @@ Try it locally with the demo data (section 1): sign in as `ops@example.test`, th
 
 ## 8. Manage accounts
 
-Super admins block, unblock and delete accounts, and give or take away the super admin role ([ADR-0023](../adr/0023-super-admin-controls.md)). Super admin page → **Users** → **Manage** on the account. Each button opens a popup that says what will happen and asks for your password there (or Google, if you sign in with Google):
+Super admins block, unblock and delete accounts, reset their password, and give or take away the super admin role ([ADR-0023](../adr/0023-super-admin-controls.md)). Super admin page → **Users** → **Manage** on the account. Each button opens a popup that says what will happen and asks for your password there (or Google, if you sign in with Google):
 
 - **Make super admin** / **Remove super admin**: see section 5. Removing it also ends what that person had opened.
 - **Block**: the account can no longer sign in. A session already open keeps working until its sign-in token expires, within the hour. **Unblock** undoes it.
+- **Send reset link**: Firebase emails the account its password reset link (from the project's Firebase Auth email template). The person chooses a new password themselves; the old one keeps working until they do. Not offered when the account has no email address.
+- **Set password**: type a new password (8 characters or more) in **New password**, then **Set password**. Use it for someone who cannot read their email. The account's other sessions end within the hour. Give the password to the person privately (in person or by phone), never by email, and ask them to change it from **Profile**. An account made with Google gets a password too, as a second way to sign in. Rdvia never stores or logs the password.
 - **Delete the account**: removes the person from every team and deletes their sign-in. Refused while the account owns a business: open the business, then hand it over or delete it from **Account**.
-- You cannot do any of this to your own account, and you cannot block or delete another super admin: remove that role first.
+- You cannot do any of this to your own account, and you cannot block, delete or change the password of another super admin: remove that role first.
 
 Each action is recorded in `operatorAudit` (your uid, the action, the account's uid, kept 12 months), readable in the Firebase console. Firebase console → Authentication still shows the same accounts; prefer the dashboard, which records what you do.

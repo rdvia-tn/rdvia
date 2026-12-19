@@ -112,3 +112,39 @@ export async function setPlatformAdmin(
   }
   return { ok: true, admin: cmd.admin };
 }
+
+/**
+ * A super admin sets a new password on an account (ADR-0023), for someone who lost theirs and cannot read their email.
+ * An account made with Google gets a password too, as a second way to sign in. The password goes straight to Firebase
+ * Auth: Rdvia never logs or stores it. The account's refresh tokens are revoked, so its other sessions end. Needs a
+ * fresh sign-in, and is refused on another super admin, like blocking.
+ */
+export async function setPasswordAsOperator(
+  ctx: Ctx,
+  cmd: Cmd<"operator.setPassword">,
+): Promise<CommandResults["operator.setPassword"]> {
+  requireRecentSignIn(ctx);
+  await targetAccount(ctx, cmd.uid);
+  await ctx.auth.updateUser(cmd.uid, { password: cmd.password });
+  await ctx.auth.revokeRefreshTokens(cmd.uid);
+  await operatorAudit(ctx, "account.setPassword", { type: "account", id: cmd.uid });
+  ctx.log.info("account password set", { account: cmd.uid });
+  return { ok: true };
+}
+
+/**
+ * A super admin sends an account a password reset link (ADR-0023). The server checks the limits and records it; the
+ * dashboard then has Firebase Auth email its reset link to the address returned here (`sendPasswordResetEmail`), so
+ * the person chooses the new password themselves. Needs a fresh sign-in, and is refused on another super admin.
+ */
+export async function sendPasswordResetAsOperator(
+  ctx: Ctx,
+  cmd: Cmd<"operator.sendPasswordReset">,
+): Promise<CommandResults["operator.sendPasswordReset"]> {
+  requireRecentSignIn(ctx);
+  const user = await targetAccount(ctx, cmd.uid);
+  if (!user.email) throw new DomainError("account_without_email", "This account has no email address");
+  await operatorAudit(ctx, "account.sendPasswordReset", { type: "account", id: cmd.uid });
+  ctx.log.info("account password reset sent", { account: cmd.uid });
+  return { ok: true, email: user.email };
+}

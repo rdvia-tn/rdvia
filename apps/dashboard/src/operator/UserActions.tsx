@@ -1,14 +1,15 @@
-import type { OperatorUserView } from "@rdvia/shared";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MIN_PASSWORD_LENGTH, type OperatorUserView } from "@rdvia/shared";
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useSecureAction } from "../account/confirm";
 import type { ConfirmOptions } from "../components/confirm";
-import { Alert, Button } from "../components/ui";
+import { Alert, Button, TextField } from "../components/ui";
 import { run } from "../lib/api";
+import { emailPasswordReset } from "./passwordReset";
 
 /**
  * Super admins: what they can do to one account (ADR-0023). Give or take away the super admin role, block or unblock
- * its sign-in, delete it. Each button opens one popup that says what will happen and asks for the super admin's
+ * its sign-in, send it a password reset link or set a new password, delete it. Each button opens one popup that says what will happen and asks for the super admin's
  * password (or Google) again. The server refuses the super admin's own account, and blocking or deleting another super
  * admin: the panel says so instead of offering the button.
  */
@@ -23,6 +24,9 @@ export function UserActions({
 }) {
   const { t } = useTranslation();
   const [done, setDone] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const passwordField = useRef<HTMLDivElement>(null);
   const { ask, dialog, busy } = useSecureAction();
   const panel = useRef<HTMLDivElement>(null);
   const email = user.email ?? user.name ?? user.uid;
@@ -77,6 +81,35 @@ export function UserActions({
         onChanged({ ...user, disabled });
       },
       t(disabled ? "support.manage.blocked" : "support.manage.unblocked", { email }),
+    );
+  }
+
+  function sendReset() {
+    change(
+      { title: t("support.manage.sendReset"), message: t("support.manage.sendResetConfirm", { email }) },
+      async () => {
+        const { email: address } = await run({ type: "operator.sendPasswordReset", uid: user.uid });
+        await emailPasswordReset(address);
+      },
+      t("support.manage.resetSent", { email }),
+    );
+  }
+
+  function setPassword(e: SyntheticEvent) {
+    e.preventDefault();
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(t("auth.errors.weakPassword"));
+      passwordField.current?.querySelector("input")?.focus();
+      return;
+    }
+    const password = newPassword;
+    change(
+      { title: t("support.manage.setPassword"), message: t("support.manage.setPasswordConfirm", { email }) },
+      async () => {
+        await run({ type: "operator.setPassword", uid: user.uid, password });
+        setNewPassword("");
+      },
+      t("support.manage.passwordSet", { email }),
     );
   }
 
@@ -135,6 +168,46 @@ export function UserActions({
           </Button>
         )}
       </Action>
+
+      <Action
+        title={t("support.manage.passwordTitle")}
+        hint={t(
+          user.operator
+            ? "support.manage.adminFirst"
+            : user.email
+              ? "support.manage.passwordHint"
+              : "support.manage.noEmailHint",
+        )}
+      >
+        {!user.operator && user.email && (
+          <Button size="sm" variant="secondary" disabled={busy} onClick={sendReset}>
+            {t("support.manage.sendReset")}
+          </Button>
+        )}
+      </Action>
+      {!user.operator && (
+        <form noValidate onSubmit={setPassword} className="flex flex-wrap items-start gap-3">
+          <div ref={passwordField} className="min-w-0 flex-1 basis-60">
+            <TextField
+              label={t("support.manage.newPassword")}
+              hint={t("support.manage.newPasswordHint", { min: MIN_PASSWORD_LENGTH })}
+              type="password"
+              autoComplete="new-password"
+              name="new-password"
+              readOnly={busy}
+              error={passwordError}
+              value={newPassword}
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                setPasswordError(null);
+              }}
+            />
+          </div>
+          <Button type="submit" size="sm" variant="secondary" disabled={busy} className="sm:mt-7">
+            {t("support.manage.setPassword")}
+          </Button>
+        </form>
+      )}
 
       <div className="flex flex-col gap-3 border-t border-ink-200 pt-4">
         <div>

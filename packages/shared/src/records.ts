@@ -189,8 +189,8 @@ export interface SupportAccessRecord<T> {
 
 /**
  * `operatorAudit/{entryId}`: what a super admin did outside a business (ADR-0023): deleting, blocking or unblocking an
- * account, giving or taking away the super admin role, and deleting a business (whose own audit log goes with it).
- * Ids only, no personal data. Written only by the `api` function, read by no client; deleted after
+ * account, giving or taking away the super admin role, setting a password or sending a reset link, and deleting a
+ * business (whose own audit log goes with it). Ids only, no personal data (never the password). Written only by the `api` function, read by no client; deleted after
  * AUDIT_RETENTION_DAYS (TTL).
  */
 export interface OperatorAuditRecord<T> {
@@ -201,6 +201,8 @@ export interface OperatorAuditRecord<T> {
     | "account.enable"
     | "platformAdmin.grant"
     | "platformAdmin.revoke"
+    | "account.setPassword"
+    | "account.sendPasswordReset"
     | "business.delete";
   target: { type: "account" | "business"; id: string };
   correlationId: string;

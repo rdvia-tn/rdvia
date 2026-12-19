@@ -224,11 +224,23 @@ describe("super admin account commands (ADR-0023)", () => {
     expect(commandSchema.safeParse({ type: "operator.setPlatformAdmin", uid: "u1", admin: false }).success).toBe(true);
     expect(commandSchema.safeParse({ type: "operator.setPlatformAdmin", uid: "u1", admin: "yes" }).success).toBe(false);
   });
+  it("take a password of 8 to 128 characters, or just the account for a reset link", () => {
+    const set = (password: string) => commandSchema.safeParse({ type: "operator.setPassword", uid: "u1", password });
+    expect(set("12345678").success).toBe(true);
+    expect(set("1234567").success).toBe(false);
+    expect(set("x".repeat(129)).success).toBe(false);
+    expect(commandSchema.safeParse({ type: "operator.sendPasswordReset", uid: "u1" }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "operator.sendPasswordReset", uid: "u1", email: "a@b.c" }).success).toBe(
+      false,
+    );
+  });
   it("are operator commands", () => {
     for (const type of [
       "operator.deleteAccount",
       "operator.setAccountDisabled",
       "operator.setPlatformAdmin",
+      "operator.setPassword",
+      "operator.sendPasswordReset",
     ] as const) {
       expect(PLATFORM_ADMIN_COMMANDS.has(type)).toBe(true);
     }

@@ -174,6 +174,8 @@ export const fr: Messages<typeof en> = {
       super_admin_account: "Ce compte est super admin. Retirez-lui d'abord ce rôle.",
       account_owns_business:
         "Ce compte possède une entreprise. Supprimez l'entreprise ou confiez-la à un autre propriétaire d'abord.",
+      account_without_email:
+        "Ce compte n'a pas d'adresse e-mail : aucun lien ne peut être envoyé. Définissez plutôt un mot de passe.",
     },
   },
   auth: {
@@ -637,6 +639,20 @@ export const fr: Messages<typeof en> = {
         "Ce compte possède une entreprise. Ouvrez l'entreprise, puis allez dans Compte pour la confier à quelqu'un d'autre ou la supprimer d'abord.",
       deleteButton: "Supprimer le compte",
       deleteConfirm: "Supprimer le compte {{email}} ? Cette action est irréversible.",
+      passwordTitle: "Mot de passe",
+      passwordHint:
+        "Envoyez un lien pour qu'il choisisse un nouveau mot de passe, ou définissez-en un ci-dessous et donnez-le-lui.",
+      noEmailHint: "Ce compte n'a pas d'adresse e-mail. Définissez un mot de passe ci-dessous et donnez-le-lui.",
+      sendReset: "Envoyer un lien",
+      sendResetConfirm:
+        "Envoyer un lien de réinitialisation à {{email}} ? Son mot de passe actuel reste valable jusqu'à ce qu'il en choisisse un nouveau.",
+      resetSent: "Un lien a été envoyé à {{email}}. Il peut mettre quelques minutes et arriver dans les spams.",
+      newPassword: "Nouveau mot de passe",
+      newPasswordHint: "Au moins {{min}} caractères. Donnez-le en privé, jamais par e-mail.",
+      setPassword: "Définir le mot de passe",
+      setPasswordConfirm:
+        "Définir ce nouveau mot de passe pour {{email}} ? Ses autres appareils seront déconnectés dans l'heure.",
+      passwordSet: "Le mot de passe de {{email}} a été changé. Donnez-le-lui en privé.",
     },
     businesses: {
       title: "Entreprises",
