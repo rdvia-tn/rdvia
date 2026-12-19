@@ -138,6 +138,13 @@ svg { flex: none; }
 .theme svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .theme__sun, :root.dark .theme__moon { display: none; }
 :root.dark .theme__sun { display: block; }
+/* Smallest phones (320px): tighten the header so the button text fits (WCAG 1.4.10) */
+@media (max-width: 359px) {
+  .header__in { gap: 4px; }
+  .lang { gap: 0; }
+  .lang button { min-inline-size: 28px; padding: 0 6px; }
+  .header .btn--sm { padding: 0 12px; }
+}
 .header__login {
   display: none; padding: 8px 4px;
   color: var(--ink-2); font-size: 14px; font-weight: 500; text-decoration: none;
