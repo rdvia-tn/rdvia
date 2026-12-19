@@ -43,7 +43,7 @@ What happened on the server: `billing.payOnline` → Flouci Generate Payment →
    FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 pnpm --filter @rdvia/infra platform-admin -- grant you@example.test --project demo-rdvia
    ```
    Then sign out and in again so the `pa` claim reaches the dashboard.
-9. An operator with no business lands on the Operator page; with a business, **Operator** is in the menu (or open http://127.0.0.1:5173/app/operator). Under **Businesses**, click **Billing** on "Demo clinic" (or paste its id, `billingDemo`, under **Plan and invoices of a business** and click **Show**).
+9. An operator with no business lands on the Super admin page; with a business, **Super admin** is in the menu (or open http://127.0.0.1:5173/app/operator). Under **Businesses**, click **Billing** on "Demo clinic" (or paste its id, `billingDemo`, under **Plan and invoices of a business** and click **Show**).
 10. On the open invoice, choose the method (bank transfer, cash, cheque or other), enter the reference (transfer or cheque number, never a card number), then click **Record payment** and confirm. The owner's page shows the invoice paid with that method.
 11. Also try **Extend** the trial, and **Cancel invoice**: the next `sweep` run issues a new one at the current plan.
 
@@ -91,7 +91,7 @@ The API facts below are those the code relies on, from Flouci's developer docume
    ```bash
    pnpm --filter @rdvia/infra platform-admin -- grant <your email> --project <project> --yes
    ```
-2. Create a test business. On the Operator page it appears under **Businesses**: **Billing** shows its plan and invoices. To get an invoice now, either wait for the sweep (7 days before the trial ends), or shorten the trial in the Firestore console (`subscription.trialEndsAt` and `subscription.coveredUntil` a few days ahead). The sweep issues the invoice within 5 minutes.
+2. Create a test business. On the Super admin page it appears under **Businesses**: **Billing** shows its plan and invoices. To get an invoice now, either wait for the sweep (7 days before the trial ends), or shorten the trial in the Firestore console (`subscription.trialEndsAt` and `subscription.coveredUntil` a few days ahead). The sweep issues the invoice within 5 minutes.
 3. **Online:** as the owner, click **Pay … online** and pay with Flouci's test method. Check that you come back to `/billing?payment=success`, and that the invoice turns paid within a minute. Then check the functions logs for `invoice checkout created`, `payment event queued` and `invoice paid`.
 4. **Failure:** cancel on Flouci's page. You come back with "Payment not completed", and the invoice stays open.
 5. **Manual:** on a new invoice, record a bank transfer from `/operator`, then check the owner's page.
@@ -137,7 +137,7 @@ The command needs a **service-account key**: Firebase Authentication does not ac
    ```bash
    pnpm --filter @rdvia/infra platform-admin -- grant <email> --project <project> --yes
    ```
-6. **The operator signs out and in again** (**Sign out** is at the top of every page). With no business they land on the Operator page. With a business, **Operator** is in the menu.
+6. **The operator signs out and in again** (**Sign out** is at the top of every page). With no business they land on the Super admin page. With a business, **Super admin** is in the menu.
 7. **Remove the key.** Delete the file, then delete the key itself: Google Cloud console → **IAM & Admin** → **Service accounts** → the `firebase-adminsdk` account → **Keys** ([Create and delete service account keys](https://cloud.google.com/iam/docs/keys-create-delete)). Deleting only the file leaves the key valid.
 
 To see who is an operator, and to take the role away (same key):
@@ -152,11 +152,13 @@ pnpm --filter @rdvia/infra platform-admin -- revoke <email> --project <project> 
 
 `list` also points out an operator whose account was deleted since, or who lost the `pa` claim. `revoke` ends the operator's sessions, so the page disappears at once.
 
+**From the dashboard** (once there is one operator, [ADR-0023](../adr/0023-super-admin-controls.md)): Super admin page → **Users** → **Manage** on the account → **Make super admin** or **Remove super admin**. Same effect as `grant` and `revoke`, with no key, and recorded in `operatorAudit`. The dashboard calls operators "super admins". You cannot change your own role there.
+
 ## 6. Approve new accounts
 
 Anyone can create an account, but a new account sets up a business only after an operator approves it ([ADR-0019](../adr/0019-account-approval.md)). Until then it sees "Your account is waiting for approval", and the page opens by itself once it is approved.
 
-1. Operator page → **Account requests**: the accounts waiting, oldest first, with their email, how they signed up and when they asked. **Refresh** reloads the list.
+1. Super admin page → **Account requests**: the accounts waiting, oldest first, with their email, how they signed up and when they asked. **Refresh** reloads the list.
 2. **Approve**: the account can set up its business now.
 3. **Reject** asks you to confirm. The account then reads that it was not approved, and can delete itself from its Account page.
 
@@ -168,7 +170,7 @@ No approval is needed for accounts that already own a business, for operators, o
 
 Operators see who is on Rdvia, and can work inside a business to help its team ([ADR-0022](../adr/0022-support-access.md)).
 
-- **Businesses** (Operator page): every business, newest first, with its owner's email, number of users, plan and billing status. **Billing** shows its plan and invoices lower on the page. **Refresh** reloads the list.
+- **Businesses** (Super admin page): every business, newest first, with its owner's email, number of users, plan and billing status. **Billing** shows its plan and invoices lower on the page. **Refresh** reloads the list.
 - **Users**: every account, with how it signs in, when it was created and last signed in, and the businesses it belongs to with its role. Search by name, email or business; **Show more** loads the next 100 accounts.
 
 To work inside a business:
@@ -176,14 +178,26 @@ To work inside a business:
 1. **Open** on the business, then confirm. You see it as its owner does: agenda, clients, inbox, team, settings, billing.
 2. A blue banner stays on every page: "Support access: you are working in … as Rdvia support, until …". Your name card reads **Rdvia support**.
 3. Do what the owner asked for. What you change is recorded in the business's audit log as done by an operator, and a message you send shows in the inbox as sent by Rdvia support.
-4. **Leave** in the banner when you are done: it ends the access now. Otherwise it ends by itself after 60 minutes; closing the tab does not end it sooner. Five minutes before the end the banner turns yellow and offers **Stay one more hour**. When the access ends by itself, you are taken back to the Operator page, which says so; **Open** again to go on.
+4. **Leave** in the banner when you are done: it ends the access now. Otherwise it ends by itself after 60 minutes; closing the tab does not end it sooner. Five minutes before the end the banner turns yellow and offers **Stay one more hour**. When the access ends by itself, you are taken back to the Super admin page, which says so; **Open** again to go on.
 
 Rules to keep:
 
 - Open a business only when its owner asked for help, or to fix a problem Rdvia found. You are reading its clients' names, phone numbers and messages.
 - Never copy client data out of Rdvia (screenshots, tickets, chats).
-- You cannot delete a business, hand it to another owner, or invite people to its team: that stays with its owner.
+- You can also delete the business, hand it to a staff member (the owner stays on as staff) and invite people, from **Account** and **Users** ([ADR-0023](../adr/0023-super-admin-controls.md)). Do it only when the owner asked for it, or to remove a business that breaks the rules: deleting cannot be undone. A business you delete is recorded in `operatorAudit`, since its own audit log goes with it.
+- Notification preferences stay with each member.
 - Each opening is recorded (`support.open` in `businesses/{id}/auditLog`, with your uid, kept 12 months). At most 30 openings per hour.
 - Someone who should no longer have this access: `platform-admin revoke` (section 5). It ends an open access at once.
 
 Try it locally with the demo data (section 1): sign in as `ops@example.test`, then **Open** on "Demo clinic".
+
+## 8. Manage accounts
+
+Super admins block, unblock and delete accounts, and give or take away the super admin role ([ADR-0023](../adr/0023-super-admin-controls.md)). Super admin page → **Users** → **Manage** on the account:
+
+- **Make super admin** / **Remove super admin**: see section 5. Removing it also ends what that person had opened.
+- **Block**: the account can no longer sign in. A session already open keeps working until its sign-in token expires, within the hour. **Unblock** undoes it.
+- **Delete the account**: removes the person from every team and deletes their sign-in. You confirm with your password, or with Google. Refused while the account owns a business: open the business, then hand it over or delete it from **Account**.
+- You cannot do any of this to your own account, and you cannot block or delete another super admin: remove that role first.
+
+Each action is recorded in `operatorAudit` (your uid, the action, the account's uid, kept 12 months), readable in the Firebase console. Firebase console → Authentication still shows the same accounts; prefer the dashboard, which records what you do.
