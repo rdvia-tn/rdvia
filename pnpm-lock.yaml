@@ -274,6 +274,12 @@ importers:
         specifier: 26.6.12
         version: 26.6.12
 
+  packages/calendar:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+
   packages/channels:
     dependencies:
       '@rdvia/shared':
@@ -330,6 +336,9 @@ importers:
       '@rdvia/agent':
         specifier: workspace:*
         version: link:../../packages/agent
+      '@rdvia/calendar':
+        specifier: workspace:*
+        version: link:../../packages/calendar
       '@rdvia/channels':
         specifier: workspace:*
         version: link:../../packages/channels

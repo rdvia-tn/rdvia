@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@rdvia/agent": "workspace:*",
+    "@rdvia/calendar": "workspace:*",
     "@rdvia/channels": "workspace:*",
     "@rdvia/payments": "workspace:*",
     "@rdvia/scheduling": "workspace:*",

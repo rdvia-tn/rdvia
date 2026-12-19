@@ -7,6 +7,7 @@ import type { HttpsError } from "firebase-functions/https";
 import { DateTime } from "luxon";
 import { expect } from "vitest";
 import { OfflineProvider, type LlmProvider } from "@rdvia/agent";
+import type { CalendarEvent, CalendarProvider, CalendarResult } from "@rdvia/calendar";
 import type {
   ChannelProvider,
   PushMessage,
@@ -213,6 +214,30 @@ export interface TestDeps extends Deps {
 }
 
 /** Deps with a fixed clock, a fake channel, a recorded task queue and a swappable LLM provider. */
+/**
+ * Calendar double: keeps events by calendar and id like a real calendar (writing an id again replaces the event,
+ * deleting a missing one succeeds), records every call, and answers from a queue (default: success).
+ */
+export class FakeCalendar implements CalendarProvider {
+  readonly events = new Map<string, CalendarEvent>();
+  readonly calls: { type: "upsert" | "delete"; calendarId: string; eventId: string }[] = [];
+  readonly next: CalendarResult[] = [];
+  upsertEvent(request: { calendarId: string; eventId: string; event: CalendarEvent }): Promise<CalendarResult> {
+    this.calls.push({ type: "upsert", calendarId: request.calendarId, eventId: request.eventId });
+    const failure = this.next.shift();
+    if (failure && !failure.ok) return Promise.resolve(failure);
+    this.events.set(`${request.calendarId}/${request.eventId}`, request.event);
+    return Promise.resolve({ ok: true });
+  }
+  deleteEvent(request: { calendarId: string; eventId: string }): Promise<CalendarResult> {
+    this.calls.push({ type: "delete", calendarId: request.calendarId, eventId: request.eventId });
+    const failure = this.next.shift();
+    if (failure && !failure.ok) return Promise.resolve(failure);
+    this.events.delete(`${request.calendarId}/${request.eventId}`);
+    return Promise.resolve({ ok: true });
+  }
+}
+
 export function makeDeps(): TestDeps {
   const fake = new FakeChannel();
   const pay = new FakePayments();
