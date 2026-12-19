@@ -42,7 +42,7 @@ export const eventIdFor = (providerMessageId: string): string => sha256(`whatsap
 
 /**
  * WhatsApp Cloud API webhook. GET: subscription check. POST: verify `X-Hub-Signature-256` on the raw body, then
- * apply call events (connect is forwarded to the voice worker, ADR-0011), store each inbound message once (event id from the provider message id) in its conversation and enqueue its
+ * record call events and queue them for the voice worker (`forwardCall`, ADR-0011), store each inbound message once (event id from the provider message id) in its conversation and enqueue its
  * processing (stored before the delayed task runs, so a burst of messages is answered once); apply
  * delivery statuses inline. Answers 200 quickly; any storage or queue failure answers 500 so Meta retries the
  * whole delivery, and the event ids make that retry harmless.

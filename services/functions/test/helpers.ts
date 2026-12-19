@@ -27,6 +27,7 @@ import type {
 import type {
   Caller,
   Deps,
+  CallTask,
   InboundTask,
   PaymentTask,
   PushTask,
@@ -203,6 +204,7 @@ export interface TestDeps extends Deps {
   setVoice: (v: { worker?: boolean; recordings?: boolean }) => void;
   pay: FakePayments;
   tasks: InboundTask[];
+  callTasks: CallTask[];
   reminderTasks: { task: ReminderTask; at: number; id: string }[];
   paymentTasks: PaymentTask[];
   pushFake: FakePush;
@@ -220,6 +222,7 @@ export function makeDeps(): TestDeps {
   const recs = new FakeRecordings();
   let voice = { worker: true, recordings: true };
   const tasks: InboundTask[] = [];
+  const callTasks: CallTask[] = [];
   const reminderTasks: TestDeps["reminderTasks"] = [];
   const paymentTasks: PaymentTask[] = [];
   const pushFake = new FakePush();
@@ -248,6 +251,10 @@ export function makeDeps(): TestDeps {
       return Promise.resolve();
     },
     config: () => config,
+    enqueueCall: (task) => {
+      callTasks.push(task);
+      return Promise.resolve();
+    },
     voiceWorker: () => (voice.worker ? worker : null),
     recordings: () => (voice.recordings ? recs : null),
     push: () => pushFake,
@@ -269,6 +276,7 @@ export function makeDeps(): TestDeps {
     fake,
     pay,
     tasks,
+    callTasks,
     reminderTasks,
     paymentTasks,
     setLlm: (p) => {

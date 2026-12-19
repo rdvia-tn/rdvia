@@ -29,6 +29,12 @@ export interface PushTask {
   pushId: string;
 }
 
+/**
+ * Payload of the `forwardCall` task (ADR-0011): a call event for the voice worker, sent after the webhook answered.
+ * The SDP offer only travels in the task; it is never stored or logged.
+ */
+export type CallTask = { callId: string; event: "connect"; sdpOffer: string } | { callId: string; event: "terminate" };
+
 /** Runtime configuration from parameters (read at request time). Empty strings mean "not configured". */
 export interface RuntimeConfig {
   /** Public URL of the `flouciWebhook` function, given to Flouci with each payment. */
@@ -65,6 +71,8 @@ export interface Deps {
   enqueueReminder: (task: ReminderTask, at: number, id: string) => Promise<void>;
   enqueuePayment: (task: PaymentTask) => Promise<void>;
   config: () => RuntimeConfig;
+  /** Enqueue a call event for the voice worker (`forwardCall`). */
+  enqueueCall: (task: CallTask) => Promise<void>;
   /** The voice worker, or null when VOICE_WORKER_URL is not set (calls are then rejected). */
   voiceWorker: () => VoiceWorker | null;
   /** Recording bucket, or null when RECORDINGS_BUCKET is not set (calls are then never recorded). */

@@ -32,7 +32,7 @@ pnpm test:rules   # rules tests (starts the Firestore emulator; needs Java 21+)
 | Dashboard (Vite)   | http://127.0.0.1:5173/app/                                                                                                              |
 | Functions          | http://127.0.0.1:5001/demo-rdvia/europe-west1/{api,health,whatsappWebhook,flouciWebhook,…}                                              |
 | Firestore / Auth   | 127.0.0.1:8080 / 127.0.0.1:9099                                                                                                         |
-| Cloud Tasks        | 127.0.0.1:9499 (queues `processInbound`, `processPayment`, `sendReminder`)                                                              |
+| Cloud Tasks        | 127.0.0.1:9499 (queues `processInbound`, `processPayment`, `sendReminder`, `forwardCall`)                                               |
 | Mock Graph API     | http://127.0.0.1:9988 (`pnpm --filter @rdvia/functions mock:graph`; prints the replies)                                                 |
 | Mock Flouci        | http://127.0.0.1:9989 (`pnpm --filter @rdvia/functions mock:flouci`; checkout page with Pay / Fail)                                     |
 
@@ -264,7 +264,7 @@ Nothing below is automated: each step creates resources, costs money or touches 
 
 WhatsApp calls (ADR-0011) need the voice worker on a VM and Meta's Calling API turned on. The full runbook, with commands, is [docs/voice-deploy.md](../docs/voice-deploy.md). In short:
 
-1. **Secret first.** Create `VOICE_SHARED_SECRET` before the next functions deploy: `whatsappWebhook` and `voiceAgent` declare it.
+1. **Secret first.** Create `VOICE_SHARED_SECRET` before the next functions deploy: `forwardCall` and `voiceAgent` declare it.
 2. **Parameters.** `VOICE_WORKER_URL`, `RECORDINGS_BUCKET` (empty: never record) and `VOICE_MIN_INSTANCES` in `services/functions/.env.<project>`.
 3. **Deploy.** `firebase deploy --only functions,firestore:indexes,storage` (calls index, Storage rules). TTL on `expireAt` for `calls` and `voiceCalls` comes from Terraform.
 4. **Recordings.** EU bucket, 90-day lifecycle. The functions account signs URLs (Token Creator on itself). Check with the INPDP before recording real clients.
