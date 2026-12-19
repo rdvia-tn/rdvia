@@ -53,7 +53,8 @@ const VARIANTS: Record<Variant, string> = {
   dangerSolid: cx(
     "bg-red-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14)]",
     "not-disabled:hover:bg-red-700 not-disabled:hover:shadow-[0_8px_20px_-8px_rgb(220_38_38/0.55)]",
-    "dark:not-disabled:hover:bg-red-500",
+    // Dark mode: a lighter red with dark text (white on red-500 is 3.8:1; ink-950 on it is 5.5:1, 7.3:1 on red-400).
+    "dark:bg-red-500 dark:text-ink-950 dark:not-disabled:hover:bg-red-400",
     "disabled:bg-ink-100 disabled:text-ink-400 disabled:shadow-none",
     LIFT,
   ),
