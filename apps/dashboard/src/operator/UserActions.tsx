@@ -1,15 +1,16 @@
 import type { OperatorUserView } from "@rdvia/shared";
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ErrorAlert, PasswordField, useConfirmedAction } from "../account/confirm";
-import { useConfirm, type ConfirmOptions } from "../components/confirm";
+import { useSecureAction } from "../account/confirm";
+import type { ConfirmOptions } from "../components/confirm";
 import { Alert, Button } from "../components/ui";
 import { run } from "../lib/api";
 
 /**
  * Super admins: what they can do to one account (ADR-0023). Give or take away the super admin role, block or unblock
- * its sign-in, delete it, each after the super admin's password (or Google) again. The server refuses the super
- * admin's own account, and blocking or deleting another super admin: the panel says so instead of offering the button.
+ * its sign-in, delete it. Each button opens one popup that says what will happen and asks for the super admin's
+ * password (or Google) again. The server refuses the super admin's own account, and blocking or deleting another super
+ * admin: the panel says so instead of offering the button.
  */
 export function UserActions({
   user,
@@ -21,10 +22,8 @@ export function UserActions({
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
-  const [password, setPassword] = useState("");
   const [done, setDone] = useState<string | null>(null);
-  const { busy, error, act, needsPassword } = useConfirmedAction();
-  const { confirm, dialog } = useConfirm();
+  const { ask, dialog, busy } = useSecureAction();
   const panel = useRef<HTMLDivElement>(null);
   const email = user.email ?? user.name ?? user.uid;
   const ownsBusiness = user.memberships.some((m) => m.role === "owner");
@@ -33,7 +32,6 @@ export function UserActions({
     : ownsBusiness
       ? t("support.manage.deleteOwner")
       : null;
-  const off = busy || (needsPassword && !password);
 
   // A button that did its job can disappear (unblocking a super admin): keep keyboard focus in the panel (WCAG 2.4.3).
   useEffect(() => {
@@ -42,20 +40,18 @@ export function UserActions({
 
   /**
    * Every action asks for the super admin's password (or Google) again, as the server does (ADR-0023): a session left
-   * open must not give away the super admin role or lock someone out. A popup says what will happen first.
+   * open must not give away the super admin role or lock someone out.
    */
-  async function change(question: ConfirmOptions, fn: () => Promise<void>, doneText: string) {
-    if (!(await confirm(question))) return;
+  function change(question: ConfirmOptions, fn: () => Promise<void>, doneText: string) {
     setDone(null);
-    void act(password, async () => {
+    ask(question, async () => {
       await fn();
-      setPassword("");
       setDone(doneText);
     });
   }
 
   function setAdmin(admin: boolean) {
-    void change(
+    change(
       {
         title: t(admin ? "support.manage.makeAdmin" : "support.manage.removeAdmin"),
         message: t(admin ? "support.manage.makeAdminConfirm" : "support.manage.removeAdminConfirm", { email }),
@@ -70,7 +66,7 @@ export function UserActions({
   }
 
   function setBlocked(disabled: boolean) {
-    void change(
+    change(
       {
         title: t(disabled ? "support.manage.block" : "support.manage.unblock"),
         message: t(disabled ? "support.manage.blockConfirm" : "support.manage.unblockConfirm", { email }),
@@ -84,36 +80,30 @@ export function UserActions({
     );
   }
 
-  async function remove(e: SyntheticEvent) {
-    e.preventDefault();
-    const sure = await confirm({
-      title: t("support.manage.deleteButton"),
-      message: t("support.manage.deleteConfirm", { email }),
-      danger: true,
-    });
-    if (!sure) return;
-    await act(password, async () => {
-      await run({ type: "operator.deleteAccount", uid: user.uid });
-      onDeleted();
-    });
+  function remove() {
+    ask(
+      { title: t("support.manage.deleteButton"), message: t("support.manage.deleteConfirm", { email }), danger: true },
+      async () => {
+        await run({ type: "operator.deleteAccount", uid: user.uid });
+        onDeleted();
+      },
+    );
   }
 
   return (
     <div
       ref={panel}
       tabIndex={-1}
-      className="flex flex-col gap-4 rounded-lg border border-ink-200 bg-ink-50/60 p-4 outline-none"
+      className="flex flex-col gap-4 rounded-xl border border-ink-200 bg-ink-50/60 p-4 outline-none motion-safe:animate-fade-up"
     >
       {dialog}
-      <ErrorAlert error={error} />
       {done && <Alert tone="success">{done}</Alert>}
-      <PasswordField value={password} onChange={setPassword} />
 
       <Action title={t("support.manage.adminTitle")} hint={t("support.manage.adminHint")}>
         <Button
           size="sm"
           variant={user.operator ? "secondary" : "primary"}
-          disabled={off}
+          disabled={busy}
           onClick={() => {
             setAdmin(!user.operator);
           }}
@@ -136,7 +126,7 @@ export function UserActions({
           <Button
             size="sm"
             variant="secondary"
-            disabled={off}
+            disabled={busy}
             onClick={() => {
               setBlocked(!user.disabled);
             }}
@@ -146,19 +136,19 @@ export function UserActions({
         )}
       </Action>
 
-      <form className="flex flex-col gap-3 border-t border-ink-200 pt-4" onSubmit={(e) => void remove(e)}>
+      <div className="flex flex-col gap-3 border-t border-ink-200 pt-4">
         <div>
           <p className="text-sm font-medium text-red-700">{t("support.manage.deleteTitle")}</p>
           <p className="text-sm text-ink-500">{deleteBlockedBy ?? t("support.manage.deleteHint")}</p>
         </div>
         {!deleteBlockedBy && (
           <div>
-            <Button size="sm" type="submit" variant="danger" disabled={off}>
+            <Button size="sm" variant="danger" disabled={busy} onClick={remove}>
               {t("support.manage.deleteButton")}
             </Button>
           </div>
         )}
-      </form>
+      </div>
     </div>
   );
 }
