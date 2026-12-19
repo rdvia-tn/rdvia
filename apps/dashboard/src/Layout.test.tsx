@@ -7,6 +7,7 @@ import { Layout } from "./Layout";
 const mocks = vi.hoisted(() => ({
   auth: { platformAdmin: false, displayName: null as string | null, signOut: vi.fn(() => Promise.resolve()) },
   role: "owner",
+  statsAvailable: true,
 }));
 vi.mock("./auth/AuthProvider", () => ({
   useAuth: () => ({
@@ -20,6 +21,12 @@ vi.mock("./auth/AuthProvider", () => ({
 }));
 vi.mock("./business/BusinessProvider", () => ({
   useLoadedBusiness: () => ({ business: { name: "Salon Yasmine", type: "salon" }, role: mocks.role }),
+}));
+// Statistics are offered only where sample data is acceptable (a dev build): a real owner never sees made-up figures.
+vi.mock("./stats/available", () => ({
+  get STATS_AVAILABLE() {
+    return mocks.statsAvailable;
+  },
 }));
 vi.mock("./billing/BillingBanner", () => ({ BillingBanner: () => null }));
 
@@ -45,6 +52,7 @@ const linkNames = () =>
 describe("Layout", () => {
   beforeEach(() => {
     mocks.role = "owner";
+    mocks.statsAvailable = true;
     mocks.auth.platformAdmin = false;
     mocks.auth.displayName = null;
     mocks.auth.signOut.mockClear();
@@ -61,6 +69,7 @@ describe("Layout", () => {
       "Reminders & deposits",
       "Calls",
       "Users",
+      "Statistics",
       "Plan & billing",
       "Profile",
       "Account",
@@ -71,10 +80,18 @@ describe("Layout", () => {
     expect(within(menu()).getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("leaves Statistics out of the menu where sample figures are not allowed (a production build)", () => {
+    mocks.statsAvailable = false;
+    open();
+    expect(linkNames()).not.toContain("Statistics");
+    expect(linkNames()).toContain("Users");
+  });
+
   it("gives a staff member the daily pages, the profile and the account only", () => {
     mocks.role = "staff";
     open();
     expect(linkNames()).toEqual(["Agenda", "Inbox", "Profile", "Account"]);
+    expect(linkNames()).not.toContain("Statistics"); // even where the page exists, it is the owner's
     expect(within(menu()).queryByText("Settings")).not.toBeInTheDocument();
   });
 

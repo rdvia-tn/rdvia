@@ -84,6 +84,16 @@ export const TeamIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Bars rising: the figures of the business. */
+export const ChartIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 20h16" />
+    <rect x="5" y="12" width="3.5" height="6" rx="1" />
+    <rect x="10.25" y="7" width="3.5" height="11" rx="1" />
+    <rect x="15.5" y="4" width="3.5" height="14" rx="1" />
+  </Svg>
+);
+
 export const CardIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="2.5" y="5" width="19" height="14" rx="3" />

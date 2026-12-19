@@ -20,6 +20,8 @@ import { paymentOutcome, PaymentResultPage } from "./payments/PaymentResultPage"
 import { ProfilePage } from "./profile/ProfilePage";
 import { CallsPage, HoursPage, RemindersPage, ServicesPage, StaffPage } from "./settings/pages";
 import { InboxPage } from "./inbox/InboxPage";
+import { STATS_AVAILABLE } from "./stats/available";
+import { StatsPage } from "./stats/StatsPage";
 import { JoinPage } from "./team/JoinPage";
 import { TeamPage } from "./team/TeamPage";
 
@@ -157,6 +159,7 @@ function AppRoutes() {
             <Route path="/calls" element={<CallsPage />} />
             <Route path="/team" element={<TeamPage />} />
             <Route path="/billing" element={<BillingPage />} />
+            {STATS_AVAILABLE && <Route path="/stats" element={<StatsPage />} />}
           </>
         )}
         <Route path="*" element={<Navigate to="/agenda" replace />} />

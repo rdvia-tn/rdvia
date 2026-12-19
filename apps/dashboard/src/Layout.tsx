@@ -8,6 +8,7 @@ import {
   BellIcon,
   CalendarIcon,
   CardIcon,
+  ChartIcon,
   ChatIcon,
   ChevronRightIcon,
   ClockIcon,
@@ -26,6 +27,7 @@ import {
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { Avatar, IconButton, Logo, cx } from "./components/ui";
 import { shownName } from "./profile/logic";
+import { STATS_AVAILABLE } from "./stats/available";
 
 type Icon = (p: IconProps) => ReactNode;
 interface MenuLink {
@@ -39,6 +41,7 @@ interface MenuLink {
     | "nav.reminders"
     | "nav.calls"
     | "nav.team"
+    | "nav.stats"
     | "nav.billing"
     | "nav.account"
     | "nav.profile"
@@ -70,6 +73,7 @@ const GROUPS: readonly { key: "shell.daily" | "shell.setup" | "shell.business" |
       key: "shell.business",
       links: [
         { to: "/team", key: "nav.team", icon: TeamIcon },
+        { to: "/stats", key: "nav.stats", icon: ChartIcon },
         { to: "/billing", key: "nav.billing", icon: CardIcon },
         { to: "/profile", key: "nav.profile", icon: UserIcon },
         { to: "/account", key: "nav.account", icon: LockIcon },
@@ -161,7 +165,13 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
   const name = state.status === "signedIn" ? shownName(state.user) : "";
   const groups = GROUPS.map((group) => ({
     ...group,
-    links: group.links.filter((l) => (l.to === "/operator" ? operator : role === "owner" || MEMBER_LINKS.has(l.to))),
+    links: group.links.filter((l) =>
+      l.to === "/operator"
+        ? operator
+        : l.to === "/stats"
+          ? STATS_AVAILABLE && role === "owner"
+          : role === "owner" || MEMBER_LINKS.has(l.to),
+    ),
   })).filter((group) => group.links.length > 0);
 
   return (
