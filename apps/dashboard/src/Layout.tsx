@@ -24,7 +24,7 @@ import {
   type IconProps,
 } from "./components/icons";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
-import { ThemeToggle } from "./components/ThemeToggle";
+import { ThemeSwitch, ThemeToggle } from "./components/ThemeToggle";
 import { Avatar, IconButton, Logo, cx } from "./components/ui";
 import { SupportBanner } from "./operator/SupportBanner";
 import { shownName } from "./profile/logic";
@@ -116,6 +116,9 @@ export function Layout() {
           <MenuIcon />
         </IconButton>
         <Logo />
+        <div className="ms-auto">
+          <ThemeToggle />
+        </div>
       </header>
       {menuOpen && (
         <Drawer
@@ -173,7 +176,6 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
       <header className="flex items-center gap-2 px-5 pt-5 pb-4">
         <Logo className="me-auto" />
         <LanguageSwitcher />
-        <ThemeToggle />
         {closeButton}
       </header>
       <div className="mx-3 flex items-center gap-3 rounded-2xl border border-brand-100 bg-linear-to-b from-brand-50 to-surface p-2.5">
@@ -232,6 +234,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
       </nav>
 
       <div className="border-t border-ink-200/80 p-3">
+        <ThemeSwitch />
         {/* The person signed in: opens their profile. */}
         <NavLink
           to="/profile"
@@ -239,7 +242,7 @@ function SideMenu({ onNavigate, closeButton }: { onNavigate?: () => void; closeB
           onClick={onNavigate}
           className={({ isActive }) =>
             cx(
-              "group flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150",
+              "group mt-1 flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-150",
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand",
               isActive ? "bg-brand-50" : "hover:bg-ink-50",
             )
