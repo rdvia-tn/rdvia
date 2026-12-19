@@ -15,6 +15,7 @@ export default defineConfig([
     "**/.expo/",
     "firebase.dev.json",
     "apps/landing/app/",
+    ".claude/skills/", // vendored third-party agent skills, hash-pinned in skills-lock.json (also in .prettierignore)
   ]),
 
   // Landing page: vanilla browser JS, linted as written (never auto-fixed or reformatted, see apps/landing/CLAUDE.md).
