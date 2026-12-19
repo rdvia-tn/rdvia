@@ -93,6 +93,7 @@ const handlers: Handlers = {
   "operator.deleteAccount": deleteAccountAsOperator,
   "operator.setAccountDisabled": setAccountDisabled,
   "operator.setPlatformAdmin": setPlatformAdmin,
+  "operator.updateBusiness": updateProfile,
   "operator.setPassword": setPasswordAsOperator,
   "operator.sendPasswordReset": sendPasswordResetAsOperator,
 };

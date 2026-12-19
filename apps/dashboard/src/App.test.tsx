@@ -34,6 +34,7 @@ vi.mock("./onboarding/OnboardingPage", () => ({ OnboardingPage: page("onboarding
 vi.mock("./team/JoinPage", () => ({ JoinPage: page("join page") }));
 vi.mock("./team/TeamPage", () => ({ TeamPage: page("team page") }));
 vi.mock("./settings/pages", () => ({
+  BusinessPage: page("business page"),
   ServicesPage: page("services page"),
   StaffPage: page("staff page"),
   HoursPage: page("hours page"),
@@ -69,6 +70,11 @@ describe("after signing in", () => {
     signInAt("/services");
     expect(screen.getByRole("heading", { name: "services page" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/services");
+  });
+
+  it("opens the business details page for the owner", () => {
+    signInAt("/business");
+    expect(screen.getByRole("heading", { name: "business page" })).toBeInTheDocument();
   });
 
   it("keeps the secret of an invitation link", () => {

@@ -52,6 +52,8 @@ Chosen option: "Super admin commands for accounts, and support access without th
 - hand it over to a staff member on the owner's behalf: the owner stays on the team as staff, exactly as when the owner hands it over. Never to the super admin themselves or to another super admin (`cannot_transfer`): support access must not turn into owning the business;
 - create invitations. This brings back what ADR-0022 blocked: a super admin can invite themselves and stay on the team after the hour and after losing the role. The product owner accepts it; the invitation and the new member are in the business's audit log, by uid, and the owner can remove the member.
 
+**Business details.** A super admin also changes a business's name, type, main language and phone from the businesses list, without opening it: `operator.updateBusiness {businessId, profile}`, with the same rules as the owner's `business.update`. It writes `business.update` in that business's audit log under `actor: {type: "operator"}`, like any change made with support access, so it is not in `operatorAudit`. The owner changes the same details on a new **Business details** page (before, only during onboarding). The businesses list now also returns each business's type, language and phone, to fill the form.
+
 **Record.** Each account action, and a business deleted by a super admin, writes `operatorAudit/{id}`: actor uid, action (`account.delete`, `account.disable`, `account.enable`, `platformAdmin.grant`, `platformAdmin.revoke`, `account.setPassword`, `account.sendPasswordReset`, `business.delete`), target type and id, correlation id, time, and `expireAt` after the audit retention (12 months, TTL). Ids only. Server-only: no client reads or writes it; it is read in the Firebase console. A deleted business's own audit log goes with it, so this is the trace that stays. Actions inside a business stay in its audit log under `actor: {type: "operator"}` (ADR-0022).
 
 **Words.** The dashboard says "Super admin" where it said "Operator": the menu entry and page title, the badge in the users list, and next to the person's role in the business in the menu ("Staff · Super admin"). Code, commands and documents keep "operator".
@@ -72,11 +74,11 @@ Chosen option: "Super admin commands for accounts, and support access without th
 ### Confirmation
 
 - `services/functions/test/operatorAccounts.test.ts`: delete, block and unblock, give and take away the role, set a password (the new one signs in, the old one no longer does, sessions revoked, the record holds no password) and send a reset link (refused without an email address); the fresh sign-in; refusals for an owner, the super admin's own account and another super admin; the records in `operatorAudit`; refused to non-super-admins; taking the role away ends support access.
-- `services/functions/test/support.test.ts`: with support access, inviting, handing over on the owner's behalf (the owner becomes staff) and deleting the business with its record; notification preferences stay refused.
+- `services/functions/test/support.test.ts`: a super admin changes a business's details without opening it (audit entry under the operator), refused to everyone else and for an unknown business; with support access, inviting, handing over on the owner's behalf (the owner becomes staff) and deleting the business with its record; notification preferences stay refused.
 - `packages/shared/src/schemas.test.ts`, `services/functions/src/authz.test.ts`: the commands' shapes and lists.
 - `infra/tests/tenant.rules.test.mjs`: `operatorAudit` is closed to every client, super admins included.
 - `infra/terraform/tests/plan.tftest.hcl`: `operatorAudit` has a TTL policy.
-- `apps/dashboard/src/operator/Users.test.tsx`, `account/AccountPage.test.tsx`, `billing/OperatorPage.test.tsx`, `Layout.test.tsx`: the Manage panel, transfer and deletion with support access, the notice after a deletion, and "Super admin" in the menu.
+- `apps/dashboard/src/operator/Users.test.tsx`, `account/AccountPage.test.tsx`, `billing/OperatorPage.test.tsx`, `Layout.test.tsx`, `operator/Businesses.test.tsx`, `settings/BusinessPage.test.tsx`: the business Edit panel and the owner's Business details page, the Manage panel, transfer and deletion with support access, the notice after a deletion, and "Super admin" in the menu.
 
 ## Pros and cons of the options
 

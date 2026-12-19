@@ -170,7 +170,7 @@ No approval is needed for accounts that already own a business, for operators, o
 
 Operators see who is on Rdvia, and can work inside a business to help its team ([ADR-0022](../adr/0022-support-access.md)).
 
-- **Businesses** (Super admin page): every business, newest first, with its owner's email, number of users, plan and billing status. **Billing** shows its plan and invoices lower on the page. **Refresh** reloads the list.
+- **Businesses** (Super admin page): every business, newest first, with its owner's email, number of users, plan and billing status. **Billing** shows its plan and invoices lower on the page. **Edit** changes its name, type, main language and phone without opening it (recorded in its audit log under your role); owners change the same on their **Business details** page. **Refresh** reloads the list.
 - **Users**: every account, with how it signs in, when it was created and last signed in, and the businesses it belongs to with its role. Search by name, email or business; **Show more** loads the next 100 accounts.
 
 To work inside a business:

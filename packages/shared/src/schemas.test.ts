@@ -224,6 +224,18 @@ describe("super admin account commands (ADR-0023)", () => {
     expect(commandSchema.safeParse({ type: "operator.setPlatformAdmin", uid: "u1", admin: false }).success).toBe(true);
     expect(commandSchema.safeParse({ type: "operator.setPlatformAdmin", uid: "u1", admin: "yes" }).success).toBe(false);
   });
+  it("change a business's details with the owner's profile rules", () => {
+    const profile = { name: "Salon Yasmine", type: "salon", defaultLanguage: "fr" };
+    expect(commandSchema.safeParse({ type: "operator.updateBusiness", businessId: "b1", profile }).success).toBe(true);
+    expect(commandSchema.safeParse({ type: "operator.updateBusiness", profile }).success).toBe(false);
+    expect(
+      commandSchema.safeParse({ type: "operator.updateBusiness", businessId: "b1", profile: { ...profile, name: "" } })
+        .success,
+    ).toBe(false);
+    expect(
+      commandSchema.safeParse({ type: "operator.updateBusiness", businessId: "b1", profile, ownerUid: "u1" }).success,
+    ).toBe(false);
+  });
   it("take a password of 8 to 128 characters, or just the account for a reset link", () => {
     const set = (password: string) => commandSchema.safeParse({ type: "operator.setPassword", uid: "u1", password });
     expect(set("12345678").success).toBe(true);
@@ -239,6 +251,7 @@ describe("super admin account commands (ADR-0023)", () => {
       "operator.deleteAccount",
       "operator.setAccountDisabled",
       "operator.setPlatformAdmin",
+      "operator.updateBusiness",
       "operator.setPassword",
       "operator.sendPasswordReset",
     ] as const) {

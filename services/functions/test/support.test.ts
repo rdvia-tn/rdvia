@@ -63,6 +63,8 @@ describe("operator lists", () => {
       businessId: b.businessId,
       name: "Cabinet El Menzah",
       type: "dentist",
+      defaultLanguage: "fr",
+      phone: null,
       onboarded: false,
       createdAt: new Date(NOW).toISOString(),
       owner: { uid: b.owner.uid, email: b.owner.email },
@@ -97,6 +99,38 @@ describe("operator lists", () => {
       await expectError(call(caller, { type: "support.open", businessId: b.businessId }), "permission-denied");
       await expectError(call(caller, { type: "support.close", businessId: b.businessId }), "permission-denied");
     }
+  });
+});
+
+describe("a super admin edits a business's details (ADR-0023)", () => {
+  const profile = { name: "Cabinet Lac 2", type: "clinic", defaultLanguage: "ar", phone: "+21671123456" } as const;
+
+  it("changes them without opening the business, in its audit log under the operator", async () => {
+    const b = await setupBusiness();
+    const admin = await operator();
+    await expect(call(admin, { type: "operator.updateBusiness", businessId: b.businessId, profile })).resolves.toEqual({
+      ok: true,
+    });
+    expect((await db.doc(`businesses/${b.businessId}`).get()).data()).toMatchObject(profile);
+    expect(await auditActions(b.businessId)).toContainEqual(
+      expect.objectContaining({ action: "business.update", actor: { type: "operator", uid: admin.uid } }),
+    );
+    // The list the super admin edits from shows the new details.
+    const res = await call<{ businesses: OperatorBusinessView[] }>(admin, { type: "operator.listBusinesses" });
+    expect(res.businesses.find((x) => x.businessId === b.businessId)).toMatchObject(profile);
+  });
+
+  it("refuses an unknown business, and everyone but super admins", async () => {
+    const admin = await operator();
+    await expectError(call(admin, { type: "operator.updateBusiness", businessId: "nope", profile }), "not-found");
+    const b = await setupBusiness();
+    for (const caller of [b.owner, await newUser()]) {
+      await expectError(
+        call(caller, { type: "operator.updateBusiness", businessId: b.businessId, profile }),
+        "permission-denied",
+      );
+    }
+    expect((await db.doc(`businesses/${b.businessId}`).get()).data()).toMatchObject({ name: "Cabinet El Menzah" });
   });
 });
 

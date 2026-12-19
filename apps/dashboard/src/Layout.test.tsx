@@ -140,6 +140,7 @@ describe("Layout", () => {
       "Home",
       "Agenda",
       "Inbox",
+      "Business details",
       "Services",
       "Staff",
       "Opening hours",

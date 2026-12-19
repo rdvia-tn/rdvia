@@ -189,6 +189,12 @@ export function OperatorPage() {
         busy={listBusy}
         onRefresh={() => void loadList()}
         onOpen={(b) => void openBusiness(b)}
+        onChanged={(changed) => {
+          setList(
+            (l) =>
+              l && { ...l, businesses: l.businesses.map((x) => (x.businessId === changed.businessId ? changed : x)) },
+          );
+        }}
         onBilling={(b) => {
           setBusinessId(b.businessId);
           showBilling(b.businessId);

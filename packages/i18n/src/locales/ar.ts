@@ -24,6 +24,7 @@ export const ar: Messages<typeof en> = {
     team: "المستخدمون",
     services: "الخدمات",
     staff: "الفريق",
+    business: "بيانات النشاط",
     hours: "أوقات العمل",
     reminders: "التذكيرات والعربون",
     calls: "المكالمات",
@@ -224,6 +225,10 @@ export const ar: Messages<typeof en> = {
     hoursIntro: "حدّد أوقات العمل الأسبوعية. لا يمكن للعملاء الحجز إلا خلالها.",
     finish: "إنهاء الإعداد",
     needServiceAndStaff: "أضف خدمة نشطة واحدة على الأقل وعضوًا نشطًا في الفريق يقدّمها.",
+  },
+  businessPage: {
+    title: "بيانات النشاط",
+    intro: "الاسم والنوع واللغة الرئيسية والهاتف التي يراها العملاء. تُطبَّق التغييرات فورًا.",
   },
   business: {
     name: "اسم النشاط",
@@ -650,6 +655,8 @@ export const ar: Messages<typeof en> = {
       settingUp: "قيد الإعداد",
       noPlan: "بدون باقة",
       open: "فتح",
+      edit: "تعديل",
+      editHint: "عدّل بيانات هذا النشاط دون فتحه. يُسجَّل التغيير في سجله.",
       billing: "الفوترة",
       openConfirm: "فتح {{name}}؟ سترى أجندته وعملاءه ورسائله لمدة ساعة. يُسجَّل هذا الفتح.",
       truncated: "تُعرض أحدث {{count}} نشاط فقط.",

@@ -44,6 +44,7 @@ vi.mock("./account/ApprovalGate", () => ({
 vi.mock("./team/JoinPage", () => ({ JoinPage: page("join page") }));
 vi.mock("./team/TeamPage", () => ({ TeamPage: page("team page") }));
 vi.mock("./settings/pages", () => ({
+  BusinessPage: page("business page"),
   ServicesPage: page("services page"),
   StaffPage: page("staff page"),
   HoursPage: page("hours page"),

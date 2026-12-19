@@ -17,6 +17,7 @@ import {
   MenuIcon,
   PhoneIcon,
   ShieldIcon,
+  StoreIcon,
   SignOutIcon,
   StaffIcon,
   TagIcon,
@@ -38,6 +39,7 @@ interface MenuLink {
     | "nav.home"
     | "nav.agenda"
     | "nav.inbox"
+    | "nav.business"
     | "nav.services"
     | "nav.staff"
     | "nav.hours"
@@ -65,6 +67,7 @@ const GROUPS: readonly { key: "shell.daily" | "shell.setup" | "shell.business" |
     {
       key: "shell.setup",
       links: [
+        { to: "/business", key: "nav.business", icon: StoreIcon },
         { to: "/services", key: "nav.services", icon: TagIcon },
         { to: "/staff", key: "nav.staff", icon: StaffIcon },
         { to: "/hours", key: "nav.hours", icon: ClockIcon },

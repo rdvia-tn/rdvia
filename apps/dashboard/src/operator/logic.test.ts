@@ -6,6 +6,8 @@ const business = (businessId: string, name: string): OperatorBusinessView => ({
   businessId,
   name,
   type: "salon",
+  defaultLanguage: "fr",
+  phone: null,
   onboarded: true,
   createdAt: "2026-12-01T09:00:00.000Z",
   owner: { uid: "u1", email: "owner@example.tn" },

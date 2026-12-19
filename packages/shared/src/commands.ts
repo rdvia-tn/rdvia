@@ -21,7 +21,7 @@ import {
   type SubscriptionStatus,
 } from "./billing.js";
 import { notificationPrefsSchema, PUSH_PLATFORMS, pushLanguageSchema, pushTokenSchema } from "./push.js";
-import type { BusinessType, Role } from "./constants.js";
+import type { BusinessType, Language, Role } from "./constants.js";
 import type { AccountRequestStatus } from "./records.js";
 
 const emailSchema = z
@@ -225,6 +225,11 @@ export const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("operator.setAccountDisabled"), uid: idSchema, disabled: z.boolean() }).strict(),
   z.object({ type: z.literal("operator.setPlatformAdmin"), uid: idSchema, admin: z.boolean() }).strict(),
   /**
+   * A super admin changes a business's details (name, type, main language, phone) from the businesses list, without
+   * opening it (ADR-0023). Recorded in the business's audit log as `business.update` by an operator.
+   */
+  z.object({ type: z.literal("operator.updateBusiness"), ...tenant, profile: businessProfileSchema }).strict(),
+  /**
    * Passwords, with the same limits as blocking: set a new one (the account's sessions end; never logged or stored by
    * Rdvia), or record a reset so the dashboard has Firebase email the account its reset link.
    */
@@ -281,6 +286,7 @@ export const PLATFORM_ADMIN_COMMANDS: ReadonlySet<CommandType> = new Set<Command
   "operator.deleteAccount",
   "operator.setAccountDisabled",
   "operator.setPlatformAdmin",
+  "operator.updateBusiness",
   "operator.setPassword",
   "operator.sendPasswordReset",
 ]);
@@ -297,6 +303,10 @@ export interface OperatorBusinessView {
   businessId: string;
   name: string;
   type: BusinessType;
+  /** The language the assistant uses with clients first. */
+  defaultLanguage: Language;
+  /** The business's own phone (E.164), not a person's. */
+  phone: string | null;
   onboarded: boolean;
   createdAt: string;
   owner: { uid: string; email: string | null };
@@ -424,6 +434,7 @@ export interface CommandResults {
   "operator.deleteAccount": { ok: true; businessesLeft: number };
   "operator.setAccountDisabled": { ok: true; disabled: boolean };
   "operator.setPlatformAdmin": { ok: true; admin: boolean };
+  "operator.updateBusiness": { ok: true };
   "operator.setPassword": { ok: true };
   /** The address the dashboard sends the reset email to. */
   "operator.sendPasswordReset": { ok: true; email: string };

@@ -106,8 +106,12 @@ async function updateBusiness(ctx: Ctx, businessId: string, action: string, fiel
   return { ok: true as const };
 }
 
-export const updateProfile = (ctx: Ctx, cmd: Cmd<"business.update">) =>
-  updateBusiness(ctx, cmd.businessId, cmd.type, {
+/**
+ * The business's details: by its owner (`business.update`), or by a super admin from the businesses list
+ * (`operator.updateBusiness`, ADR-0023). Both write `business.update` in its audit log, under the actor who did it.
+ */
+export const updateProfile = (ctx: Ctx, cmd: Cmd<"business.update"> | Cmd<"operator.updateBusiness">) =>
+  updateBusiness(ctx, cmd.businessId, "business.update", {
     name: cmd.profile.name,
     type: cmd.profile.type,
     defaultLanguage: cmd.profile.defaultLanguage,
