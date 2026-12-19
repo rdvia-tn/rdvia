@@ -133,7 +133,13 @@ export function HomePage() {
   return (
     <div className="flex flex-col gap-6">
       <HomeScene period={period}>
-        <p className={cx("text-sm font-medium", night ? "text-white/85" : "text-ink-700", "dark:text-ink-700")}>
+        <p
+          className={cx(
+            "pe-14 text-sm font-medium sm:pe-0",
+            night ? "text-white/85" : "text-ink-700",
+            "dark:text-ink-700",
+          )}
+        >
           {t("home.intro", { date: formatLongDate(today, locale), business: business.name })}
         </p>
         <h1 className="mt-1 text-3xl leading-tight tracking-tight sm:text-4xl rtl:tracking-normal">

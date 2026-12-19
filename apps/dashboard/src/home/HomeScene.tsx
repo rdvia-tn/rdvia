@@ -113,7 +113,8 @@ export function HomeScene({ period, children }: { period: Period; children: Reac
       </svg>
       <Bougainvillea className="pointer-events-none absolute -end-6 -top-5 -z-10 w-24 -scale-x-100 rtl:scale-x-100 sm:w-44" />
 
-      <div className="relative px-6 pt-8 pb-28 sm:px-8">{children}</div>
+      {/* From sm up the text stops before the sun or moon (end 16%, 80px wide), so it never sits on it (WCAG 1.4.3). */}
+      <div className="relative px-6 pt-8 pb-28 sm:px-8 sm:pe-[calc(16%+6rem)]">{children}</div>
     </section>
   );
 }
