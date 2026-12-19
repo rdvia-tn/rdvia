@@ -35,6 +35,13 @@ export const fr: Messages<typeof en> = {
   home: {
     title: "Aujourd'hui",
     intro: "{{date}} · {{business}}",
+    greeting: {
+      morning: "Bonjour",
+      afternoon: "Bonjour",
+      evening: "Bonsoir",
+      night: "Bonsoir",
+    },
+    greetingName: "{{greeting}}, {{name}}",
     stats: "La journée en bref",
     todayCount: "Rendez-vous aujourd'hui",
     todayLeft: "Encore à venir : {{count}}",

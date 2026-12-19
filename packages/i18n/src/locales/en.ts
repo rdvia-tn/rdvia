@@ -35,6 +35,13 @@ export const en = {
   home: {
     title: "Today",
     intro: "{{date}} · {{business}}",
+    greeting: {
+      morning: "Good morning",
+      afternoon: "Good afternoon",
+      evening: "Good evening",
+      night: "Good evening",
+    },
+    greetingName: "{{greeting}}, {{name}}",
     stats: "Today at a glance",
     todayCount: "Appointments today",
     todayLeft: "Still to come: {{count}}",

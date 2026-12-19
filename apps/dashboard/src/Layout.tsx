@@ -154,7 +154,7 @@ export function Layout() {
 
         <SupportBanner />
         <BillingBanner />
-        <main id="main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="main" className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {/* Keyed by path: each page fades in when it opens. */}
           <div key={location.pathname} className="motion-safe:animate-fade-up">
             <Outlet />
