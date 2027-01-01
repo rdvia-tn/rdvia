@@ -63,7 +63,7 @@ jobs:
           EMAIL=$(jq -r '.inputs.email // ""' "$GITHUB_EVENT_PATH")
           if [ -n "$EMAIL" ]; then echo "::add-mask::$EMAIL"; fi
           test -n "$PROJECT_ID" || { echo "::error::Missing the GCP_PROJECT_ID variable in this environment"; exit 1; }
-          # Before staging had its own project, the `staging` target acted on production (ADR-0016).
+          # A wrong value here would change operators in the other project.
           if [ "$TARGET" = staging ] && [ -n "$STAGING_PROJECT_ID" ] && [ "$PROJECT_ID" != "$STAGING_PROJECT_ID" ]; then
             echo "::error::GCP_PROJECT_ID of the staging environment ($PROJECT_ID) is not the staging project ($STAGING_PROJECT_ID)"
             exit 1

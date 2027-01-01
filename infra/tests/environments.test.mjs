@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 // What a project needs in the repo before deploy.yml can serve it (ADR-0025). The cloud side is created by hand:
 // docs/runbooks/staging-setup.md.
@@ -55,6 +56,37 @@ it("deploy.yml points the landing page at the project before it deploys", () => 
   const positions = order.map((command) => text.search(new RegExp(`^ +${command}`, "m")));
   expect(positions).not.toContain(-1);
   expect(positions).toEqual([...positions].sort((a, b) => a - b));
+});
+
+/** Evaluate a job's `if`. These two only use ==, !=, && and ||, which mean the same in JavaScript for strings. */
+function runs(workflow, job, { vars, inputs = {}, ref = "refs/heads/main" }) {
+  const condition = parse(read(`.github/workflows/${workflow}`)).jobs[job].if;
+  const unset = { get: (values, name) => values[name] ?? "" }; // an unset variable is an empty string
+  const github = { ref, event: { inputs: new Proxy(inputs, unset) } };
+  return Boolean(new Function("github", "vars", `return ${condition}`)(github, new Proxy(vars, unset)));
+}
+
+// Both can deploy the public site of rdvia-b824f. Two at once would race; none would leave it stale.
+describe("the live site is deployed by one workflow", () => {
+  const before = { FIREBASE_PROJECT_ID: "rdvia-b824f", GCP_WIF_PROVIDER: "projects/1/x" };
+  const staging = { ...before, FUNCTIONS_STAGING_PROJECT_ID: "rdvia-b824f" };
+  it.each([
+    ["before the switch", before, { hosting: true, deploy: false }],
+    ["once rdvia-b824f is staging", staging, { hosting: false, deploy: true }],
+    ["once production exists too", { ...staging, FUNCTIONS_PROD_PROJECT_ID: "rdvia-prod" }, { hosting: false, deploy: true }],
+  ])("%s", (_, vars, expected) => {
+    expect({
+      hosting: runs("firebase-hosting-merge.yml", "deploy", { vars }),
+      deploy: runs("deploy.yml", "ci", { vars }),
+    }).toEqual(expected);
+  });
+
+  it("never from another branch", () => {
+    for (const vars of [before, staging]) {
+      expect(runs("firebase-hosting-merge.yml", "deploy", { vars, ref: "refs/heads/x" })).toBe(false);
+      expect(runs("deploy.yml", "ci", { vars, ref: "refs/heads/x" })).toBe(false);
+    }
+  });
 });
 
 describe("infra/terraform/bootstrap", () => {
