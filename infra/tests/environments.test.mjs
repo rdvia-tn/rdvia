@@ -95,10 +95,15 @@ describe("the live site is deployed by one workflow", () => {
     ["before the switch", before, { hosting: true, deploy: false }],
     ["once rdvia-b824f is staging", staging, { hosting: false, deploy: true }],
     ["switched on without an identity provider", { ...staging, GCP_WIF_PROVIDER: "" }, { hosting: true, deploy: false }],
-    // Known gap: nothing deploys staging then. Production needs staging first, so don't unset it once production exists.
+    // Known gap: nothing deploys staging in these two. Production needs staging first, so keep both variables then.
     [
       "production without staging",
       { ...before, FUNCTIONS_PROD_PROJECT_ID: "rdvia-prod" },
+      { hosting: false, deploy: false },
+    ],
+    [
+      "production without an identity provider",
+      { ...staging, FUNCTIONS_PROD_PROJECT_ID: "rdvia-prod", GCP_WIF_PROVIDER: "" },
       { hosting: false, deploy: false },
     ],
     ["once production exists too", { ...staging, FUNCTIONS_PROD_PROJECT_ID: "rdvia-prod" }, { hosting: false, deploy: true }],
@@ -115,6 +120,7 @@ describe("the live site is deployed by one workflow", () => {
     ["before the switch", before, { hosting: true, deploy: false }],
     ["switched on without an identity provider", { ...staging, GCP_WIF_PROVIDER: "" }, { hosting: true, deploy: false }],
     ["once rdvia-b824f is staging", staging, { hosting: false, deploy: true }],
+    ["switched on without previews", { ...staging, FIREBASE_PROJECT_ID: "" }, { hosting: false, deploy: true }],
   ])("CI runs once on main: %s", (_, vars, expected) => {
     expect({
       hosting: runs("firebase-hosting-merge.yml", "ci", { vars }),

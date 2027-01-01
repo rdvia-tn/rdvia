@@ -3,7 +3,8 @@
 # DEPLOY_STORAGE_RULES is "true") and the Hosting site (when HOSTING_SITE is set): the landing page at / and the owner
 # app at /app/, one address (ADR-0018). Does nothing until configured:
 # - staging: repository variable FUNCTIONS_STAGING_PROJECT_ID. Staging is rdvia-b824f, which also serves the public
-#   landing page until production has its own project (ADR-0025). Setting it stops firebase-hosting-merge.yml;
+#   landing page until production has its own project (ADR-0025). With GCP_WIF_PROVIDER it stops
+#   firebase-hosting-merge.yml;
 # - production: repository variable FUNCTIONS_PROD_PROJECT_ID (Actions → Deploy → Run workflow → production).
 # Authentication is workload identity federation (ADR-0014): no service-account key, and Google only accepts runs from
 # main (ADR-0025). Each GitHub environment (`staging`, `production`) holds the variables GCP_WIF_PROVIDER, GCP_DEPLOY_SA

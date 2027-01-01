@@ -2,8 +2,8 @@
 // Points the landing page at the project it is deployed to (ADR-0025). apps/landing/firebase-config.js is committed
 // with the web config of one project, rdvia-b824f today: without this step the site of a second project would write its
 // waitlist sign-ups, with phone numbers, to the first one's database, and count its visits in its analytics. deploy.yml
-// and the PR previews run it after assemble-site.mjs. For the project already in the file it changes nothing. It edits the working copy
-// only: never commit the result.
+// and the PR previews run it after assemble-site.mjs. For the project already in the file it changes nothing. It edits
+// the working copy only: never commit the result.
 //   PROJECT_ID=… VITE_FIREBASE_API_KEY=… VITE_FIREBASE_APP_ID=… [VITE_APPCHECK_SITE_KEY=…] node infra/scripts/landing-config.mjs
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

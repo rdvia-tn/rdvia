@@ -102,7 +102,7 @@ These commands only read. Fix what is missing before you go on.
    gcloud iam service-accounts list --project=rdvia-b824f --format="value(email)" | while read -r sa; do echo "== $sa"; gcloud iam service-accounts get-iam-policy "$sa" --project=rdvia-b824f --flatten="bindings[].members" --format="value(bindings.role,bindings.members)" < /dev/null; done
    ```
 
-   Step 4 changes the provider's mapping. A `principalSet://…` member that names `attribute.environment`, `attribute.repository` or similar stops working. One that ends in `/*` lets every workflow on `main` in and **keeps working**: remove it, with the command of step 4.5.
+   Write down every `principal://…` and `principalSet://…` member with its account and role. Step 4 changes the provider's mapping: some of them stop working, others (`/*`, `attribute.repository_id`, `subject`) would still let other workflows on `main` in. Step 4.5 removes them all.
 
 5. **What the operator account may do.** Step 4 adds roles and never removes one, so anything extra would stay, unseen by the plan. It should hold `roles/datastore.user` and `roles/firebaseauth.admin` only, and no role should be granted straight to a `principal…` member:
 
@@ -198,7 +198,7 @@ These commands only read. Fix what is missing before you go on.
    cd ../../..
    ```
 
-5. **Check the sign-in now**, with the one workflow that already worked: **Actions → Platform admin → Run workflow**, target `staging`, action `list`. It must say "acts on the project rdvia-b824f" and succeed (new grants can take 10 minutes). Then remove the old grant, with the member you wrote down in step 3.3. Leave the one that contains `attribute.deployment`:
+5. **Check the sign-in now**, with the one workflow that already worked: **Actions → Platform admin → Run workflow**, target `staging`, action `list`. It must say "acts on the project rdvia-b824f" and succeed (new grants can take 10 minutes). Then remove every old member you wrote down in steps 3.3 and 3.4, each with its own account and role. Keep the ones that contain `attribute.deployment`. For the operator account:
 
    ```bash
    gcloud iam service-accounts remove-iam-policy-binding operator-admin@rdvia-b824f.iam.gserviceaccount.com --project=rdvia-b824f --role=roles/iam.workloadIdentityUser --member="<old member>"
@@ -359,7 +359,7 @@ Before the first pilot business, in a PR and a runbook of its own. What it has t
 1. 🔒 **A new project, in an organization Rdvia controls.** `rdvia-b824f` belongs to another organization, whose administrators can restrict it or take it over. Clients' data should not depend on that.
 2. **The repo:** a `prod` alias and a site in `.firebaserc`, the project's entry in the app's CSP (`firebase.json`), `services/functions/.env.<project id>`. `infra/tests/environments.test.mjs` checks all three.
 3. **The cloud:** bootstrap with `environment = "prod"` and **without** `adopt_existing`, then sections 6 and 7 for the new project. First give the functions a dedicated runtime account (ADR-0025).
-4. **GitHub:** every variable of step 5 in the `production` environment, all five `VITE_*` included: a missing one takes the repository's value, which is staging's. Then `FUNCTIONS_PROD_PROJECT_ID`. From then on don't delete `FUNCTIONS_STAGING_PROJECT_ID`: nothing would deploy staging.
+4. **GitHub:** every variable of step 5 in the `production` environment, all five `VITE_*` included: a missing one takes the repository's value, which is staging's. Then `FUNCTIONS_PROD_PROJECT_ID`. From then on don't delete `FUNCTIONS_STAGING_PROJECT_ID` or the repository's `GCP_WIF_PROVIDER`: nothing would deploy staging.
 5. **The landing page:** commit production's web config in `apps/landing/firebase-config.js`. `landing-config.mjs` then points staging's copy and the PR previews at staging, and turns their analytics off.
 6. **The waitlist:** move the sign-ups to production ([export and import between projects](https://firebase.google.com/docs/firestore/manage-data/move-data), collection `waitlist`), compare the counts, then 🔒 delete them from staging. Backups and point-in-time recovery keep copies until they expire.
 

@@ -44,7 +44,7 @@ For the identity pool:
 
 **Until production exists, the public landing page and the waitlist stay on staging.** So point-in-time recovery stays on there, testers use test emails and numbers only, and no business is onboarded. Creating production moves the waitlist and then deletes it from staging.
 
-**One workflow deploys the live site.** `deploy.yml` takes over from `firebase-hosting-merge.yml` when `FUNCTIONS_STAGING_PROJECT_ID` names the same project. Unsetting the variable goes back.
+**One workflow deploys the live site.** `deploy.yml` takes over from `firebase-hosting-merge.yml` when `FUNCTIONS_STAGING_PROJECT_ID` names the same project and `GCP_WIF_PROVIDER` is set. The runbook says how to go back (section 8).
 
 **Bootstrap module.** It holds the APIs, the identity pool and provider, the service accounts and their roles, the main module's state bucket and the voice image repository. Only the owner applies it. The main module keeps its scope and runs in CI. On `rdvia-b824f` it imports the pool, the provider and the operator account, which were made by hand (`adopt_existing`). Firebase's own resources (web app, site, sign-in providers) are created with the Firebase CLI and the console: their Terraform resources exist only in the beta provider.
 
@@ -76,7 +76,7 @@ So code that runs in the deploy job, a compromised npm package for example, cann
 - Bad, because the landing page now waits for the functions: if they fail to deploy, it isn't updated.
 - Bad, because the public address and its links change, or need a redirect, when the landing page moves to production.
 - Bad, because the runtime account also builds the functions, and the builder role [reads and writes every bucket of the project](https://docs.cloud.google.com/build/docs/cloud-build-service-account), both Terraform states included. The states hold no credential, but they do hold the alert addresses and the billing account id in clear: `sensitive` hides a value from the output, not from the state. The owner reads each plan before applying it. For production, keep the states in a separate project.
-- Bad, because the older JSON key of the PR previews remains, and every branch of this repository can use it. After the switch the runbook takes away its right to change the Firestore rules; it can still publish the site. Its actions are pinned by commit. The preview action now supports federation, so removing the key is a follow-up (ADR-0014).
+- Bad, because the older JSON key of the PR previews remains, and every branch of this repository can use it. After the switch the runbook takes away its right to change the Firestore rules; it can still publish the site. Its actions are pinned by commit. The preview action now supports federation, but pull requests need a trust rule of their own, so removing the key is a follow-up (ADR-0014).
 - Bad, because a new secret, or a new kind of trigger, needs one deploy by the owner: CI may not grant roles.
 - Bad, because renaming a workflow file breaks its sign-in until bootstrap is applied again. A test fails first.
 - Bad, because the history, the issues and the authors' email addresses become public with the repository.

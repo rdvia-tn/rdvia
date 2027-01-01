@@ -16,7 +16,7 @@ Targets (not measured yet, see "Drill"): RPO 1 minute with PITR, 24 hours from b
 
 ## 1. Contain
 
-1. Stop the writer. Roll back the bad deploy (revert on `main`, which redeploys staging; once production exists, then run Deploy → production), or pause the trigger: `gcloud scheduler jobs pause` for `sweep`, or `gcloud tasks queues pause` for a task queue.
+1. Stop the writer. Roll back the bad deploy (revert on `main`, which redeploys staging once `deploy.yml` is on; before that, also [deploy the functions by hand](test-environment.md#2-deploy-the-backend). Once production exists, then run Deploy → production), or pause the trigger: `gcloud scheduler jobs pause` for `sweep`, or `gcloud tasks queues pause` for a task queue.
 2. Note the **last good minute** in UTC from the logs (Logs Explorer, filter on the `correlationId` or the command name of the bad change).
 3. Write down what is affected: which businesses, which collections.
 

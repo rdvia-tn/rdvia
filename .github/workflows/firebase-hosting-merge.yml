@@ -1,8 +1,9 @@
 # On push to main: CI, then deploy live to FIREBASE_PROJECT_ID: Firestore rules and the Hosting site, which serves the
 # landing page at / and the owner app at /app/ (one address, ADR-0018), plus the redirect of the old dashboard address.
 # Only until deploy.yml deploys this project (ADR-0025), that is until FUNCTIONS_STAGING_PROJECT_ID names it and
-# GCP_WIF_PROVIDER is set: from then on deploy.yml ships the rules and the site with the functions, so they never run ahead of them. The redirect of the
-# old address then stays as last deployed. Also off once FUNCTIONS_PROD_PROJECT_ID is set.
+# GCP_WIF_PROVIDER is set: from then on deploy.yml ships the rules and the site with the functions, so they never run
+# ahead of them. The redirect of the old address then stays as last deployed. Also off once FUNCTIONS_PROD_PROJECT_ID
+# is set.
 name: Deploy to Firebase (live)
 
 on:
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   ci:
     # Skipped on main once deploy.yml runs it for the same project, which also skips `deploy` below.
-    if: github.ref != 'refs/heads/main' || vars.FIREBASE_PROJECT_ID == '' || vars.FUNCTIONS_STAGING_PROJECT_ID != vars.FIREBASE_PROJECT_ID || vars.GCP_WIF_PROVIDER == ''
+    if: github.ref != 'refs/heads/main' || vars.FUNCTIONS_STAGING_PROJECT_ID == '' || vars.GCP_WIF_PROVIDER == '' || (vars.FIREBASE_PROJECT_ID != '' && vars.FUNCTIONS_STAGING_PROJECT_ID != vars.FIREBASE_PROJECT_ID)
     uses: ./.github/workflows/ci.yml
 
   deploy:

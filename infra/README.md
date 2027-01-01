@@ -81,7 +81,7 @@ GitHub settings (**Settings → Secrets and variables → Actions**):
 | Secret   | `FIREBASE_SERVICE_ACCOUNT` | the deploy service account's JSON key (whole file) |
 | Variable | `FIREBASE_PROJECT_ID`      | your Firebase project ID                           |
 
-The landing workflows still use a JSON key, which every branch of this repository can use through the PR previews. Once `deploy.yml` is switched on, rules ship from there: take **Firebase Rules Admin** away from the key's account ([staging runbook, section 8](../docs/runbooks/staging-setup.md#8-flip-the-switch)), and give it back before going back. Since v0.12.0 `FirebaseExtended/action-hosting-deploy` [supports workload identity federation](https://github.com/FirebaseExtended/action-hosting-deploy#authenticate-with-workload-identity-federation-recommended): moving the previews to it and deleting the key is a follow-up (ADR-0014).
+The landing workflows still use a JSON key, which every branch of this repository can use through the PR previews. Once `deploy.yml` is switched on, rules ship from there: take **Firebase Rules Admin** away from the key's account ([staging runbook, section 8](../docs/runbooks/staging-setup.md#8-flip-the-switch)), and give it back before going back. Since v0.12.0 `FirebaseExtended/action-hosting-deploy` [supports workload identity federation](https://github.com/FirebaseExtended/action-hosting-deploy#authenticate-with-workload-identity-federation-recommended): moving the previews to it and deleting the key is a follow-up (ADR-0014). It needs a separate trust rule, because the provider accepts `main` only.
 
 Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM**):
 
