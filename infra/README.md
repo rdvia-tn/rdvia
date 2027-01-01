@@ -85,11 +85,11 @@ The landing workflows still use a JSON key, which every branch of this repositor
 
 Roles of the key's service account (Google Cloud console → **IAM & Admin → IAM**):
 
-| Role                   | ID                                        | Why                              |
-| ---------------------- | ----------------------------------------- | -------------------------------- |
-| Firebase Hosting Admin | `roles/firebasehosting.admin`             | deploy preview channels          |
-| API Keys Viewer        | `roles/serviceusage.apiKeysViewer`        | listed by the action (see below) |
-| Service Usage Consumer | `roles/serviceusage.serviceUsageConsumer` | CLI checks that APIs are enabled |
+| Role                   | ID                                        | Why                                                   |
+| ---------------------- | ----------------------------------------- | ----------------------------------------------------- |
+| Firebase Hosting Admin | `roles/firebasehosting.admin`             | deploy preview channels (it also allows live deploys) |
+| API Keys Viewer        | `roles/serviceusage.apiKeysViewer`        | listed by the action (see below)                      |
+| Service Usage Consumer | `roles/serviceusage.serviceUsageConsumer` | CLI checks that APIs are enabled                      |
 
 API Keys Viewer is in the [action's list](https://github.com/FirebaseExtended/action-hosting-deploy/blob/main/docs/service-account.md). Hosting Admin [already includes](https://firebase.google.com/docs/projects/iam/permissions) the same read permissions, so the account of `deploy.yml` (`infra/terraform/bootstrap`) does without it.
 

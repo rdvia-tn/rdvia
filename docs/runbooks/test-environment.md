@@ -75,7 +75,7 @@ Never paste a real key into a chat, an issue or a commit.
 
 ## 2. Deploy the backend
 
-Do this once after the setup, then again each time a change under `services/functions`, `packages/` or `infra/firestore.indexes.json` is merged to `main`.
+`deploy.yml` does this on every merge to `main`. Do it by hand once after the setup, and when that workflow can't deploy. It deploys the functions with the rules and indexes they need. For the site, see [infra/README.md](../../infra/README.md#deploy-cicd).
 
 ```bash
 git checkout main
@@ -94,7 +94,7 @@ pnpm turbo run build --filter=@rdvia/functions...
 ```
 
 ```bash
-pnpm --filter @rdvia/infra exec firebase deploy --only functions,firestore:indexes --project rdvia-b824f
+pnpm --filter @rdvia/infra exec firebase deploy --only functions,firestore:rules,firestore:indexes --project rdvia-b824f
 ```
 
 The parameters come from `services/functions/.env.rdvia-b824f`. The first deploy takes several minutes: it turns on the Google Cloud APIs the functions need and may ask how long to keep build images (accept the default). If it stops on a permission that was just granted, wait a few minutes and run the same command again.
@@ -108,7 +108,7 @@ pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rd
 ## 3. Test
 
 - **Live:** open `https://rdvia-b824f.web.app`, click **Log in**, create an account with a test email and set up a test business.
-- **A PR:** open the preview URL posted on the PR and add `/app/` for the dashboard. The preview is that PR's dashboard against the backend deployed from `main`: a PR that also changes the functions shows the new screens against the old backend until it is merged and section 2 is run again.
+- **A PR:** open the preview URL posted on the PR and add `/app/` for the dashboard. The preview is that PR's dashboard against the backend deployed from `main`: a PR that also changes the functions shows the new screens against the old backend until it is merged and `deploy.yml` has run.
 - **Google sign-in on a preview URL** needs the preview domain in Authentication → Settings → Authorized domains. The preview deploy tries to add it; the deploy account is Hosting-only, so it can't, and the run logs a warning. Add the domain by hand for the PRs where you test Google sign-in, or test it on the live site.
 
 Bugs go in a `type:bug` issue, with ids and blurred screenshots, never client data (CONTRIBUTING.md).

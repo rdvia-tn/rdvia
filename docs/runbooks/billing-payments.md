@@ -7,7 +7,7 @@ How to configure Flouci for Rdvia and how to test both ways a business pays its 
 
 The same Flouci app also takes client deposits (ADR-0010). Setting it up once covers both.
 
-Use `<project>` for the Firebase project id. Staging is `rdvia-b824f`, with the dashboard at `https://rdvia-b824f.web.app/app/` (ADR-0025). Until `docs/runbooks/staging-setup.md` is done, its backend is deployed by hand: follow `docs/runbooks/test-environment.md`. **Ask the tech lead first** where marked.
+Use `<project>` for the Firebase project id. Staging is `rdvia-b824f`, with the dashboard at `https://rdvia-b824f.web.app/app/` (ADR-0025). `deploy.yml` deploys it on every merge to `main`. **Ask the tech lead first** where marked.
 
 ## 1. Test locally (no Flouci account, no money)
 

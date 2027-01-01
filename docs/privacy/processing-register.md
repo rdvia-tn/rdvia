@@ -2,7 +2,7 @@
 
 > A working record of the personal data Rdvia processes, kept next to the code so it changes with the code. **It is not legal advice.** Have it reviewed against Organic Law 2004-63 and the INPDP's requirements before real client data is processed. Open questions are at the end.
 
-Last reviewed: 2026-12-19 (super admins manage accounts and close businesses, ADR-0023). Update it in the same PR as any change to collections, retention or processors (CLAUDE.md, Privacy).
+Last reviewed: 2027-01-01 (staging keeps weekly backups while it holds the waitlist, ADR-0025). Update it in the same PR as any change to collections, retention or processors (CLAUDE.md, Privacy).
 
 ## Roles
 

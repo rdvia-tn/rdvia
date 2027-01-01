@@ -6,8 +6,8 @@ This document is the target design. Each section says what exists today and what
 
 | Status      | Meaning                                                       |
 | ----------- | ------------------------------------------------------------- |
-| **Live**    | Deployed today                                                |
-| **Built**   | Implemented and tested locally on the emulators, not deployed |
+| **Live**    | In public use today                                           |
+| **Built**   | Implemented and tested, at most on staging, not in production |
 | **Phase N** | Planned for that phase (one PR per phase)                     |
 
 ## System context
