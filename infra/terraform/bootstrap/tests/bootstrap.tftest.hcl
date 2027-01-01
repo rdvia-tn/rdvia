@@ -113,10 +113,16 @@ run "only_main_of_this_repository_signs_in" {
 run "least_privilege" {
   command = plan
 
-  # rdvia-b824f already has that account, made by hand: creating it again fails, and its keys would get these roles.
+  # Never "github-deploy": rdvia-b824f already has that account, made by hand. Creating it again fails, and its key would
+  # get these roles.
   assert {
-    condition     = alltrue([for a in google_service_account.github : a.account_id != "github-deploy"])
-    error_message = "github-deploy is an older account of rdvia-b824f, made by hand. Use another name."
+    condition = { for name, a in google_service_account.github : name => a.account_id } == {
+      deploy    = "github-firebase-deploy"
+      operators = "operator-admin"
+      terraform = "github-terraform"
+      voice     = "github-voice-image"
+    }
+    error_message = "Account ids: the runbook and ADR-0025 name them. github-deploy is an older account, made by hand."
   }
 
   # Exact lists, so that every new role is a change here too. Never add one that grants roles, changes who may sign in,
