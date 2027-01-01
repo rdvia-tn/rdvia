@@ -9,7 +9,7 @@ describe("redactEmails", () => {
     ["owner@example.test, uid abc123, granted 2026-12-17, ok", "ow***@***, uid abc123, granted 2026-12-17, ok"],
     ["from first.last+tag@mail.example.test to b@example.test.", "from fi***@*** to b***@***"],
     ['error: no user "jo@example.test" (<x_y@example.test>)', 'error: no user "jo***@***" (<x_***@***>)'],
-    ["2 operators in rdvia-staging\n  (no email), uid abc", "2 operators in rdvia-staging\n  (no email), uid abc"],
+    ["2 operators in rdvia-b824f\n  (no email), uid abc", "2 operators in rdvia-b824f\n  (no email), uid abc"],
   ])("%s", (text, expected) => {
     expect(redactEmails(text)).toBe(expected);
   });

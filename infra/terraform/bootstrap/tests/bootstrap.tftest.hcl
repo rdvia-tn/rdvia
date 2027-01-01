@@ -10,20 +10,27 @@ mock_provider "google" {
       number = "123456789012"
     }
   }
-  mock_resource "google_iam_workload_identity_pool" {
-    defaults = {
-      name = "projects/123456789012/locations/global/workloadIdentityPools/github"
-    }
-  }
-  mock_resource "google_iam_workload_identity_pool_provider" {
-    defaults = {
-      name = "projects/123456789012/locations/global/workloadIdentityPools/github/providers/rdvia"
-    }
-  }
   mock_resource "google_project_iam_custom_role" {
     defaults = {
       name = "projects/demo-project/roles/rdviaFirestoreSettings"
     }
+  }
+}
+
+# Overrides and not mock defaults: a mocked provider cannot import (adopt.tf).
+override_resource {
+  target          = google_iam_workload_identity_pool.github
+  override_during = plan
+  values = {
+    name = "projects/123456789012/locations/global/workloadIdentityPools/github"
+  }
+}
+
+override_resource {
+  target          = google_iam_workload_identity_pool_provider.rdvia
+  override_during = plan
+  values = {
+    name = "projects/123456789012/locations/global/workloadIdentityPools/github/providers/rdvia"
   }
 }
 
@@ -168,7 +175,6 @@ run "state_bucket_is_private_and_versioned" {
   }
 }
 
-# The names are the ones the workflows read; infra/tests/environments.test.mjs checks them against the workflow files.
 run "old_voice_images_are_deleted" {
   command = plan
 
@@ -193,6 +199,7 @@ run "old_voice_images_are_deleted" {
   }
 }
 
+# The names are the ones the workflows read; infra/tests/environments.test.mjs checks them against the workflow files.
 run "outputs_match_the_github_variables" {
   command = plan
 
@@ -244,4 +251,18 @@ run "rejects_a_repository_name_instead_of_its_id" {
   }
 
   expect_failures = [var.github_repository_id]
+}
+
+# On rdvia-b824f the pool, the provider and the operator account exist. Importing them must not change who may sign in.
+run "adopting_what_exists_keeps_the_same_trust_rule" {
+  command = plan
+
+  variables {
+    adopt_existing = true
+  }
+
+  assert {
+    condition     = strcontains(google_iam_workload_identity_pool_provider.rdvia.attribute_condition, "assertion.ref == 'refs/heads/main'")
+    error_message = "An adopted provider gets this module's condition, like a new one."
+  }
 }

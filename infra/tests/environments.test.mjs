@@ -14,8 +14,10 @@ const parameters = [...read("services/functions/src/index.ts").matchAll(/define(
   (m) => m[1],
 );
 
-it("knows production and staging", () => {
-  expect(projects).toEqual(["rdvia-b824f", "rdvia-staging"]);
+// Production gets its own project before the first pilot business (ADR-0025): add it here with its site, CSP and file.
+it("knows staging, the only real project for now", () => {
+  expect(projects).toEqual(["rdvia-b824f"]);
+  expect(firebaserc.projects.staging).toBe("rdvia-b824f");
   expect(parameters.length).toBeGreaterThan(10);
 });
 
@@ -46,7 +48,7 @@ describe.each(projects)("%s", (project) => {
   });
 });
 
-// Without landing-config.mjs a staging site writes its waitlist sign-ups to production's database.
+// Without landing-config.mjs a second project would write its waitlist sign-ups to the database of the first.
 it("deploy.yml points the landing page at the project before it deploys", () => {
   const text = read(".github/workflows/deploy.yml");
   const order = ["node infra/scripts/assemble-site.mjs", "node infra/scripts/landing-config.mjs", "firebase deploy --only"];
@@ -76,5 +78,21 @@ describe("infra/terraform/bootstrap", () => {
     expect(text).toContain("workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}");
     expect(text).toContain("if: github.ref == 'refs/heads/main' &&");
     expect(text).toMatch(/uses: google-github-actions\/auth@[0-9a-f]{40} # v/);
+  });
+
+  // `terraform test` cannot see whether something is imported. Without these, applying to rdvia-b824f fails with
+  // "already exists".
+  it("adopts the pool, the provider and the operator account of rdvia-b824f", () => {
+    const adopt = read("infra/terraform/bootstrap/adopt.tf");
+    const imports = [...adopt.matchAll(/to\s+= (\S+)\n\s+id\s+= "projects\/\$\{var\.project_id\}\/(\S+)"/g)].map((m) => [m[1], m[2]]);
+    expect(Object.fromEntries(imports)).toEqual({
+      "google_iam_workload_identity_pool.github": "locations/global/workloadIdentityPools/${each.key}",
+      "google_iam_workload_identity_pool_provider.rdvia":
+        "locations/global/workloadIdentityPools/github/providers/${each.key}",
+      "google_service_account.github[each.key]":
+        "serviceAccounts/operator-admin@${var.project_id}.iam.gserviceaccount.com",
+    });
+    expect(adopt.match(/for_each = var\.adopt_existing \? toset\(\["\w+"\]\) : toset\(\[\]\)/g)).toHaveLength(3);
+    expect(read("infra/terraform/bootstrap/envs/staging.tfvars.example")).toMatch(/^adopt_existing = true$/m);
   });
 });

@@ -1,11 +1,12 @@
 # Copy to envs/staging.tfvars (untracked: it holds email addresses and the billing account id).
 environment        = "staging"
-project_id         = "rdvia-staging"
-firestore_location = "europe-west1" # permanent once the database exists: same as firebase.json (ADR-0003)
+project_id         = "rdvia-b824f"
+firestore_location = "<location the Firestore console shows for (default)>"
 alert_emails       = ["<you@example.com>"]
 
-# Staging: cheaper retention, no weekly backups.
-enable_pitr                  = false
+# The real waitlist is in this database until production has its own project (ADR-0025): keep point-in-time recovery on.
+# No weekly backups.
+enable_pitr                  = true
 daily_backup_retention_days  = 7
 weekly_backup_retention_days = 0
 

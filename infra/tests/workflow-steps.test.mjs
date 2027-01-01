@@ -38,12 +38,12 @@ function runStep(step, env) {
 describe("deploy.yml, the variables belong to this project", () => {
   const step = findStep("deploy.yml", "deploy", "Check that the variables belong to this project");
   const good = {
-    PROJECT_ID: "rdvia-staging",
-    HOSTING_SITE: "rdvia-staging",
+    PROJECT_ID: "rdvia-b824f",
+    HOSTING_SITE: "rdvia-b824f",
     GCP_WIF_PROVIDER: "projects/123456789012/locations/global/workloadIdentityPools/github/providers/rdvia",
     VITE_FIREBASE_API_KEY: "fake-key",
-    VITE_FIREBASE_AUTH_DOMAIN: "rdvia-staging.firebaseapp.com",
-    VITE_FIREBASE_PROJECT_ID: "rdvia-staging",
+    VITE_FIREBASE_AUTH_DOMAIN: "rdvia-b824f.firebaseapp.com",
+    VITE_FIREBASE_PROJECT_ID: "rdvia-b824f",
     VITE_FIREBASE_APP_ID: "1:123456789012:web:abc",
   };
 
@@ -53,8 +53,8 @@ describe("deploy.yml, the variables belong to this project", () => {
 
   it.each([
     ["VITE_FIREBASE_API_KEY", ""],
-    ["VITE_FIREBASE_PROJECT_ID", "rdvia-b824f"],
-    ["VITE_FIREBASE_AUTH_DOMAIN", "rdvia-b824f.firebaseapp.com"],
+    ["VITE_FIREBASE_PROJECT_ID", "rdvia-prod"],
+    ["VITE_FIREBASE_AUTH_DOMAIN", "rdvia-prod.firebaseapp.com"],
     ["VITE_FIREBASE_APP_ID", "1:999999999999:web:abc"],
     ["VITE_FIREBASE_APP_ID", ""],
     ["GCP_WIF_PROVIDER", "projects/999999999999/locations/global/workloadIdentityPools/github/providers/rdvia"],
@@ -65,7 +65,7 @@ describe("deploy.yml, the variables belong to this project", () => {
   });
 
   it("only warns when the environment has no site", () => {
-    const { status, output } = runStep(step, { PROJECT_ID: "rdvia-staging", HOSTING_SITE: "" });
+    const { status, output } = runStep(step, { PROJECT_ID: "rdvia-b824f", HOSTING_SITE: "" });
     expect(status).toBe(0);
     expect(output).toMatch(/^::warning::HOSTING_SITE/);
   });
@@ -75,11 +75,11 @@ describe("deploy.yml, the deploy identity", () => {
   const step = findStep("deploy.yml", "deploy", "Check the deploy identity");
 
   it.each([
-    ["github-deploy@rdvia-staging.iam.gserviceaccount.com", 0],
-    ["github-deploy@rdvia-b824f.iam.gserviceaccount.com", 1],
+    ["github-deploy@rdvia-b824f.iam.gserviceaccount.com", 0],
+    ["github-deploy@rdvia-prod.iam.gserviceaccount.com", 1],
     ["", 1],
   ])("%j exits %i", (account, expected) => {
-    expect(runStep(step, { PROJECT_ID: "rdvia-staging", GCP_DEPLOY_SA: account }).status).toBe(expected);
+    expect(runStep(step, { PROJECT_ID: "rdvia-b824f", GCP_DEPLOY_SA: account }).status).toBe(expected);
   });
 });
 
@@ -93,10 +93,10 @@ describe("deploy.yml, the smoke tests", () => {
     writeFileSync(join(bin, "node"), `#!/bin/sh\necho "checked $*"\nexit ${code}\n`);
     writeFileSync(join(bin, "sleep"), "#!/bin/sh\n");
     for (const name of ["node", "sleep"]) chmodSync(join(bin, name), 0o755);
-    const env = { PATH: `${bin}:${process.env.PATH}`, PROJECT_ID: "rdvia-staging", HOSTING_SITE: "rdvia-staging" };
+    const env = { PATH: `${bin}:${process.env.PATH}`, PROJECT_ID: "rdvia-b824f", HOSTING_SITE: "rdvia-b824f" };
     const { status, output } = runStep(step, env);
     expect(status).toBe(code);
-    expect(output).toContain("--project rdvia-staging --dashboard https://rdvia-staging.web.app/app/");
+    expect(output).toContain("--project rdvia-b824f --dashboard https://rdvia-b824f.web.app/app/");
   });
 });
 
@@ -127,10 +127,10 @@ const hasJq = Boolean(process.env.CI) || spawnSync("jq", ["--version"]).status =
 describe.skipIf(!hasJq)("platform-admin.yml, the inputs and the identity", () => {
   const step = findStep("platform-admin.yml", "platform-admin", "Check the inputs and the identity");
   const good = {
-    PROJECT_ID: "rdvia-staging",
-    STAGING_PROJECT_ID: "rdvia-staging",
+    PROJECT_ID: "rdvia-b824f",
+    STAGING_PROJECT_ID: "rdvia-b824f",
     TARGET: "staging",
-    OPERATOR_SA: "operator-admin@rdvia-staging.iam.gserviceaccount.com",
+    OPERATOR_SA: "operator-admin@rdvia-b824f.iam.gserviceaccount.com",
     ACTION: "list",
   };
   const check = (env, email = "") => {
@@ -141,7 +141,7 @@ describe.skipIf(!hasJq)("platform-admin.yml, the inputs and the identity", () =>
   };
 
   it("names the project it acts on", () => {
-    expect(check({})).toMatchObject({ status: 0, output: "::notice::Target staging acts on the project rdvia-staging\n" });
+    expect(check({})).toMatchObject({ status: 0, output: "::notice::Target staging acts on the project rdvia-b824f\n" });
   });
 
   it("masks the email before anything else, then hands it over", () => {
@@ -151,7 +151,7 @@ describe.skipIf(!hasJq)("platform-admin.yml, the inputs and the identity", () =>
     expect(exported).toBe("EMAIL=ops@example.test\n");
   });
 
-  const production = { PROJECT_ID: "rdvia-b824f", OPERATOR_SA: "operator-admin@rdvia-b824f.iam.gserviceaccount.com" };
+  const production = { PROJECT_ID: "rdvia-prod", OPERATOR_SA: "operator-admin@rdvia-prod.iam.gserviceaccount.com" };
   it("lets only the production target act on production", () => {
     expect(check(production).status).toBe(1);
     expect(check({ ...production, TARGET: "production" }).status).toBe(0);
@@ -162,7 +162,7 @@ describe.skipIf(!hasJq)("platform-admin.yml, the inputs and the identity", () =>
     ["an account of another project", { OPERATOR_SA: production.OPERATOR_SA }, ""],
     ["list with an email", {}, "ops@example.test"],
     ["grant without an email", { ACTION: "grant" }, ""],
-    ["an email that adds a variable", { ACTION: "grant" }, "ops@example.test\nPROJECT_ID=rdvia-b824f"],
+    ["an email that adds a variable", { ACTION: "grant" }, "ops@example.test\nPROJECT_ID=rdvia-prod"],
     ["an unknown action", { ACTION: "delete" }, ""],
   ])("stops on %s", (_, env, email) => {
     expect(check(env, email)).toMatchObject({ status: 1, exported: "" });
@@ -180,11 +180,11 @@ describe("terraform.yml, the tfvars", () => {
     ].join("\n");
   const write = (TFVARS) => {
     mkdirSync(join(dir, "envs"));
-    return runStep(step, { ENV_NAME: "staging", GCP_PROJECT_ID: "rdvia-staging", TFVARS });
+    return runStep(step, { ENV_NAME: "staging", GCP_PROJECT_ID: "rdvia-b824f", TFVARS });
   };
 
   it("writes them, and masks each address and the billing account", () => {
-    const content = tfvars("staging", "rdvia-staging");
+    const content = tfvars("staging", "rdvia-b824f");
     expect(write(content)).toEqual({
       status: 0,
       output: "::add-mask::a@example.test\n::add-mask::b@example.test\n::add-mask::000000-AAAAAA-111111\n",
@@ -194,8 +194,8 @@ describe("terraform.yml, the tfvars", () => {
 
   it.each([
     ["the secret is missing", ""],
-    ["they are another project's", tfvars("staging", "rdvia-b824f")],
-    ["they are another environment's", tfvars("prod", "rdvia-staging")],
+    ["they are another project's", tfvars("staging", "rdvia-prod")],
+    ["they are another environment's", tfvars("prod", "rdvia-b824f")],
   ])("stops when %s", (_, content) => {
     const { status, output } = write(content);
     expect(status).toBe(1);

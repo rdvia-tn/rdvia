@@ -62,3 +62,9 @@ variable "billing_account_id" {
   default     = ""
   sensitive   = true
 }
+
+variable "adopt_existing" {
+  description = "Import the identity pool `github`, its provider `rdvia` and the account `operator-admin` instead of creating them. True for rdvia-b824f, where they already exist; false for a new project."
+  type        = bool
+  default     = false
+}

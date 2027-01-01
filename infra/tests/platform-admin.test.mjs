@@ -48,8 +48,8 @@ describe("parseCommand", () => {
   });
 
   it("takes the project from --project, then from the environment", () => {
-    const env = { FIREBASE_PROJECT_ID: "rdvia-staging" };
-    expect(parseCommand(["list"], env)).toMatchObject({ projectId: "rdvia-staging" });
+    const env = { FIREBASE_PROJECT_ID: "rdvia-prod" };
+    expect(parseCommand(["list"], env)).toMatchObject({ projectId: "rdvia-prod" });
     expect(parseCommand(["list", "--project", "rdvia-b824f"], env)).toMatchObject({ projectId: "rdvia-b824f" });
     expect(parseCommand(["list"], { GCLOUD_PROJECT: "demo-rdvia" })).toMatchObject({ projectId: "demo-rdvia" });
   });

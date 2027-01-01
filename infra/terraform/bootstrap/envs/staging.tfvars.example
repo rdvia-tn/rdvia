@@ -1,7 +1,10 @@
 # Copy to envs/staging.tfvars (untracked: it holds the billing account id).
 environment  = "staging"
-project_id   = "rdvia-staging"
-state_bucket = "rdvia-staging-tfstate"
+project_id   = "rdvia-b824f"
+state_bucket = "rdvia-b824f-tfstate"
+
+# The identity pool, its provider and operator-admin already exist in this project. Leave it out for a new project.
+adopt_existing = true
 
 # The same value as in ../envs/staging.tfvars. Without it the Terraform workflow cannot read the budget that file creates,
 # and every plan in CI fails. You need to be an administrator of that billing account.

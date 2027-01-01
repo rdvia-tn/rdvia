@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Points the landing page at the project it is deployed to (ADR-0025). apps/landing/firebase-config.js is committed
-// with production's web config: without this step a staging site would write its waitlist sign-ups, with phone numbers,
-// to production's database and count its visits in production's analytics. deploy.yml runs it after assemble-site.mjs.
-// For the project already in the file it changes nothing. It edits the working copy only: never commit the result.
+// with the web config of one project, rdvia-b824f today: without this step the site of a second project would write its
+// waitlist sign-ups, with phone numbers, to the first one's database, and count its visits in its analytics. deploy.yml
+// runs it after assemble-site.mjs. For the project already in the file it changes nothing. It edits the working copy
+// only: never commit the result.
 //   PROJECT_ID=… VITE_FIREBASE_API_KEY=… VITE_FIREBASE_APP_ID=… [VITE_APPCHECK_SITE_KEY=…] node infra/scripts/landing-config.mjs
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -47,7 +48,7 @@ export function configureLanding({ dir, projectId, apiKey, appId, siteKey = "" }
     previous.push(done.previous);
   }
   const site = replaceLiteral(config, `^(export const RECAPTCHA_ENTERPRISE_SITE_KEY = )"([^"]*)"`, siteKey, "App Check key");
-  // No analytics outside production: an empty id also hides the consent banner (script.js).
+  // Analytics count the public page only, the one committed: an empty id also hides the consent banner (script.js).
   const script = replaceLiteral(readFileSync(scriptPath, "utf8"), `^(const GA_ID = )"([^"]*)"`, "", "GA_ID");
   previous.push(site.previous, script.previous);
   writeFileSync(configPath, site.text);
