@@ -46,6 +46,15 @@ describe.each(projects)("%s", (project) => {
   });
 });
 
+// Without landing-config.mjs a staging site writes its waitlist sign-ups to production's database.
+it("deploy.yml points the landing page at the project before it deploys", () => {
+  const text = read(".github/workflows/deploy.yml");
+  const order = ["node infra/scripts/assemble-site.mjs", "node infra/scripts/landing-config.mjs", "firebase deploy --only"];
+  const positions = order.map((command) => text.search(new RegExp(`^ +${command}`, "m")));
+  expect(positions).not.toContain(-1);
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+});
+
 describe("infra/terraform/bootstrap", () => {
   const accounts = [
     ...read("infra/terraform/bootstrap/github.tf").matchAll(/workflow\s+= "([\w-]+\.yml)"\s+variable\s+= "(\w+)"/g),

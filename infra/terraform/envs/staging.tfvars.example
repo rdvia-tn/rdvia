@@ -10,7 +10,7 @@ daily_backup_retention_days  = 7
 weekly_backup_retention_days = 0
 
 # Budget emails at 50%, 90% and forecast 100%. It only warns, it never stops spending. The amount is in the billing
-# account's own currency.
+# account's own currency. bootstrap/envs/staging.tfvars needs the same billing_account_id.
 billing_account_id = "<XXXXXX-XXXXXX-XXXXXX>"
 monthly_budget     = 20
 

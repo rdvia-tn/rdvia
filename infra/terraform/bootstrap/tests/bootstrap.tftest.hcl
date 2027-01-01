@@ -106,21 +106,29 @@ run "only_main_of_this_repository_signs_in" {
 run "least_privilege" {
   command = plan
 
+  # Exact lists, so that every new role is a change here too. Never add one that grants roles, changes who may sign in,
+  # acts as any account, or reads secrets or documents.
   assert {
-    condition = length(setintersection(
-      toset(concat([for m in google_project_iam_member.github : m.role], [for m in google_project_iam_member.runtime : m.role])),
-      [
-        "roles/owner", "roles/editor", "roles/resourcemanager.projectIamAdmin", "roles/iam.securityAdmin",
-        "roles/iam.serviceAccountAdmin", "roles/iam.serviceAccountKeyAdmin", "roles/iam.serviceAccountTokenCreator",
-        "roles/iam.serviceAccountUser", "roles/iam.roleAdmin", "roles/datastore.owner", "roles/secretmanager.admin",
-        "roles/secretmanager.secretAccessor",
-      ]
-    )) == 0
-    error_message = "No project-wide role that grants roles, acts as any account, or reads secrets."
+    condition = toset([for m in google_project_iam_member.github : m.role if m.member == google_service_account.github["deploy"].member]) == toset([
+      "roles/cloudfunctions.admin", "roles/cloudscheduler.admin", "roles/cloudtasks.queueAdmin",
+      "roles/datastore.indexAdmin", "roles/firebasehosting.admin", "roles/firebaserules.admin",
+      "roles/firebasestorage.viewer", "roles/secretmanager.viewer", "roles/serviceusage.serviceUsageConsumer",
+    ])
+    error_message = "The deploy account has these nine roles and nothing else."
   }
   assert {
-    condition     = length([for m in google_project_iam_member.github : m if contains(["roles/datastore.user", "roles/datastore.viewer", "roles/firebaseauth.admin"], m.role) && m.member != google_service_account.github["operators"].member]) == 0
-    error_message = "Only the operator account reads documents and accounts."
+    condition = toset([for m in google_project_iam_member.github : m.role if m.member == google_service_account.github["terraform"].member]) == toset([
+      "roles/datastore.backupSchedulesAdmin", "roles/datastore.indexAdmin", "roles/logging.configWriter",
+      "roles/monitoring.editor", "roles/serviceusage.serviceUsageConsumer",
+    ])
+    error_message = "The Terraform account has these five roles, the custom one below, and nothing else."
+  }
+  assert {
+    condition = toset([for m in google_project_iam_member.runtime : m.role]) == toset([
+      "roles/cloudbuild.builds.builder", "roles/cloudtasks.enqueuer", "roles/datastore.user",
+      "roles/eventarc.eventReceiver", "roles/firebaseauth.admin", "roles/run.invoker",
+    ]) && alltrue([for m in google_project_iam_member.runtime : m.member == "serviceAccount:123456789012-compute@developer.gserviceaccount.com"])
+    error_message = "The functions' runtime account has these six roles and nothing else."
   }
   assert {
     condition     = toset([for m in google_project_iam_member.github : m.role if m.member == google_service_account.github["operators"].member]) == toset(["roles/datastore.user", "roles/firebaseauth.admin"])
@@ -133,6 +141,13 @@ run "least_privilege" {
   assert {
     condition     = alltrue([for m in google_service_account_iam_member.act_as_runtime : m.service_account_id == "projects/demo-project/serviceAccounts/123456789012-compute@developer.gserviceaccount.com"])
     error_message = "actAs only on the functions' runtime account."
+  }
+  assert {
+    condition = { for name, m in google_service_account_iam_member.act_as_runtime : name => m.member } == {
+      deploy  = google_service_account.github["deploy"].member
+      runtime = "serviceAccount:123456789012-compute@developer.gserviceaccount.com"
+    }
+    error_message = "Only the deploy account and the runtime account itself act as the runtime account."
   }
   assert {
     condition     = toset(google_project_iam_custom_role.database_settings.permissions) == toset(["datastore.databases.getMetadata", "datastore.databases.list", "datastore.databases.update"])

@@ -40,7 +40,7 @@ git grep -l rdvia-staging
 
 Rename `services/functions/.env.rdvia-staging` to match. `pnpm --filter @rdvia/infra test` checks that the files agree.
 
-## 1. GitHub: make the repository public, get Actions running
+## 1. GitHub: make the repository public
 
 Environments with required reviewers and branch protection need a public repository or a paid plan ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)).
 
@@ -60,7 +60,7 @@ Environments with required reviewers and branch protection need a public reposit
 4. **Read through** open and closed issues, PR comments and `docs/` for client data, phone numbers and prices you don't want public. The email addresses of commit authors become public too.
 5. 🔒 **Settings → General → Danger Zone → Change visibility → Public** ([what changes](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility): all Actions history becomes visible to everyone; copies made while it is public stay public).
 6. **Settings → Actions → General**: require approval for **all external contributors** before their workflows run.
-7. **Get Actions running.** Since 2026-12-19 every job is refused with "recent account payments have failed or your spending limit needs to be increased". Fix it in the organization's **Settings → Billing and plans**. Public repositories don't pay for standard runners, but a failed payment may still block them. Re-run the CI of any PR to check.
+7. **Check that Actions runs.** From 2026-12-19 jobs were refused with "recent account payments have failed or your spending limit needs to be increased"; on 2027-01-01 they ran again. If it comes back, see the organization's billing settings.
 8. **Settings → Rules → Rulesets**: on `main`, require a pull request and the CI checks, and block force pushes.
 
 ## 2. GitHub: two environments, and move the operator role to `production`
@@ -165,6 +165,8 @@ Today the `staging` target of **Platform admin** acts on `rdvia-b824f`, the prod
    ```bash
    cp envs/staging.tfvars.example envs/staging.tfvars && cp envs/staging.backend.hcl.example envs/staging.backend.hcl
    ```
+
+   Set `billing_account_id` to the account of step 3.2, the same as in step 8: it lets the Terraform workflow read the budget. Granting that needs the Billing Account Administrator role. If you can't get it, leave `billing_account_id` out of **both** files and create the budget in the console.
 
 3. Plan, read it, apply. It must only add resources:
 
@@ -387,6 +389,7 @@ After the backend deploy, because the uptime check would report `/health` as dow
 | A deploy fails after a new `defineSecret` was merged           | Create the secret, then deploy once by hand as an owner (step 7): CI may not grant access to secrets.                                                                                                                                                     |
 | "is linked to multiple sites"                                  | `HOSTING_SITE` differs from the `landing` target of `.firebaserc`.                                                                                                                                                                                        |
 | Terraform in CI is denied `datastore.*`                        | The custom role is missing a permission. Add it to `database_settings` in `bootstrap/github.tf`. Last resort: `roles/datastore.owner`, which can also read every document.                                                                                |
+| Terraform in CI is denied `billing.budgets.*`                  | `billing_account_id` is missing from `bootstrap/envs/staging.tfvars`. Set it and apply bootstrap (step 4).                                                                                                                                                |
 | "Error acquiring the state lock"                               | A run was cancelled. Make sure none is active, then `terraform force-unlock <lock id>`.                                                                                                                                                                   |
 | A function can't be made public                                | An organization policy restricts who can be granted access ([domain restricted sharing](https://docs.cloud.google.com/resource-manager/docs/organization-policy/restricting-domains)). The organization's administrator has to allow it for this project. |
 
@@ -399,5 +402,4 @@ The tests check what we ask Google and GitHub for, not what they answer. Watch t
 - each service account's roles, above all the deploy account's (`generateServiceIdentity`) and the custom Firestore role;
 - the sign-in itself: `attribute.deployment` and GitHub's claims as they arrive;
 - that an environment variable wins over a repository variable of the same name. `deploy.yml` stops if it doesn't;
-- the roles of the functions' runtime account in an organization that no longer gives it Editor;
-- when GitHub Actions accepts jobs again.
+- the roles of the functions' runtime account in an organization that no longer gives it Editor.

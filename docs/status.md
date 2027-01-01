@@ -207,7 +207,7 @@ In order, each tagged `[phase][package]`. They are ready to become GitHub issues
 - **Secrets (Secret Manager, per project):** `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`.
 - **GitHub settings:**
   - Variables, secrets and the two environments: section 6 of the same runbook, including which ones to leave unset for now.
-  - Make the repository public (section 1) and fix the Actions billing block.
+  - Make the repository public (section 1).
   - Remove the leftover `github-pages` environment.
 - **Meta / WhatsApp:**
   - Business verification and a WhatsApp Business Account.

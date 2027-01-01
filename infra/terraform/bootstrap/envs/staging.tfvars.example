@@ -3,5 +3,6 @@ environment  = "staging"
 project_id   = "rdvia-staging"
 state_bucket = "rdvia-staging-tfstate"
 
-# Optional. Lets the Terraform workflow manage the budget; you need to be an administrator of that billing account.
-# billing_account_id = "XXXXXX-XXXXXX-XXXXXX"
+# The same value as in ../envs/staging.tfvars. Without it the Terraform workflow cannot read the budget that file creates,
+# and every plan in CI fails. You need to be an administrator of that billing account.
+billing_account_id = "<XXXXXX-XXXXXX-XXXXXX>"

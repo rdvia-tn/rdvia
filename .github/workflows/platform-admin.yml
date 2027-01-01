@@ -113,11 +113,11 @@ jobs:
           node infra/scripts/platform-admin.mjs "${args[@]}" > out.txt 2>&1
           code=$?
           set -e
-          # Logs and summaries are public with the repository: keep only the start of each address. For the full list,
+          # Logs and summaries are public with the repository: print only the start of each address. For the full list,
           # run the command from a machine (docs/runbooks/billing-payments.md, section 5).
-          sed -Ei 's/([^[:space:]@<>(),;:"]{1,2})[^[:space:]@<>(),;:"]*@[^[:space:]<>(),;:"]+/\1***@***/g' out.txt
-          cat out.txt
-          { echo "### platform-admin $ACTION on \`$PROJECT_ID\`"; echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          node infra/scripts/redact-emails.mjs < out.txt > public.txt
+          cat public.txt
+          { echo "### platform-admin $ACTION on \`$PROJECT_ID\`"; echo '```'; cat public.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # 2 without confirm: a dry run that showed the account, as asked.
           if [ "$code" = 2 ] && [ "$CONFIRM" != "true" ]; then
             echo "::notice::Nothing was changed. Run again with \"confirm\" checked to $ACTION."
