@@ -9,7 +9,7 @@ resource "google_monitoring_notification_channel" "email" {
 }
 
 locals {
-  runbook = "https://github.com/mohamedalibenchiekh/rdvia/blob/main/docs/runbooks/alerts.md"
+  runbook = "https://github.com/rdvia-tn/rdvia/blob/main/docs/runbooks/alerts.md"
 
   # Threshold alerts on log-based counters: fire when the sum over `window` is above `above`.
   counter_alerts = {

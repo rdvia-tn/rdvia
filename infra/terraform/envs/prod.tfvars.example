@@ -1,7 +1,7 @@
 # Copy to envs/prod.tfvars (untracked: it holds email addresses and the billing account id).
 environment        = "prod"
 project_id         = "rdvia-b824f"
-firestore_location = "<location shown in Firestore console, e.g. eur3>"
+firestore_location = "<location the Firestore console shows for (default)>"
 alert_emails       = ["<you@example.com>"]
 
 enable_pitr                  = true

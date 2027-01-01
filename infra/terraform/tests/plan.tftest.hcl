@@ -27,7 +27,7 @@ override_resource {
   target = google_firestore_database.default
   values = {
     name        = "(default)"
-    location_id = "eur3"
+    location_id = "europe-west1"
     type        = "FIRESTORE_NATIVE"
   }
 }
@@ -35,7 +35,7 @@ override_resource {
 variables {
   environment        = "prod"
   project_id         = "demo-project"
-  firestore_location = "eur3"
+  firestore_location = "europe-west1"
   alert_emails       = ["oncall@example.com"]
 }
 

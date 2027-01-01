@@ -1,7 +1,7 @@
 # Copy to envs/staging.tfvars (untracked: it holds email addresses and the billing account id).
 environment        = "staging"
-project_id         = "<staging-project-id>"
-firestore_location = "<location shown in Firestore console, e.g. eur3>"
+project_id         = "rdvia-staging"
+firestore_location = "europe-west1" # permanent once the database exists: same as firebase.json (ADR-0003)
 alert_emails       = ["<you@example.com>"]
 
 # Staging: cheaper retention, no weekly backups.
@@ -9,6 +9,9 @@ enable_pitr                  = false
 daily_backup_retention_days  = 7
 weekly_backup_retention_days = 0
 
+# Budget emails at 50%, 90% and forecast 100%. It only warns, it never stops spending. The amount is in the billing
+# account's own currency.
+billing_account_id = "<XXXXXX-XXXXXX-XXXXXX>"
+monthly_budget     = 20
+
 # voice_worker_host  = "voice-staging.example.com"
-# billing_account_id = "XXXXXX-XXXXXX-XXXXXX"
-# monthly_budget     = 20

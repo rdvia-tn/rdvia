@@ -55,7 +55,7 @@ Ask before each step: they create billable resources or change IAM. Replace `<pr
    - `roles/serviceusage.serviceUsageAdmin`: enabling APIs;
    - `roles/storage.objectAdmin` on the state bucket only;
    - for the budget, `roles/billing.costsManager` on the billing account.
-3. **Workload identity federation** for GitHub Actions: a pool and an OIDC provider restricted to this repository, then `roles/iam.workloadIdentityUser` for that principal on the service account. Follow [google-github-actions/auth → Workload Identity Federation through a Service Account](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account). Set the provider's attribute condition to `assertion.repository=='mohamedalibenchiekh/rdvia'`.
+3. **Workload identity federation** for GitHub Actions: a pool and an OIDC provider restricted to this repository, then `roles/iam.workloadIdentityUser` for that principal on the service account. Follow [google-github-actions/auth → Workload Identity Federation through a Service Account](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account). Set the provider's attribute condition to `assertion.repository=='rdvia-tn/rdvia'`.
 4. **tfvars and backend files**:
    - `cp envs/staging.tfvars.example envs/staging.tfvars`;
    - `cp envs/staging.backend.hcl.example envs/staging.backend.hcl`;
