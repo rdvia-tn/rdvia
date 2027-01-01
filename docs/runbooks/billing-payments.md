@@ -79,7 +79,7 @@ The API facts below are those the code relies on, from Flouci's developer docume
 
    With `PAYMENT_WEBHOOK_URL` or `PAYMENT_SUCCESS_URL` empty, online payment is off: "Pay online" answers "Online payment is not available right now", and the manual path still works.
 
-5. **Deploy.** On staging, `deploy.yml` deploys the functions and indexes at the next merge; before the switch (`docs/runbooks/staging-setup.md`, section 8), do it by hand (`docs/runbooks/test-environment.md`, section 2). Prod: ask first. Then check the deployment:
+5. **Deploy.** On staging, `deploy.yml` deploys the functions and indexes at the next merge. Prod: ask first. Then check the deployment:
    ```bash
    pnpm --filter @rdvia/infra smoke -- --project <project>
    ```

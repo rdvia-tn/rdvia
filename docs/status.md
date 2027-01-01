@@ -4,9 +4,9 @@ Audit of `main` at `188b1f0` (merge of PR #14, Phase 7), 2026-12-10. Read-only: 
 
 ## 1. Summary
 
-- **Current phase:** all planned phases (0–7) are merged to `main` (PRs #5–#11, #14). Only the waitlist landing page is live. Everything else is built and tested locally but has never been deployed.
+- **Current phase:** all planned phases (0–7) are merged to `main` (PRs #5–#11, #14). The waitlist landing page is live. Since 2027-01-01 the functions and the dashboard run on staging, for testing only. The voice worker and the mobile app have never been deployed.
 - **Health: 🟢 code / 🟡 delivery.** Install, lint, typecheck, all 542 tests, build and format check pass locally, and CI on `main` is green. No TODO/FIXME in the repo, no secrets committed, and every Firestore collection has rules tests.
-- **Biggest blocker:** no environment to deploy to. The `deploy.yml`, `terraform.yml`, `voice-image.yml` and `mobile-build.yml` workflows are skipped because their workload identity federation (WIF) accounts and GitHub variables are not set up. Since 2027-01-01 the code and the steps are ready, with `rdvia-b824f` as staging: `docs/runbooks/staging-setup.md` (ADR-0025). Meta/WhatsApp, Flouci and legal (INPDP) setup is also not done. The pilot depends on these manual steps, not on code.
+- **Biggest blocker:** Meta/WhatsApp, Flouci and legal (INPDP) setup is not done, and production has no project yet. Staging (`rdvia-b824f`, ADR-0025) works since 2027-01-01: `deploy.yml` deploys every merge without a key, and Terraform manages its monitoring and backups (`docs/runbooks/staging-setup.md`; its section 11 lists what is not proven yet). The pilot depends on these manual steps, not on code.
 - **Biggest code gap for the pilot:** owners cannot export or delete a client from any UI. The API supports it, but the pilot runbook says it is done "from the dashboard".
 
 ## 2. Phase checklist
@@ -84,20 +84,20 @@ Audit of `main` at `188b1f0` (merge of PR #14, Phase 7), 2026-12-10. Read-only: 
 
 ## 3. Status by package/owner
 
-| Package                  | Status                     | What's missing                                                                                                                                                                           |
-| ------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `infra/` + `.github/`    | 🟡 built, mostly gated off | Staging/dev projects, WIF, GitHub variables (only `FIREBASE_PROJECT_ID` is set) and `terraform apply`. The landing deploy still uses a JSON key. PR previews fail on Dependabot PRs (§5) |
-| `packages/shared`        | ✅                         | No coverage reporting (`test` script has no `--coverage`)                                                                                                                                |
-| `packages/scheduling`    | ✅                         | None                                                                                                                                                                                     |
-| `packages/payments`      | ✅                         | Only Flouci. Never run against Flouci's real sandbox (needs an account)                                                                                                                  |
-| `packages/agent`         | ✅                         | Evals not run in this audit (paid). No recorded eval baseline in the repo to compare model or prompt changes against                                                                     |
-| `packages/channels`      | ✅                         | Never run against the real Graph API (needs a WABA)                                                                                                                                      |
-| `apps/dashboard`         | 🟡                         | Client export/delete UI, business stats page; never deployed (no hosting site, App Check site key not set)                                                                               |
-| `packages/i18n`          | ✅                         | Strings for any new UI above (en/fr/ar)                                                                                                                                                  |
-| `apps/landing`           | ✅ Live                    | Move its deploy to WIF (ADR-0014 follow-up)                                                                                                                                              |
-| `services/functions`     | ✅ built, not deployed     | Correlation id across tasks. The App Check enforcement flag is off by default. The bundle is 2.6 MB (esbuild size warning)                                                               |
-| `services/voice` (extra) | ✅ built, not deployed     | VM, image registry, Calling API enablement                                                                                                                                               |
-| `apps/mobile` (extra)    | ✅ built, not published    | EAS project, store accounts, first build                                                                                                                                                 |
+| Package                  | Status                  | What's missing                                                                                                             |
+| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `infra/` + `.github/`    | 🟡 staging on           | Production project. The pull request previews still use a JSON key. PR previews fail on Dependabot PRs (§5)                |
+| `packages/shared`        | ✅                      | No coverage reporting (`test` script has no `--coverage`)                                                                  |
+| `packages/scheduling`    | ✅                      | None                                                                                                                       |
+| `packages/payments`      | ✅                      | Only Flouci. Never run against Flouci's real sandbox (needs an account)                                                    |
+| `packages/agent`         | ✅                      | Evals not run in this audit (paid). No recorded eval baseline in the repo to compare model or prompt changes against       |
+| `packages/channels`      | ✅                      | Never run against the real Graph API (needs a WABA)                                                                        |
+| `apps/dashboard`         | 🟡                      | Client export/delete UI, business stats page. On staging only                                                              |
+| `packages/i18n`          | ✅                      | Strings for any new UI above (en/fr/ar)                                                                                    |
+| `apps/landing`           | ✅ Live                 | Move the PR previews to WIF (ADR-0014 follow-up)                                                                           |
+| `services/functions`     | ✅ on staging           | Correlation id across tasks. The App Check enforcement flag is off by default. The bundle is 2.6 MB (esbuild size warning) |
+| `services/voice` (extra) | ✅ built, not deployed  | VM, image registry, Calling API enablement                                                                                 |
+| `apps/mobile` (extra)    | ✅ built, not published | EAS project, store accounts, first build                                                                                   |
 
 ## 4. Quality gates
 
@@ -151,7 +151,7 @@ No coverage numbers for `shared`, `i18n`, `functions`, `dashboard`, `mobile` or 
 - Also tested: the `businesses` document, create-only `waitlist` with field validation, the catch-all deny, and `storage.rules` (recordings).
 - A fixture test fails if a tenant or server-only collection named in the tests is missing from the rules (`infra/tests/tenant.rules.test.mjs`, last test).
 
-**CI on GitHub:** `main` is green ("Deploy to Firebase (live)" for `188b1f0`). `deploy.yml` and `voice-image.yml` were skipped because their variables are unset.
+**CI on GitHub:** `main` is green ("Deploy to Firebase (live)" for `188b1f0`). `deploy.yml` and `voice-image.yml` were skipped because their variables were unset. `deploy.yml` first ran on 2027-01-01 (`9213d6c`): 8 of 8 smoke tests passed.
 
 ## 5. Problems found
 
@@ -163,7 +163,7 @@ No bugs found in the code paths reviewed (webhooks, payments, rules, deletion, r
 | 2   | Privacy / legal                  | `docs/privacy/processing-register.md:1`, `:66-69`; ADR-0003                                | The processing register is a draft. Cross-border transfers (EU hosting; Anthropic, Meta and Expo in the US) and the INPDP declaration are open questions. Both must be settled before real client data is processed                                   |
 | 3   | Security (config)                | `services/functions/src/index.ts:55`, `:155`                                               | `APPCHECK_ENFORCE` defaults to `false`, so the `api` callable accepts requests without App Check until someone turns it on per project. It is documented, but easy to forget at go-live                                                               |
 | 4   | CI                               | `.github/workflows/firebase-hosting-pr.yml:21`                                             | Dependabot PRs can't read repo secrets, so the preview job fails on every Dependabot PR (PR #15: CI green, `preview` failed with "Input required and not supplied: firebaseServiceAccount"). The condition doesn't exclude `dependabot[bot]`          |
-| 5   | Security (deviation, documented) | `.github/workflows/firebase-hosting-merge.yml:41-53`; ADR-0014:48, :100                    | The landing deploy still uses the long-lived `FIREBASE_SERVICE_ACCOUNT` JSON key. Platform deploys use WIF. This is an open ADR-0014 follow-up, and the key needs manual rotation until then                                                          |
+| 5   | Security (deviation, documented) | `.github/workflows/firebase-hosting-merge.yml:41-53`; ADR-0014:48, :100                    | Since 2027-01-01 only the PR previews use the long-lived `FIREBASE_SERVICE_ACCOUNT` JSON key, and it can no longer change the Firestore rules. Live deploys use WIF. This is an open ADR-0014 follow-up, and the key needs manual rotation until then |
 | 6   | Observability                    | `services/functions/src/deps.ts:11-30`; `index.ts` (`randomUUID()` per handler)            | A `correlationId` doesn't follow a message from `whatsappWebhook` to `processInbound`/`sendPush`/`processPayment`. Hops can only be joined through `eventId`/`pushId`. This falls short of the "correlationId on every log" rule across a pipeline    |
 | 7   | Reliability                      | `services/functions/src/index.ts:366`, `:385`                                              | `pushOnAttention` / `pushOnBooking` catch every error and only log it, so the trigger is never retried. A transient Firestore or Cloud Tasks failure silently drops that push                                                                         |
 | 8   | Plan gap                         | `apps/dashboard/src/agenda/PaymentDetails.tsx:100-104`                                     | Phase 3 "stats" only exists as per-client completed/no-show counts. There's no business-level view (no-show rate, AI bookings, deposits)                                                                                                              |
@@ -189,12 +189,12 @@ Checked and fine:
 
 In order, each tagged `[phase][package]`. They are ready to become GitHub issues.
 
-1. **[Ops][infra] Make `rdvia-b824f` staging and wire `deploy.yml`.** Follow `docs/runbooks/staging-setup.md` from top to bottom. Then create production before the first pilot business (section 9 of the same runbook).
+1. **[Ops][infra] Create production before the first pilot business** (`docs/runbooks/staging-setup.md`, section 9). Staging is done.
 2. **[3/7][dashboard, i18n] Client data page with export and delete.** Call `client.export` (download JSON) and `client.delete` (confirm dialog), owner-only, with en/fr/ar strings. Fixes the runbook mismatch (§5 #1).
 3. **[7][docs/privacy] Finish the processing register with counsel.** Settle cross-border transfers and the INPDP declaration before the first pilot business (§5 #2).
 4. **[2/3][infra/whatsapp] Link a test WABA number to staging and get `appointment_reminder` approved.** Use `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`, then run the full chat, reminder and deposit flow end to end on staging with `pilot-readiness`.
 5. **[3][payments, functions] Run deposits against Flouci's sandbox on staging.** Check that the real webhook signature format and Verify Payment responses match the adapter.
-6. **[ci][.github] Skip the Hosting preview for Dependabot PRs and move the landing deploy to WIF** (§5 #4, #5). Then merge or close PRs #12 and #15.
+6. **[ci][.github] Skip the Hosting preview for Dependabot PRs and move the previews to WIF** (§5 #4, #5). Then merge or close PRs #12 and #15.
 7. **[cross-cutting][functions] Carry `correlationId` in task payloads** (`InboundTask`, `PaymentTask`, `PushTask`, `ReminderTask`) and log it in the task handlers. Let the push triggers retry or dead-letter instead of swallowing errors (§5 #6, #7).
 8. **[3][dashboard, functions] Business stats.** Show no-show rate, bookings by channel and by AI vs. staff, and deposits collected per period, read from existing appointment and payment data.
 9. **[3][shared, functions, i18n] Reminder confirmation.** Add a confirm quick-reply or the agent recognising "ok/نعم/oui", and record confirmation on the appointment (agenda badge). This needs a template change, so Meta re-review.
@@ -203,11 +203,11 @@ In order, each tagged `[phase][package]`. They are ready to become GitHub issues
 ## 7. Manual steps waiting on you
 
 - **Firebase/GCP:**
-  - Staging, WIF, service accounts and Terraform: `docs/runbooks/staging-setup.md`. Then a new project for prod (its section 9).
+  - Staging: delete the four December 2026 backups by 2027-01-31, once newer ones are ready (`docs/runbooks/staging-setup.md`, step 7.2).
+  - A new project for prod (section 9 of the same runbook).
 - **Secrets (Secret Manager, per project):** `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`.
 - **GitHub settings:**
-  - Variables, secrets and the two environments: sections 2 and 5 of the same runbook, including which ones to leave unset for now.
-  - Make the repository public (section 1).
+  - The variables and secrets of the `production` environment, with its project.
   - Remove the leftover `github-pages` environment.
 - **Meta / WhatsApp:**
   - Business verification and a WhatsApp Business Account.

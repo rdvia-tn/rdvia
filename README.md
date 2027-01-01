@@ -129,9 +129,9 @@ Run one package: `pnpm --filter @rdvia/shared test`. The mobile app runs on a ph
 
 - `.github/workflows/ci.yml` (reusable): `pnpm install --frozen-lockfile`, `uv sync --locked` for the voice worker, `prettier --check`, `turbo run lint typecheck check test build`; Terraform `fmt`, `validate`, `test` (mocked provider) for both modules; `pnpm audit` (fails on critical).
 - `firebase-hosting-pr.yml`: CI on every PR, then a Hosting preview channel of the landing page (7 days).
-- `firebase-hosting-merge.yml`: CI on push to `main`, then the landing page and the app live, with the Firestore rules. Stops once `deploy.yml` deploys the same project (ADR-0025).
-- `deploy.yml`: on push to `main`, functions, Firestore rules and indexes, Storage rules and the landing page with the dashboard to **staging** (`rdvia-b824f`), then smoke tests; **production** by manual run from `main`, behind the `production` environment. Off until `FUNCTIONS_STAGING_PROJECT_ID` / `FUNCTIONS_PROD_PROJECT_ID` are set: `docs/runbooks/staging-setup.md`.
-- `terraform.yml`: by hand, plan (and optionally apply) `infra/terraform` for one environment through workload identity federation. Off until `GCP_WIF_PROVIDER` and `TF_STATE_BUCKET` are set.
+- `firebase-hosting-merge.yml`: CI on push to `main`, then the landing page and the app live, with the Firestore rules. Off while `deploy.yml` deploys the same project, which it does (ADR-0025).
+- `deploy.yml`: on push to `main`, functions, Firestore rules and indexes, Storage rules and the landing page with the dashboard to **staging** (`rdvia-b824f`), then smoke tests; **production** by manual run from `main`, behind the `production` environment. Staging is on. Production is off until `FUNCTIONS_PROD_PROJECT_ID` is set: `docs/runbooks/staging-setup.md`.
+- `terraform.yml`: by hand, plan (and optionally apply) `infra/terraform` for one environment through workload identity federation. Set up for staging.
 - Dependabot (`.github/dependabot.yml`): weekly npm and uv, monthly Actions and Terraform.
 
 - `voice-image.yml`: on push to `main` (changes under `services/voice/`), CI then build and push the voice worker image. Off until the `VOICE_IMAGE` repository variable is set.

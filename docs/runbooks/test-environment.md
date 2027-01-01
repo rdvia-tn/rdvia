@@ -1,15 +1,15 @@
 # Runbook: the deployed test environment (`rdvia-b824f`)
 
-How to put the dashboard and its backend online on `rdvia-b824f`, keep them up to date, and test there. The dashboard is served at `/app/` of the landing page's address ([ADR-0018](../adr/0018-one-address.md)). This project is staging ([ADR-0025](../adr/0025-staging-and-keyless-bootstrap.md)). This page describes it **before** the switch to `deploy.yml` ([staging runbook](staging-setup.md), #19, #20); after it, the table below and section 2 no longer apply, and the rest does.
+How to put the dashboard and its backend online on `rdvia-b824f`, keep them up to date, and test there. The dashboard is served at `/app/` of the landing page's address ([ADR-0018](../adr/0018-one-address.md)). This project is staging ([ADR-0025](../adr/0025-staging-and-keyless-bootstrap.md)). Since 2027-01-01 `deploy.yml` deploys it ([staging runbook](staging-setup.md)). Section 2 is for a deploy by hand, when that workflow can't do it.
 
 **What deploys how**
 
-| Part                         | How                                                              | When                                       |
-| ---------------------------- | ---------------------------------------------------------------- | ------------------------------------------ |
-| Landing page + dashboard     | `firebase-hosting-merge.yml`                                     | every merge to `main`                      |
-| Preview of both              | `firebase-hosting-pr.yml`, URL posted on the PR                  | every push to a PR                         |
-| Firestore rules              | `firebase-hosting-merge.yml`                                     | every merge to `main`                      |
-| Functions, Firestore indexes | by hand, from your computer ([section 2](#2-deploy-the-backend)) | after a backend change is merged to `main` |
+| Part                        | How                                             | When                  |
+| --------------------------- | ----------------------------------------------- | --------------------- |
+| Landing page + dashboard    | `deploy.yml`                                    | every merge to `main` |
+| Preview of both             | `firebase-hosting-pr.yml`, URL posted on the PR | every push to a PR    |
+| Firestore rules and indexes | `deploy.yml`                                    | every merge to `main` |
+| Functions                   | `deploy.yml`, those that changed                | every merge to `main` |
 
 - **Address:** `https://rdvia-b824f.web.app` (landing page, with a **Log in** button) and `https://rdvia-b824f.web.app/app/` (dashboard). One Hosting site, the `landing` target. The first address, `https://rdvia-dashboard.web.app`, redirects to `/app/`.
 - **Costs:** the project is on the Blaze plan. Functions, Secret Manager and Cloud Tasks are billed by use; at test volume this stays within or close to the free quotas ([pricing](https://firebase.google.com/pricing)).
