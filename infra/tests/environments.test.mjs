@@ -15,6 +15,18 @@ const parameters = [...read("services/functions/src/index.ts").matchAll(/define(
   (m) => m[1],
 );
 
+/** Firebase addresses in a text, with the project or site each belongs to. */
+const hosts = (text) =>
+  [...text.matchAll(/https:\/\/(?:[a-z]+-[a-z]+\d+-)?([a-z0-9-]+)\.(?:web\.app|firebaseapp\.com|cloudfunctions\.net)/g)].map(
+    ([url, id]) => ({ url, id }),
+  );
+
+// The URLs are empty until payments are on: without this, the check below could stop finding any and still pass.
+it("recognises the address of another project", () => {
+  const text = "https://rdvia-prod.web.app/paid https://europe-west1-rdvia-prod.cloudfunctions.net/flouciWebhook";
+  expect(hosts(text).map((h) => h.id)).toEqual(["rdvia-prod", "rdvia-prod"]);
+});
+
 // Production gets its own project before the first pilot business (ADR-0025): add it here with its site, CSP and file.
 it("knows staging, the only real project for now", () => {
   expect(projects).toEqual(["rdvia-b824f"]);
@@ -43,16 +55,18 @@ describe.each(projects)("%s", (project) => {
         .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
     );
     expect(Object.keys(values).sort()).toEqual([...parameters].sort());
-    for (const other of projects.filter((p) => p !== project)) {
-      expect(Object.values(values).join("\n")).not.toContain(other);
-    }
+    const own = [project, ...Object.values(firebaserc.targets[project].hosting).flat()];
+    for (const host of hosts(Object.values(values).join("\n"))) expect(own, host.url).toContain(host.id);
   });
 });
 
 // Without landing-config.mjs a second project would write its waitlist sign-ups to the database of the first.
-it("deploy.yml points the landing page at the project before it deploys", () => {
-  const text = read(".github/workflows/deploy.yml");
-  const order = ["node infra/scripts/assemble-site.mjs", "node infra/scripts/landing-config.mjs", "firebase deploy --only"];
+it.each([
+  ["deploy.yml", "firebase deploy --only"],
+  ["firebase-hosting-pr.yml", "- uses: FirebaseExtended/action-hosting-deploy@"],
+])("%s points the landing page at the project before it deploys", (workflow, deploy) => {
+  const text = read(`.github/workflows/${workflow}`);
+  const order = ["node infra/scripts/assemble-site.mjs", "node infra/scripts/landing-config.mjs", deploy];
   const positions = order.map((command) => text.search(new RegExp(`^ +${command}`, "m")));
   expect(positions).not.toContain(-1);
   expect(positions).toEqual([...positions].sort((a, b) => a - b));
@@ -66,6 +80,13 @@ function runs(workflow, job, { vars, inputs = {}, ref = "refs/heads/main" }) {
   return Boolean(new Function("github", "vars", `return ${condition}`)(github, new Proxy(vars, unset)));
 }
 
+// A moved tag would run someone else's code with the key that publishes the site and the rules.
+it.each(["firebase-hosting-merge.yml", "firebase-hosting-pr.yml"])("%s pins every action by commit", (workflow) => {
+  const uses = [...read(`.github/workflows/${workflow}`).matchAll(/uses: (?!\.\/)(.+)/g)].map((m) => m[1]);
+  expect(uses.length).toBeGreaterThan(3);
+  for (const action of uses) expect(action).toMatch(/@[0-9a-f]{40} # v\d/);
+});
+
 // Both can deploy the public site of rdvia-b824f. Two at once would race; none would leave it stale.
 describe("the live site is deployed by one workflow", () => {
   const before = { FIREBASE_PROJECT_ID: "rdvia-b824f", GCP_WIF_PROVIDER: "projects/1/x" };
@@ -73,10 +94,30 @@ describe("the live site is deployed by one workflow", () => {
   it.each([
     ["before the switch", before, { hosting: true, deploy: false }],
     ["once rdvia-b824f is staging", staging, { hosting: false, deploy: true }],
+    ["switched on without an identity provider", { ...staging, GCP_WIF_PROVIDER: "" }, { hosting: true, deploy: false }],
+    // Known gap: nothing deploys staging then. Production needs staging first, so don't unset it once production exists.
+    [
+      "production without staging",
+      { ...before, FUNCTIONS_PROD_PROJECT_ID: "rdvia-prod" },
+      { hosting: false, deploy: false },
+    ],
     ["once production exists too", { ...staging, FUNCTIONS_PROD_PROJECT_ID: "rdvia-prod" }, { hosting: false, deploy: true }],
   ])("%s", (_, vars, expected) => {
     expect({
       hosting: runs("firebase-hosting-merge.yml", "deploy", { vars }),
+      deploy: runs("deploy.yml", "ci", { vars }),
+    }).toEqual(expected);
+  });
+
+  // Every merge is tested, once: by the workflow that deploys it.
+  it.each([
+    ["nothing is set up", {}, { hosting: true, deploy: false }],
+    ["before the switch", before, { hosting: true, deploy: false }],
+    ["switched on without an identity provider", { ...staging, GCP_WIF_PROVIDER: "" }, { hosting: true, deploy: false }],
+    ["once rdvia-b824f is staging", staging, { hosting: false, deploy: true }],
+  ])("CI runs once on main: %s", (_, vars, expected) => {
+    expect({
+      hosting: runs("firebase-hosting-merge.yml", "ci", { vars }),
       deploy: runs("deploy.yml", "ci", { vars }),
     }).toEqual(expected);
   });
@@ -116,15 +157,27 @@ describe("infra/terraform/bootstrap", () => {
   // "already exists".
   it("adopts the pool, the provider and the operator account of rdvia-b824f", () => {
     const adopt = read("infra/terraform/bootstrap/adopt.tf");
-    const imports = [...adopt.matchAll(/to\s+= (\S+)\n\s+id\s+= "projects\/\$\{var\.project_id\}\/(\S+)"/g)].map((m) => [m[1], m[2]]);
-    expect(Object.fromEntries(imports)).toEqual({
-      "google_iam_workload_identity_pool.github": "locations/global/workloadIdentityPools/${each.key}",
-      "google_iam_workload_identity_pool_provider.rdvia":
-        "locations/global/workloadIdentityPools/github/providers/${each.key}",
-      "google_service_account.github[each.key]":
+    const block =
+      /for_each = var\.adopt_existing \? toset\(\["(\w+)"\]\) : toset\(\[\]\)\n\s+to\s+= (\S+)\n\s+id\s+= "projects\/\$\{var\.project_id\}\/(\S+)"/g;
+    const imports = [...adopt.matchAll(block)].map(([, key, to, id]) => [to, id.replace("${each.key}", key), key]);
+    expect(imports).toEqual([
+      ["google_iam_workload_identity_pool.github", "locations/global/workloadIdentityPools/github", "github"],
+      [
+        "google_iam_workload_identity_pool_provider.rdvia",
+        "locations/global/workloadIdentityPools/github/providers/rdvia",
+        "rdvia",
+      ],
+      [
+        "google_service_account.github[each.key]",
         "serviceAccounts/operator-admin@${var.project_id}.iam.gserviceaccount.com",
-    });
-    expect(adopt.match(/for_each = var\.adopt_existing \? toset\(\["\w+"\]\) : toset\(\[\]\)/g)).toHaveLength(3);
+        "operators",
+      ],
+    ]);
     expect(read("infra/terraform/bootstrap/envs/staging.tfvars.example")).toMatch(/^adopt_existing = true$/m);
+  });
+
+  // Remove this once the waitlist has moved to production (docs/runbooks/staging-setup.md, section 9).
+  it("keeps point-in-time recovery on while the real waitlist is in staging", () => {
+    expect(read("infra/terraform/envs/staging.tfvars.example")).toMatch(/^enable_pitr\s+= true$/m);
   });
 });

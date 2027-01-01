@@ -83,17 +83,49 @@ describe("deploy.yml, the deploy identity", () => {
   });
 });
 
+/** Put fake commands first on PATH. */
+function fake(commands) {
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  for (const [name, script] of Object.entries(commands)) {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${script}\n`);
+    chmodSync(join(bin, name), 0o755);
+  }
+  return `${bin}:${process.env.PATH}`;
+}
+
+// deploy.yml is the only workflow that deploys the site once it is switched on: a lost target would leave it stale.
+describe("deploy.yml, what it deploys", () => {
+  const step = findStep("deploy.yml", "deploy", "Deploy");
+  const backend = "functions,firestore:rules,firestore:indexes";
+
+  it.each([
+    ["the backend", {}, backend],
+    ["the site with it", { HOSTING_SITE: "a-site" }, `${backend},hosting:landing`],
+    ["the Storage rules with it", { DEPLOY_STORAGE_RULES: "true" }, `${backend},storage`],
+  ])("%s", (_, env, only) => {
+    const { status, output } = runStep(step, {
+      PATH: fake({ pnpm: 'echo "pnpm $*"' }),
+      PROJECT_ID: "rdvia-b824f",
+      GITHUB_SHA: "0123456789abcdef",
+      ...env,
+    });
+    expect(status).toBe(0);
+    const firebase = "pnpm --filter @rdvia/infra exec firebase";
+    expect(output.split("\n").filter((line) => line.startsWith("pnpm"))).toEqual([
+      ...(env.HOSTING_SITE ? [`${firebase} target:apply hosting landing a-site --project rdvia-b824f`] : []),
+      `${firebase} deploy --only ${only} --project rdvia-b824f --non-interactive`,
+    ]);
+  });
+});
+
 describe("deploy.yml, the smoke tests", () => {
   const step = findStep("deploy.yml", "deploy", "Smoke tests");
 
   // `node` and `sleep` are replaced: what matters is that the step reports the script's status and not that of `tee`.
   it.each([0, 1])("exits %i like smoke.mjs", (code) => {
-    const bin = join(dir, "bin");
-    mkdirSync(bin);
-    writeFileSync(join(bin, "node"), `#!/bin/sh\necho "checked $*"\nexit ${code}\n`);
-    writeFileSync(join(bin, "sleep"), "#!/bin/sh\n");
-    for (const name of ["node", "sleep"]) chmodSync(join(bin, name), 0o755);
-    const env = { PATH: `${bin}:${process.env.PATH}`, PROJECT_ID: "rdvia-b824f", HOSTING_SITE: "rdvia-b824f" };
+    const PATH = fake({ node: `echo "checked $*"\nexit ${code}`, sleep: "" });
+    const env = { PATH, PROJECT_ID: "rdvia-b824f", HOSTING_SITE: "rdvia-b824f" };
     const { status, output } = runStep(step, env);
     expect(status).toBe(code);
     expect(output).toContain("--project rdvia-b824f --dashboard https://rdvia-b824f.web.app/app/");

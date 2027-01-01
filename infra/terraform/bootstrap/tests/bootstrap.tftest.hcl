@@ -253,8 +253,9 @@ run "rejects_a_repository_name_instead_of_its_id" {
   expect_failures = [var.github_repository_id]
 }
 
-# On rdvia-b824f the pool, the provider and the operator account exist. Importing them must not change who may sign in.
-run "adopting_what_exists_keeps_the_same_trust_rule" {
+# With the imports on, their targets must exist in this module. The ids are checked in infra/tests/environments.test.mjs:
+# a test cannot see what is imported.
+run "adopting_what_exists_plans" {
   command = plan
 
   variables {
