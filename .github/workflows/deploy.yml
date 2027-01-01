@@ -117,6 +117,7 @@ jobs:
           firebase deploy --only "$only" --project "$PROJECT_ID" --non-interactive
           echo "Deployed \`$only\` to \`$PROJECT_ID\` at ${GITHUB_SHA::7}." >> "$GITHUB_STEP_SUMMARY"
       - name: Smoke tests
+        shell: bash # adds pipefail: without it, `smoke.mjs | tee` reports tee's status and a failed check passes
         run: |
           args=(--project "$PROJECT_ID")
           if [ -n "$HOSTING_SITE" ]; then args+=(--dashboard "https://$HOSTING_SITE.web.app/app/"); fi
