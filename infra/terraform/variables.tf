@@ -19,7 +19,7 @@ variable "region" {
 }
 
 variable "firestore_location" {
-  description = "Location of the existing (default) Firestore database, exactly as the console shows it (europe-west1, as in firebase.json and ADR-0003). It cannot change: a different value is ignored, never applied."
+  description = "Location of the existing (default) Firestore database, exactly as the console shows it (eur3 on rdvia-b824f; europe-west1 for a new project, as in firebase.json). It cannot change: a different value is ignored, never applied."
   type        = string
 }
 

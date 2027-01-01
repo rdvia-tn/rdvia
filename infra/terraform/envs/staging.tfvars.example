@@ -1,7 +1,7 @@
 # Copy to envs/staging.tfvars (untracked: it holds email addresses and the billing account id).
 environment        = "staging"
 project_id         = "rdvia-b824f"
-firestore_location = "<location the Firestore console shows for (default)>"
+firestore_location = "eur3" # as gcloud shows it for (default); permanent
 alert_emails       = ["<you@example.com>"]
 
 # The real waitlist is in this database until production has its own project (ADR-0025): keep point-in-time recovery on.
