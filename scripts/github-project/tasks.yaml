@@ -219,7 +219,7 @@ issues:
       - The leftover `github-pages` environment is gone.
     checklist:
       - "Skip the preview job when `github.actor == 'dependabot[bot]'` (`.github/workflows/firebase-hosting-pr.yml:21`)"
-      - Move `firebase-hosting-merge.yml` to WIF (ADR-0014 follow-up)
+      - "Move the previews (`firebase-hosting-pr.yml`) to WIF, which action-hosting-deploy supports since v0.12.0 (ADR-0014 follow-up)"
       - Delete the service-account JSON key in GCP, then the `FIREBASE_SERVICE_ACCOUNT` secret
       - Remove the `github-pages` environment (repo settings)
     refs:

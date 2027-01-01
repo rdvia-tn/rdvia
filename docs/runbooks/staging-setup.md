@@ -96,25 +96,41 @@ These commands only read. Fix what is missing before you go on.
 
    Keep the output of the second command: step 4.5 removes the `principalSet://…` member it shows. If none of the three exists, remove `adopt_existing` in step 4.2 and bootstrap creates them. If only some exist, create the missing ones first.
 
-4. **Who else uses that pool.** Step 4 changes the provider's mapping, so a grant on any other account that names `attribute.environment`, `attribute.repository` or similar stops working. List the accounts, and look at any you don't recognise with the command above:
+4. **Who else uses that pool.** This lists who may act as each account:
 
    ```bash
-   gcloud iam service-accounts list --project=rdvia-b824f
+   gcloud iam service-accounts list --project=rdvia-b824f --format="value(email)" | while read -r sa; do echo "== $sa"; gcloud iam service-accounts get-iam-policy "$sa" --project=rdvia-b824f --flatten="bindings[].members" --format="value(bindings.role,bindings.members)" < /dev/null; done
    ```
 
-5. **Image repository.** It should answer `NOT_FOUND`, because step 4 creates it. If it exists, import it after the `init` of step 4.3 (`terraform import -var-file=envs/staging.tfvars google_artifact_registry_repository.rdvia projects/rdvia-b824f/locations/europe-west1/repositories/rdvia`):
+   Step 4 changes the provider's mapping. A `principalSet://…` member that names `attribute.environment`, `attribute.repository` or similar stops working. One that ends in `/*` lets every workflow on `main` in and **keeps working**: remove it, with the command of step 4.5.
+
+5. **What the operator account may do.** Step 4 adds roles and never removes one, so anything extra would stay, unseen by the plan. It should hold `roles/datastore.user` and `roles/firebaseauth.admin` only, and no role should be granted straight to a `principal…` member:
+
+   ```bash
+   gcloud projects get-iam-policy rdvia-b824f --flatten="bindings[].members" --filter="bindings.members~'operator-admin@|^principal'" --format="table(bindings.role,bindings.members)"
+   ```
+
+   It should have no key either:
+
+   ```bash
+   gcloud iam service-accounts keys list --iam-account=operator-admin@rdvia-b824f.iam.gserviceaccount.com --managed-by=user --project=rdvia-b824f
+   ```
+
+   Remove an extra role with `gcloud projects remove-iam-policy-binding rdvia-b824f --member=… --role=…`, and a key with `gcloud iam service-accounts keys delete`, once you know nothing uses it.
+
+6. **Image repository.** It should answer `NOT_FOUND`, because step 4 creates it. If it exists, import it after the `init` of step 4.3 (`terraform import -var-file=envs/staging.tfvars google_artifact_registry_repository.rdvia projects/rdvia-b824f/locations/europe-west1/repositories/rdvia`):
 
    ```bash
    gcloud artifacts repositories describe rdvia --location=europe-west1 --project=rdvia-b824f
    ```
 
-6. **Sign-in and the eight secrets.** Email/Password and Google must be on ([test environment, 1.2](test-environment.md#12-turn-on-sign-in)), and every secret of [1.4](test-environment.md#14-save-the-secrets) listed here:
+7. **Sign-in and the eight secrets.** Email/Password and Google must be on ([test environment, 1.2](test-environment.md#12-turn-on-sign-in)), and every secret of [1.4](test-environment.md#14-save-the-secrets) listed here:
 
    ```bash
    gcloud secrets list --project=rdvia-b824f --format="value(name)"
    ```
 
-7. **The organization.** The project belongs to an organization that Rdvia doesn't control, and its administrators can restrict it. Look at who may be granted access; if this isn't allowed to you, go on, and step 6 will show a problem:
+8. **The organization.** The project belongs to an organization that Rdvia doesn't control, and its administrators can restrict it. Look at who may be granted access; if this isn't allowed to you, go on, and step 6 will show a problem:
 
    ```bash
    gcloud org-policies describe iam.allowedPolicyMemberDomains --project=rdvia-b824f --effective
@@ -312,9 +328,25 @@ After the backend deploy, because the uptime check would report `/health` as dow
    - make yourself an operator (**Actions → Platform admin**, target `staging`), approve the account, create a business and book an appointment.
 
 4. At the next merge, check that **Deploy** ran and that the `deploy` job of **Deploy to Firebase (live)** was skipped.
-5. Close the loop: tick off #19 and #20, and update `docs/status.md`.
+5. **Reduce the old deploy key.** Every branch can use the JSON key of the previews (`FIREBASE_SERVICE_ACCOUNT`), and it can still change the rules that protect the waitlist. `deploy.yml` deploys the rules now. Find the key's account: this must list it next to `github-deploy`, which keeps the role:
 
-**To go back:** delete the switch. The next merge deploys the landing page and the app the old way, and the functions by hand:
+   ```bash
+   gcloud projects get-iam-policy rdvia-b824f --flatten="bindings[].members" --filter="bindings.role=roles/firebaserules.admin" --format="value(bindings.members)"
+   ```
+
+   ```bash
+   gcloud projects remove-iam-policy-binding rdvia-b824f --role=roles/firebaserules.admin --member="<the key's account>"
+   ```
+
+   Previews only publish the site, so they keep working. If the account isn't listed, look for a broader role (`roles/editor`, `roles/firebase.admin`) and replace it with the roles of [infra/README.md](../../infra/README.md#deploy-cicd), without Firebase Rules Admin.
+
+6. Close the loop: tick off #19 and #20, and update `docs/status.md`.
+
+**To go back:** give the old key's account its role again, or its deploy stops at the rules, then delete the switch. The next merge deploys the rules, the landing page and the app the old way; the functions are deployed by hand:
+
+```bash
+gcloud projects add-iam-policy-binding rdvia-b824f --role=roles/firebaserules.admin --member="<the key's account>"
+```
 
 ```bash
 gh variable delete FUNCTIONS_STAGING_PROJECT_ID -R rdvia-tn/rdvia
@@ -327,8 +359,8 @@ Before the first pilot business, in a PR and a runbook of its own. What it has t
 1. 🔒 **A new project, in an organization Rdvia controls.** `rdvia-b824f` belongs to another organization, whose administrators can restrict it or take it over. Clients' data should not depend on that.
 2. **The repo:** a `prod` alias and a site in `.firebaserc`, the project's entry in the app's CSP (`firebase.json`), `services/functions/.env.<project id>`. `infra/tests/environments.test.mjs` checks all three.
 3. **The cloud:** bootstrap with `environment = "prod"` and **without** `adopt_existing`, then sections 6 and 7 for the new project. First give the functions a dedicated runtime account (ADR-0025).
-4. **GitHub:** every variable of step 5 in the `production` environment, all five `VITE_*` included: a missing one takes the repository's value, which is staging's. Then `FUNCTIONS_PROD_PROJECT_ID`.
-5. **The landing page:** commit production's web config in `apps/landing/firebase-config.js`. `landing-config.mjs` then points staging's copy at staging and turns its analytics off.
+4. **GitHub:** every variable of step 5 in the `production` environment, all five `VITE_*` included: a missing one takes the repository's value, which is staging's. Then `FUNCTIONS_PROD_PROJECT_ID`. From then on don't delete `FUNCTIONS_STAGING_PROJECT_ID`: nothing would deploy staging.
+5. **The landing page:** commit production's web config in `apps/landing/firebase-config.js`. `landing-config.mjs` then points staging's copy and the PR previews at staging, and turns their analytics off.
 6. **The waitlist:** move the sign-ups to production ([export and import between projects](https://firebase.google.com/docs/firestore/manage-data/move-data), collection `waitlist`), compare the counts, then 🔒 delete them from staging. Backups and point-in-time recovery keep copies until they expire.
 
 ## 10. If something fails

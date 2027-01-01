@@ -2,7 +2,7 @@
 
 When data was lost or damaged: a bad deploy that wrote wrong values, a script run against the wrong project, a deleted business. Setup: [ADR-0013](../adr/0013-production-readiness.md), `infra/terraform/firestore.tf`.
 
-**What exists** (production defaults; staging turns PITR and weekly backups off):
+**What exists** (production defaults; staging has no weekly backups, but PITR is on while the real waitlist is there, ADR-0025):
 
 | Source                 | Granularity                         | Kept    | Restores into                                             |
 | ---------------------- | ----------------------------------- | ------- | --------------------------------------------------------- |
@@ -16,7 +16,7 @@ Targets (not measured yet, see "Drill"): RPO 1 minute with PITR, 24 hours from b
 
 ## 1. Contain
 
-1. Stop the writer. Roll back the bad deploy (revert on `main`, then run Deploy → production), or pause the trigger: `gcloud scheduler jobs pause` for `sweep`, or `gcloud tasks queues pause` for a task queue.
+1. Stop the writer. Roll back the bad deploy (revert on `main`, which redeploys staging; once production exists, then run Deploy → production), or pause the trigger: `gcloud scheduler jobs pause` for `sweep`, or `gcloud tasks queues pause` for a task queue.
 2. Note the **last good minute** in UTC from the logs (Logs Explorer, filter on the `correlationId` or the command name of the bad change).
 3. Write down what is affected: which businesses, which collections.
 

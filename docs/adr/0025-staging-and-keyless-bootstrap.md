@@ -68,13 +68,15 @@ So code that runs in the deploy job, a compromised npm package for example, cann
 - Good, because there is no project to create, and what is already deployed stays where it is.
 - Good, because clients' data will start in a project that never ran a test.
 - Good, because a role change is a reviewed diff, and production can be built from the same module.
-- Good, because no long-lived key is created, and a pull request or a fork cannot sign in at all.
+- Good, because no long-lived key is created, and neither a pull request nor a fork can sign in through federation.
 - Good, because tests pin the trust rule, the roles, and that accounts, workflow files and variable names agree.
 - Bad, because the deploy account can run code as the functions' runtime account, and so can do what that account can: read and write Firestore, manage every Firebase Auth account (the operator claim included) and read the functions' secrets. That is at least as much as `operator-admin`. Firebase deploys need this. On `rdvia-b824f` that includes the real waitlist until production exists.
+- Bad, because the project belongs to an organization whose administrators could give themselves access to the waitlist. The privacy register says so.
 - Bad, because real sign-ups share a database with test data until then, and every merge can reach them: a bad rule or function goes live without a staging step before it. That was already so for the rules, the landing page and the app (ADR-0016).
 - Bad, because the landing page now waits for the functions: if they fail to deploy, it isn't updated.
 - Bad, because the public address and its links change, or need a redirect, when the landing page moves to production.
 - Bad, because the runtime account also builds the functions, and the builder role [reads and writes every bucket of the project](https://docs.cloud.google.com/build/docs/cloud-build-service-account), both Terraform states included. The states hold no credential, but they do hold the alert addresses and the billing account id in clear: `sensitive` hides a value from the output, not from the state. The owner reads each plan before applying it. For production, keep the states in a separate project.
+- Bad, because the older JSON key of the PR previews remains, and every branch of this repository can use it. After the switch the runbook takes away its right to change the Firestore rules; it can still publish the site. Its actions are pinned by commit. The preview action now supports federation, so removing the key is a follow-up (ADR-0014).
 - Bad, because a new secret, or a new kind of trigger, needs one deploy by the owner: CI may not grant roles.
 - Bad, because renaming a workflow file breaks its sign-in until bootstrap is applied again. A test fails first.
 - Bad, because the history, the issues and the authors' email addresses become public with the repository.

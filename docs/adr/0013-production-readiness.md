@@ -94,7 +94,7 @@ Phase 6 settles how to provision these, and what the first version of each is.
 - Good, because alerts come from the logs the code already writes. A renamed log line would silently break a metric, so the message strings are pinned by `terraform test` and by a functions test.
 - Good, because Terraform cannot delete or replace the database, and backups and PITR cover both bad writes and lost data.
 - Bad, because there are now two deploy tools. The line between them is "Firebase CLI for what `firebase.json` describes, Terraform for the rest".
-- Bad, because PITR, backups and uptime checks cost money. Staging turns PITR and weekly backups off by default.
+- Bad, because PITR, backups and uptime checks cost money. Staging turns PITR and weekly backups off by default (amended by [ADR-0025](0025-staging-and-keyless-bootstrap.md): PITR stays on while the real waitlist is in staging).
 - Bad, because log-based metrics count only what reaches the logs: a function that never starts logs nothing. The uptime check and Cloud Run's 5xx metric cover that.
 - Neutral: the existing Firebase deploys still use JSON keys. Moving them to WIF is listed as a follow-up (done for the platform deploys in ADR-0014; the landing keeps its key).
 
