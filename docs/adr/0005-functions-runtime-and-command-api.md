@@ -26,7 +26,7 @@ Phase 1 adds the first server code: the dashboard's writes (create a business, s
 
 ## Decision outcome
 
-**Runtime: Node.js 24 (`nodejs24`)**, 2nd gen, region `europe-west1` (same location as Firestore), declared both in `firebase.json` (`functions[].runtime`) and in `engines.node`. Node 24 is listed as a supported Cloud Run functions runtime (GA, deprecation 2028-04-30, decommission 2028-10-31) in the [runtime support schedule](https://cloud.google.com/functions/docs/runtime-support), and firebase-tools 15.38.1 accepts `nodejs24`.
+**Runtime: Node.js 24 (`nodejs24`)**, 2nd gen, region `europe-west1` (the location of Firestore, or one of its regions: `rdvia-b824f` is in `eur3`), declared both in `firebase.json` (`functions[].runtime`) and in `engines.node`. Node 24 is listed as a supported Cloud Run functions runtime (GA, deprecation 2028-04-30, decommission 2028-10-31) in the [runtime support schedule](https://cloud.google.com/functions/docs/runtime-support), and firebase-tools 15.38.1 accepts `nodejs24`.
 
 **Packaging: esbuild bundle.** `services/functions/scripts/build.mjs` bundles `src/index.ts` with the workspace packages, zod and luxon inlined into `dist/index.js`, and writes `dist/package.json` with only `firebase-admin` and `firebase-functions` (pinned) as dependencies. `firebase.json` deploys `services/functions/dist` with a `predeploy` build. Locally, `dist/node_modules` is a symlink to the package's `node_modules` so the Functions emulator finds the SDK binary in a pnpm layout; `functions[].ignore` keeps `node_modules` out of uploads.
 

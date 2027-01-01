@@ -6,7 +6,7 @@ Do the steps in order. 💰 = can cost money. 🔒 = cannot be undone.
 
 **This is a live project.** Until production exists, `rdvia-b824f` serves the public landing page and holds the real waitlist. Test with test emails and test numbers only, and never delete the database or the `waitlist` collection.
 
-**Nothing below has been run on the real project yet.** What the repo's tests cannot prove is listed in [section 11](#11-not-proven-yet). When a step differs from what you see, fix this page in the same PR.
+**Sections 1 to 6, and most of section 7, were run on the real project on 2027-01-01.** What is still unproven is listed in [section 11](#11-not-proven-yet). When a step differs from what you see, fix this page in the same PR.
 
 ## 0. Tools
 
@@ -104,13 +104,13 @@ These commands only read. Fix what is missing before you go on.
    gcloud iam service-accounts list --project=rdvia-b824f --format="value(email)" | while read -r sa; do echo "== $sa"; gcloud iam service-accounts get-iam-policy "$sa" --project=rdvia-b824f --flatten="bindings[].members" --format="value(bindings.role,bindings.members)" < /dev/null; done
    ```
 
+   Write down every `principal://…` and `principalSet://…` member with its account and role. Step 4 changes the provider's mapping: some of them stop working, others (`/*`, `attribute.repository_id`, `subject`) would still let other workflows on `main` in. Step 4.5 removes them all.
+
    `github-deploy` was made by hand, before bootstrap. Bootstrap leaves it alone and creates `github-firebase-deploy` next to it. If this lists a key, it is most likely the one in `FIREBASE_SERVICE_ACCOUNT` (step 8.5):
 
    ```bash
    gcloud iam service-accounts keys list --iam-account=github-deploy@rdvia-b824f.iam.gserviceaccount.com --managed-by=user --project=rdvia-b824f
    ```
-
-   Write down every `principal://…` and `principalSet://…` member with its account and role. Step 4 changes the provider's mapping: some of them stop working, others (`/*`, `attribute.repository_id`, `subject`) would still let other workflows on `main` in. Step 4.5 removes them all.
 
 5. **What the operator account may do.** Step 4 adds roles and never removes one, so anything extra would stay, unseen by the plan. It should hold `roles/datastore.user` and `roles/firebaseauth.admin` only, and no role should be granted straight to a `principal…` member:
 
@@ -272,7 +272,7 @@ pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rd
 
 After the backend deploy, because the uptime check would report `/health` as down before it.
 
-1. Fill in the two files: `alert_emails` and `billing_account_id` (and `firestore_location`, if step 3.2 did not say `eur3`). The first two are personal: never commit them.
+1. Fill in the two files: `alert_emails` and `billing_account_id` (and `firestore_location`, if step 3.2 did not say `eur3`). The first two are personal: never commit them. If you left `billing_account_id` out in step 4.2, leave it out here too.
 
    ```bash
    cd infra/terraform
@@ -288,6 +288,16 @@ After the backend deploy, because the uptime check would report `/health` as dow
 
    ```bash
    terraform init -backend-config=envs/staging.backend.hcl
+   ```
+
+   See whether the database already has backup schedules. Firestore allows one daily and one weekly, so adopt an existing one before you plan (for a daily one: `google_firestore_backup_schedule.daily[0]`):
+
+   ```bash
+   gcloud firestore backups schedules list --database='(default)' --project=rdvia-b824f
+   ```
+
+   ```bash
+   terraform import -var-file=envs/staging.tfvars 'google_firestore_backup_schedule.weekly[0]' '<name shown by the list>'
    ```
 
    ```bash
@@ -398,8 +408,7 @@ Before the first pilot business, in a PR and a runbook of its own. What it has t
 
 The tests check what we ask Google and GitHub for, not what they answer. Watch these on the first run, then delete the line:
 
-- what the existing pool, provider and grants look like: they were made by hand, and step 3 is the first look at them;
 - each service account's roles, above all the deploy account's (`generateServiceIdentity`) and the custom Firestore role;
-- the sign-in itself: `attribute.deployment` and GitHub's claims as they arrive;
+- the sign-in of the deploy, Terraform and voice accounts (Platform admin's works);
 - that an environment variable wins over a repository variable of the same name. `deploy.yml` stops if it doesn't;
-- whether the organization's policies refuse a service account, a grant or a public function.
+- whether the organization's policies refuse a **new** public function: service accounts, grants and the functions already deployed are fine.

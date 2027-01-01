@@ -38,7 +38,7 @@ Owners and staff work from their phones, not from a desk. They need to know at o
 
 **Where the notifications are triggered**
 
-- **Firestore document triggers** (chosen): `onDocumentUpdated` on conversations (needs attention: false → true) and `onDocumentCreated` on appointments created by the assistant. Every path that flags a conversation is covered (handoff, missed call, payment issue, send failure, dead letter), now and later, without touching the messaging hot path. The triggers run in `europe-west1`, the region of the Firestore database.
+- **Firestore document triggers** (chosen): `onDocumentUpdated` on conversations (needs attention: false → true) and `onDocumentCreated` on appointments created by the assistant. Every path that flags a conversation is covered (handoff, missed call, payment issue, send failure, dead letter), now and later, without touching the messaging hot path. The triggers run in `europe-west1`, the region of the Firestore database, or one of the regions of `eur3`.
 - Calling a notifier inline from each code path: four flag sites and the booking tool today, and easy to miss in new code.
 
 ## Decision outcome

@@ -2,7 +2,7 @@
 
 When data was lost or damaged: a bad deploy that wrote wrong values, a script run against the wrong project, a deleted business. Setup: [ADR-0013](../adr/0013-production-readiness.md), `infra/terraform/firestore.tf`.
 
-**What exists** (production defaults; staging has no weekly backups, but PITR is on while the real waitlist is there, ADR-0025):
+**What exists** (the same in staging while the real waitlist is there, ADR-0025):
 
 | Source                 | Granularity                         | Kept    | Restores into                                             |
 | ---------------------- | ----------------------------------- | ------- | --------------------------------------------------------- |
