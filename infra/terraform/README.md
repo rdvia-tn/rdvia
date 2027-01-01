@@ -59,7 +59,7 @@ On `rdvia-b824f` (staging) the identity pool, its provider and `operator-admin` 
 
 ## What it costs
 
-Cloud Monitoring bills by volume, and log-based metrics, uptime checks and alerting conditions each have their own lines and free allotments. Check them on the [pricing page](https://cloud.google.com/stackdriver/pricing) before the first apply: the free tiers change, so this README does not quote them. PITR and backups are billed as Firestore storage ([Firestore pricing](https://cloud.google.com/firestore/pricing)). The staging example turns weekly backups off. It keeps PITR on, because the real waitlist is there for now.
+Cloud Monitoring bills by volume, and log-based metrics, uptime checks and alerting conditions each have their own lines and free allotments. Check them on the [pricing page](https://cloud.google.com/stackdriver/pricing) before the first apply: the free tiers change, so this README does not quote them. PITR and backups are billed as Firestore storage ([Firestore pricing](https://cloud.google.com/firestore/pricing)). The staging example keeps PITR and weekly backups on, because the real waitlist is there for now.
 
 ## Changing a log line
 

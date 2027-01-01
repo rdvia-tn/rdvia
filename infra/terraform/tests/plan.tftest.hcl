@@ -114,6 +114,24 @@ run "production_defaults" {
     condition     = length(jsondecode(google_monitoring_dashboard.overview.dashboard_json).mosaicLayout.tiles) == 7
     error_message = "Dashboard JSON renders and has its 7 tiles."
   }
+  # The API refuses `color` and `direction` on the threshold of an XyChart, which no plan shows:
+  # https://docs.cloud.google.com/monitoring/api/ref_v3/rest/v1/projects.dashboards#Threshold
+  assert {
+    condition = alltrue(flatten([
+      for tile in jsondecode(google_monitoring_dashboard.overview.dashboard_json).mosaicLayout.tiles : [
+        for threshold in try(tile.widget.xyChart.thresholds, []) : length(setsubtract(keys(threshold), ["value", "label", "targetAxis"])) == 0
+      ]
+    ]))
+    error_message = "A chart threshold may only have value, label and targetAxis."
+  }
+  # The API leaves out a position of 0 when it returns the dashboard, so writing one shows a change in every plan.
+  assert {
+    condition = alltrue([
+      for tile in jsondecode(google_monitoring_dashboard.overview.dashboard_json).mosaicLayout.tiles :
+      try(tile.xPos, null) != 0 && try(tile.yPos, null) != 0
+    ])
+    error_message = "Leave out xPos and yPos when they are 0."
+  }
   assert {
     condition     = length(google_billing_budget.monthly) == 0
     error_message = "No budget without a billing account."

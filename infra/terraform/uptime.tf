@@ -29,7 +29,7 @@ resource "google_monitoring_uptime_check_config" "health" {
 }
 
 resource "google_monitoring_alert_policy" "uptime" {
-  for_each              = google_monitoring_uptime_check_config.health
+  for_each              = local.uptime_targets # known keys: `terraform import` fails on the keys of a resource not created yet
   display_name          = "[${var.environment}] ${each.key} health check failing"
   combiner              = "OR"
   severity              = "CRITICAL"
@@ -39,7 +39,7 @@ resource "google_monitoring_alert_policy" "uptime" {
   conditions {
     display_name = "${each.key} /health failing from more than one region"
     condition_threshold {
-      filter          = "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND resource.type=\"uptime_url\" AND metric.label.check_id=\"${each.value.uptime_check_id}\""
+      filter          = "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND resource.type=\"uptime_url\" AND metric.label.check_id=\"${google_monitoring_uptime_check_config.health[each.key].uptime_check_id}\""
       comparison      = "COMPARISON_GT"
       threshold_value = 1
       duration        = "120s"

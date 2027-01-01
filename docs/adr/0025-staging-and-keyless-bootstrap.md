@@ -42,7 +42,7 @@ For the identity pool:
 
 **Project.** `rdvia-b824f` is staging, for good. It already has billing, sign-in, the site and an identity pool. WhatsApp, the model, payments, voice and push stay off until each has a test account. Production will be a new project in an organization Rdvia controls; until then there is no production.
 
-**Until production exists, the public landing page and the waitlist stay on staging.** So point-in-time recovery stays on there, testers use test emails and numbers only, and no business is onboarded. Creating production moves the waitlist and then deletes it from staging.
+**Until production exists, the public landing page and the waitlist stay on staging.** So point-in-time recovery and weekly backups stay on there, testers use test emails and numbers only, and no business is onboarded. Creating production moves the waitlist and then deletes it from staging.
 
 **One workflow deploys the live site.** `deploy.yml` takes over from `firebase-hosting-merge.yml` when `FUNCTIONS_STAGING_PROJECT_ID` names the same project and `GCP_WIF_PROVIDER` is set. The runbook says how to go back (section 8).
 

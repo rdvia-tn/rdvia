@@ -8,7 +8,7 @@ decision-makers: [Rdvia tech lead]
 
 ## Context and problem statement
 
-Rdvia needs authentication for business owners and staff, a multi-tenant database, webhook endpoints (WhatsApp, payment gateway), delayed jobs (reminders 24 h and 2 h before an appointment), secret storage and hosting for the landing page and the dashboard. The team is small and SRE-minded: we want managed services, infrastructure as config, per-environment isolation and low idle cost. The landing page already runs on Firebase Hosting + Firestore (`rdvia-b824f`, Firestore in `europe-west1`).
+Rdvia needs authentication for business owners and staff, a multi-tenant database, webhook endpoints (WhatsApp, payment gateway), delayed jobs (reminders 24 h and 2 h before an appointment), secret storage and hosting for the landing page and the dashboard. The team is small and SRE-minded: we want managed services, infrastructure as config, per-environment isolation and low idle cost. The landing page already runs on Firebase Hosting + Firestore (`rdvia-b824f`, Firestore in `eur3`).
 
 ## Decision drivers
 
@@ -54,7 +54,7 @@ Chosen option: **Firebase + Google Cloud serverless**, already in use and coveri
 
 ### Risks to resolve before real client data
 
-- **Data protection (Organic Law 2004-63, INPDP).** The law regulates processing of personal data and restricts transferring it outside Tunisia; such transfers generally need authorisation from the INPDP. Firestore in `europe-west1` and an LLM API hosted outside Tunisia are both transfers. **This needs confirmation by a lawyer or the INPDP before onboarding real clients**, along with any required declaration of processing. Design measures regardless of the answer: data minimisation (no medical details, only a reason category), consent records, per-client export and deletion, retention limits, and an audit log.
+- **Data protection (Organic Law 2004-63, INPDP).** The law regulates processing of personal data and restricts transferring it outside Tunisia; such transfers generally need authorisation from the INPDP. Firestore in the EU and an LLM API hosted outside Tunisia are both transfers. **This needs confirmation by a lawyer or the INPDP before onboarding real clients**, along with any required declaration of processing. Design measures regardless of the answer: data minimisation (no medical details, only a reason category), consent records, per-client export and deletion, retention limits, and an audit log.
 - **Cloud Functions runtime and packaging** with pnpm workspaces (see ADR-0002). Decided in ADR-0005.
 
 ### Confirmation

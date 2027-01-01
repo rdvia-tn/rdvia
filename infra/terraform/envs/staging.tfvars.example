@@ -5,13 +5,14 @@ firestore_location = "eur3" # as gcloud shows it for (default); permanent
 alert_emails       = ["<you@example.com>"]
 
 # The real waitlist is in this database until production has its own project (ADR-0025): keep point-in-time recovery on.
-# No weekly backups.
+# 56 days is the most the privacy register allows for a backup (docs/privacy/processing-register.md).
 enable_pitr                  = true
 daily_backup_retention_days  = 7
-weekly_backup_retention_days = 0
+weekly_backup_retention_days = 56
 
 # Budget emails at 50%, 90% and forecast 100%. It only warns, it never stops spending. The amount is in the billing
-# account's own currency. bootstrap/envs/staging.tfvars needs the same billing_account_id.
+# account's own currency. bootstrap/envs/staging.tfvars needs the same billing_account_id. If you don't administer the
+# billing account, delete the line in both files: there is then no budget.
 billing_account_id = "<XXXXXX-XXXXXX-XXXXXX>"
 monthly_budget     = 20
 
