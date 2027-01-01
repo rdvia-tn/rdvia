@@ -1,8 +1,9 @@
 # Build the voice worker image (services/voice) and push it to Artifact Registry, from main only. Does nothing until
 # configured: repository variables VOICE_IMAGE (e.g. europe-west1-docker.pkg.dev/<project>/rdvia/voice) and
 # GCP_WIF_PROVIDER and, in the `staging` environment, the variables GCP_WIF_PROVIDER and GCP_VOICE_PUSHER_SA (service
-# account with Artifact Registry Writer on the repository, both from infra/terraform/bootstrap). Authentication is workload identity federation (ADR-0014): no key. Pushing does not deploy: the VM
-# pulls a tag by hand (docs/voice-deploy.md).
+# account with Artifact Registry Writer on the repository, both from infra/terraform/bootstrap). Authentication is
+# workload identity federation (ADR-0014): no key. Pushing does not deploy: the VM pulls a tag by hand
+# (docs/voice-deploy.md).
 name: Voice worker image
 
 on:

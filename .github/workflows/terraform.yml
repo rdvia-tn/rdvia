@@ -1,8 +1,8 @@
 # Plan, and on request apply, infra/terraform for one environment (ADR-0013). Manual only, from main only. Configure
 # first (docs/runbooks/staging-setup.md):
-# - in each GitHub environment (`staging`, `production`): variables GCP_WIF_PROVIDER, TF_STATE_BUCKET, GCP_PROJECT_ID and
-#   GCP_TERRAFORM_SA (service account email) and the secret TFVARS (the content of envs/<env>.tfvars, which holds email
-#   addresses);
+# - in each GitHub environment (`staging`, `production`): variables GCP_WIF_PROVIDER, TF_STATE_BUCKET, GCP_PROJECT_ID
+#   and GCP_TERRAFORM_SA (service account email) and the secret TFVARS (the content of envs/<env>.tfvars, which holds
+#   email addresses);
 # - GCP_WIF_PROVIDER and TF_STATE_BUCKET also as repository variables: a job-level `if` only sees those.
 # It never applies infra/terraform/bootstrap: that one grants roles, so the project owner applies it by hand (ADR-0025).
 # Give `production` required reviewers so nothing applies there without a second look.

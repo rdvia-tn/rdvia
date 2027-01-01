@@ -4,8 +4,8 @@
 # "Operators (billing)"):
 # - repository variable GCP_WIF_PROVIDER (a job-level `if` only sees repository variables);
 # - in each GitHub environment (`staging`, `production`): variables GCP_WIF_PROVIDER and GCP_PROJECT_ID (shared with
-#   terraform.yml) and GCP_OPERATOR_ADMIN_SA (a service account of that project with Firebase Authentication Admin and Cloud Datastore
-#   User, and nothing else).
+#   terraform.yml) and GCP_OPERATOR_ADMIN_SA (a service account of that project with Firebase Authentication Admin and
+#   Cloud Datastore User, and nothing else).
 # Give `production` required reviewers: an operator can approve accounts and record payments for every business.
 # Without "confirm", grant and revoke only show the account they would change, as the command does without --yes.
 name: Platform admin
