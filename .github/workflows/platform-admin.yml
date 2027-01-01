@@ -2,10 +2,10 @@
 # anyone's machine. Runs infra/scripts/platform-admin.mjs, the same command as the runbook
 # (docs/runbooks/billing-payments.md, section 5). Manual only, from main only. Configure first (infra/README.md →
 # "Operators (billing)"):
-# - repository variable GCP_WIF_PROVIDER (shared with deploy.yml and terraform.yml);
-# - in each GitHub environment (`staging`, `production`): variables GCP_PROJECT_ID (shared with terraform.yml) and
-#   GCP_OPERATOR_ADMIN_SA (a service account of that project with Firebase Authentication Admin and Cloud Datastore
-#   User, and nothing else).
+# - repository variable GCP_WIF_PROVIDER (a job-level `if` only sees repository variables);
+# - in each GitHub environment (`staging`, `production`): variables GCP_WIF_PROVIDER and GCP_PROJECT_ID (shared with
+#   terraform.yml) and GCP_OPERATOR_ADMIN_SA (a service account of that project with Firebase Authentication Admin and
+#   Cloud Datastore User, and nothing else).
 # Give `production` required reviewers: an operator can approve accounts and record payments for every business.
 # Without "confirm", grant and revoke only show the account they would change, as the command does without --yes.
 name: Platform admin
@@ -50,6 +50,8 @@ jobs:
     env:
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       OPERATOR_SA: ${{ vars.GCP_OPERATOR_ADMIN_SA }}
+      TARGET: ${{ inputs.target }}
+      STAGING_PROJECT_ID: ${{ vars.FUNCTIONS_STAGING_PROJECT_ID }}
       ACTION: ${{ inputs.action }}
       CONFIRM: ${{ inputs.confirm }}
     steps:
@@ -61,6 +63,12 @@ jobs:
           EMAIL=$(jq -r '.inputs.email // ""' "$GITHUB_EVENT_PATH")
           if [ -n "$EMAIL" ]; then echo "::add-mask::$EMAIL"; fi
           test -n "$PROJECT_ID" || { echo "::error::Missing the GCP_PROJECT_ID variable in this environment"; exit 1; }
+          # A wrong value here would change operators in the other project.
+          if [ "$TARGET" = staging ] && [ -n "$STAGING_PROJECT_ID" ] && [ "$PROJECT_ID" != "$STAGING_PROJECT_ID" ]; then
+            echo "::error::GCP_PROJECT_ID of the staging environment ($PROJECT_ID) is not the staging project ($STAGING_PROJECT_ID)"
+            exit 1
+          fi
+          echo "::notice::Target $TARGET acts on the project $PROJECT_ID"
           test -n "$OPERATOR_SA" || { echo "::error::Missing the GCP_OPERATOR_ADMIN_SA variable in this environment"; exit 1; }
           case "$OPERATOR_SA" in
             *"@$PROJECT_ID.iam.gserviceaccount.com") ;;
@@ -78,9 +86,12 @@ jobs:
           esac
           # Validated above: no whitespace or newline, so it cannot add another variable.
           if [ -n "$EMAIL" ]; then echo "EMAIL=$EMAIL" >> "$GITHUB_ENV"; fi
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm version: "packageManager" in package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -88,7 +99,7 @@ jobs:
       # Short-lived credentials through workload identity federation (ADR-0014). The Admin SDK reads the
       # external_account file the action writes through GOOGLE_APPLICATION_CREDENTIALS.
       # https://github.com/google-github-actions/auth
-      - uses: google-github-actions/auth@v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_OPERATOR_ADMIN_SA }}
@@ -102,8 +113,11 @@ jobs:
           node infra/scripts/platform-admin.mjs "${args[@]}" > out.txt 2>&1
           code=$?
           set -e
-          cat out.txt
-          { echo "### platform-admin $ACTION on \`$PROJECT_ID\`"; echo '```'; cat out.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Logs and summaries are public with the repository: print only the start of each address. For the full list,
+          # run the command from a machine (docs/runbooks/billing-payments.md, section 5).
+          node infra/scripts/redact-emails.mjs < out.txt > public.txt
+          cat public.txt
+          { echo "### platform-admin $ACTION on \`$PROJECT_ID\`"; echo '```'; cat public.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           # 2 without confirm: a dry run that showed the account, as asked.
           if [ "$code" = 2 ] && [ "$CONFIRM" != "true" ]; then
             echo "::notice::Nothing was changed. Run again with \"confirm\" checked to $ACTION."

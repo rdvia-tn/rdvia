@@ -1,0 +1,4 @@
+# Copy to envs/staging.backend.hcl (untracked). Created once by hand
+# (docs/runbooks/staging-setup.md, step 4). Not the same bucket as `state_bucket`.
+bucket = "rdvia-b824f-tfstate-bootstrap"
+prefix = "rdvia/staging-bootstrap"

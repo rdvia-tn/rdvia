@@ -1,7 +1,7 @@
 # Monthly budget for this project. A budget only notifies; it never caps spend
 # (https://cloud.google.com/billing/docs/how-to/budgets).
 resource "google_billing_budget" "monthly" {
-  count           = var.billing_account_id == "" ? 0 : 1
+  count           = nonsensitive(var.billing_account_id == "") ? 0 : 1
   billing_account = var.billing_account_id
   display_name    = "${local.name} monthly"
 

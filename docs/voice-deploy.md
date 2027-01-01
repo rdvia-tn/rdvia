@@ -46,14 +46,14 @@ Recordings are personal data. Before turning them on for real clients, confirm w
 
 ## 4. Worker image
 
-- **Registry.** Create an Artifact Registry repository:
+- **Registry.** `infra/terraform/bootstrap` creates the repository on staging. It deletes images older than 30 days, except the 10 newest: if the VM runs an older one, deploy a recent tag before you recreate the VM. In a project without bootstrap, create it by hand:
   ```bash
   gcloud artifacts repositories create rdvia --repository-format=docker --location=europe-west1 --project <project>
   ```
 - **Build and push.** Use either:
   - the `Voice worker image` workflow (`.github/workflows/voice-image.yml`). It needs:
-    - repository variables `VOICE_IMAGE`, e.g. `europe-west1-docker.pkg.dev/<project>/rdvia/voice`, and `GCP_WIF_PROVIDER` (the workload identity provider of `infra/README.md` → Deploy pipeline);
-    - in the `staging` environment, variable `GCP_VOICE_PUSHER_SA`: a service account with **Artifact Registry Writer** on the repository and `roles/iam.workloadIdentityUser` for this repository's principal. No key (ADR-0014): the job logs in with a short-lived access token ([Artifact Registry: access token](https://cloud.google.com/artifact-registry/docs/docker/authentication#token)).
+    - repository variables `VOICE_IMAGE`, e.g. `europe-west1-docker.pkg.dev/<project>/rdvia/voice`, and `GCP_WIF_PROVIDER` (already set, `docs/runbooks/staging-setup.md` section 5);
+    - in the `staging` environment, variables `GCP_WIF_PROVIDER` and `GCP_VOICE_PUSHER_SA`: `infra/terraform/bootstrap` creates the account, with **Artifact Registry Writer** on the repository only, and the repository itself. No key (ADR-0014): the job logs in with a short-lived access token ([Artifact Registry: access token](https://cloud.google.com/artifact-registry/docs/docker/authentication#token)).
 
     Changing GitHub settings is the owner's call.
 

@@ -139,7 +139,7 @@ issues:
       - "`README.md` Prerequisites"
 
   - id: staging-project
-    title: "Create staging Firebase project + terraform apply"
+    title: "Create staging Firebase project + terraform apply" # rdvia-b824f becomes staging (ADR-0025)
     area: infra
     priority: P0
     type: chore
@@ -147,20 +147,16 @@ issues:
     size: M
     goal: Have a staging environment that mirrors prod, so every feature can be tested end to end before real businesses use it.
     doneWhen:
-      - The staging project exists on Blaze with a budget alert.
+      - "`rdvia-b824f` is staging, on Blaze with a budget alert."
       - "`terraform apply` for staging succeeded and the monitoring dashboard shows data."
       - "`.firebaserc` has a `staging` alias and a dashboard Hosting site."
     checklist:
-      - Ask before creating the project and enabling billing (costs money)
-      - Create the staging project on the Blaze plan, add a budget alert
-      - Enable Cloud Tasks, Cloud Scheduler, Secret Manager and App Check (reCAPTCHA Enterprise site key)
-      - Create the dashboard Hosting site
-      - Create the Terraform state bucket
-      - "Fill `infra/terraform/envs/staging` from the `.example` and run `terraform apply`"
-      - Add the `staging` alias and hosting targets to `.firebaserc`
+      - "Check what `rdvia-b824f` already has (section 3 of the runbook)"
+      - "Apply `infra/terraform/bootstrap`: APIs, service accounts, state bucket (section 4)"
+      - "Fill `infra/terraform/envs/staging` from the `.example` and run `terraform apply` (section 7)"
     refs:
-      - "`docs/status.md` §6 step 1, §7 Firebase/GCP"
-      - "`infra/terraform`, ADR-0013"
+      - "`docs/runbooks/staging-setup.md`"
+      - "`infra/terraform`, ADR-0013, ADR-0025"
 
   - id: wif-first-deploy
     title: "WIF + GitHub variables → first deploy to staging"
@@ -175,14 +171,14 @@ issues:
       - "Smoke tests pass: `pnpm --filter @rdvia/infra smoke -- --project <staging>`."
       - A `production` environment with required reviewers gates the prod job.
     checklist:
-      - Create the WIF pool, provider and deploy service accounts
-      - "Repository variables: `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `HOSTING_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`"
-      - "Repository secrets: `TFVARS`, `EXPO_TOKEN` (values never in issues)"
+      - "WIF pool, provider and service accounts: bootstrap, section 4 of the runbook"
+      - "GitHub variables, per environment and repository: the tables of `docs/runbooks/staging-setup.md` section 5 (also says which to leave unset)"
+      - "`TFVARS` secret in the `staging` environment (value never in issues)"
       - "`production` environment with required reviewers"
       - Trigger the first staging deploy and run the smoke tests
     refs:
       - "`docs/status.md` §1 (biggest blocker), §7 GitHub settings"
-      - "`.github/workflows/deploy.yml`, ADR-0014"
+      - "`docs/runbooks/staging-setup.md`, `.github/workflows/deploy.yml`, ADR-0014, ADR-0025"
 
   - id: runtime-secrets
     title: "Load runtime secrets into Secret Manager (staging)"
@@ -223,7 +219,7 @@ issues:
       - The leftover `github-pages` environment is gone.
     checklist:
       - "Skip the preview job when `github.actor == 'dependabot[bot]'` (`.github/workflows/firebase-hosting-pr.yml:21`)"
-      - Move `firebase-hosting-merge.yml` to WIF (ADR-0014 follow-up)
+      - "Move the previews (`firebase-hosting-pr.yml`) to WIF, which action-hosting-deploy supports since v0.12.0. Needs its own trust rule: the provider accepts `main` only (ADR-0014 follow-up, ADR-0025)"
       - Delete the service-account JSON key in GCP, then the `FIREBASE_SERVICE_ACCOUNT` secret
       - Remove the `github-pages` environment (repo settings)
     refs:

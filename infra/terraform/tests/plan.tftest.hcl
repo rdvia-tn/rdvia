@@ -27,7 +27,7 @@ override_resource {
   target = google_firestore_database.default
   values = {
     name        = "(default)"
-    location_id = "eur3"
+    location_id = "europe-west1"
     type        = "FIRESTORE_NATIVE"
   }
 }
@@ -35,7 +35,7 @@ override_resource {
 variables {
   environment        = "prod"
   project_id         = "demo-project"
-  firestore_location = "eur3"
+  firestore_location = "europe-west1"
   alert_emails       = ["oncall@example.com"]
 }
 
@@ -73,6 +73,10 @@ run "production_defaults" {
   assert {
     condition     = length(google_monitoring_notification_channel.email) == 1
     error_message = "One email channel per address."
+  }
+  assert {
+    condition     = google_monitoring_notification_channel.email[0].display_name == "rdvia-prod alerts 1"
+    error_message = "Plan output is public: a channel's name must not carry the address."
   }
   assert {
     condition     = google_monitoring_slo.webhook_latency.goal == 0.95 && google_monitoring_slo.webhook_latency.request_based_sli[0].distribution_cut[0].range[0].max == 2000
@@ -177,7 +181,12 @@ run "staging_options" {
     voice_worker_host            = "voice.example.com"
     billing_account_id           = "000000-000000-000000"
     monthly_budget               = 20
-    alert_emails                 = []
+    alert_emails                 = ["oncall@example.com", "second@example.com", "oncall@example.com"]
+  }
+
+  assert {
+    condition     = length(google_monitoring_notification_channel.email) == 2 && issensitive(var.alert_emails) && issensitive(var.billing_account_id)
+    error_message = "One channel per distinct address, and the addresses stay hidden in the plan."
   }
 
   assert {

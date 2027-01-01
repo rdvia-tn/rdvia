@@ -1,7 +1,7 @@
 {
   "projects": {
     "default": "rdvia-b824f",
-    "prod": "rdvia-b824f",
+    "staging": "rdvia-b824f",
     "demo": "demo-rdvia"
   },
   "targets": {

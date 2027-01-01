@@ -26,9 +26,10 @@ jobs:
       checks: write
       pull-requests: write # preview URL comment
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # pnpm version: "packageManager" in package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -52,8 +53,17 @@ jobs:
             exit 1
           }
           pnpm turbo run build --filter=@rdvia/dashboard
-      - name: Put the app in the site at /app/
-        run: node infra/scripts/assemble-site.mjs
+      - name: Put the app in the site at /app/, point the landing page at this project
+        # apps/landing holds one project's web config. Once that is production's, a preview left as committed would send
+        # test sign-ups to the real waitlist. It changes nothing while the two are the same project.
+        env:
+          PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
+        run: |
+          node infra/scripts/assemble-site.mjs
+          node infra/scripts/landing-config.mjs
       - name: Stamp asset versions (cache busting)
         run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       # A closed PR's preview channel stays until it expires (7 days) and still counts against the site's channel
@@ -81,7 +91,7 @@ jobs:
               firebase hosting:channel:delete "$id" --force
             fi
           done < "$RUNNER_TEMP/channels"
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

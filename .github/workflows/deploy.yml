@@ -2,13 +2,15 @@
 # (ADR-0013). Each run deploys, to one project: Cloud Functions, Firestore rules and indexes, Storage rules (when
 # DEPLOY_STORAGE_RULES is "true") and the Hosting site (when HOSTING_SITE is set): the landing page at / and the owner
 # app at /app/, one address (ADR-0018). Does nothing until configured:
-# - staging: repository variable FUNCTIONS_STAGING_PROJECT_ID;
+# - staging: repository variable FUNCTIONS_STAGING_PROJECT_ID. Staging is rdvia-b824f, which also serves the public
+#   landing page until production has its own project (ADR-0025). With GCP_WIF_PROVIDER it stops
+#   firebase-hosting-merge.yml;
 # - production: repository variable FUNCTIONS_PROD_PROJECT_ID (Actions → Deploy → Run workflow → production).
-# Authentication is workload identity federation (ADR-0014): no service-account key. Repository variable
-# GCP_WIF_PROVIDER (shared with terraform.yml); each GitHub environment (`staging`, `production`) holds the variable
-# GCP_DEPLOY_SA (deploy service account email) and the variables HOSTING_SITE, DEPLOY_STORAGE_RULES and VITE_*
-# (app build config, public). Give `production` required reviewers. Setup and IAM roles: infra/README.md →
-# "Deploy pipeline".
+# Authentication is workload identity federation (ADR-0014): no service-account key, and Google only accepts runs from
+# main (ADR-0025). Each GitHub environment (`staging`, `production`) holds the variables GCP_WIF_PROVIDER, GCP_DEPLOY_SA
+# (deploy service account email), HOSTING_SITE, DEPLOY_STORAGE_RULES and VITE_* (app build config, public). A job-level
+# `if` only sees repository variables, so GCP_WIF_PROVIDER also exists there. Give `production` required reviewers.
+# Setup: docs/runbooks/staging-setup.md.
 name: Deploy
 
 on:
@@ -32,15 +34,14 @@ concurrency:
 
 jobs:
   ci:
-    if: vars.GCP_WIF_PROVIDER != '' && ((github.event.inputs.target || 'staging') == 'staging' && vars.FUNCTIONS_STAGING_PROJECT_ID != '' || github.event.inputs.target == 'production' && vars.FUNCTIONS_PROD_PROJECT_ID != '')
+    if: github.ref == 'refs/heads/main' && vars.GCP_WIF_PROVIDER != '' && ((github.event.inputs.target || 'staging') == 'staging' && vars.FUNCTIONS_STAGING_PROJECT_ID != '' || github.event.inputs.target == 'production' && vars.FUNCTIONS_PROD_PROJECT_ID != '')
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
 
   deploy:
     needs: ci
-    # Production only from main.
-    if: github.event.inputs.target != 'production' || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: ${{ github.event.inputs.target || 'staging' }}
@@ -49,9 +50,12 @@ jobs:
       HOSTING_SITE: ${{ vars.HOSTING_SITE }}
       DEPLOY_STORAGE_RULES: ${{ vars.DEPLOY_STORAGE_RULES }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpm version: "packageManager" in package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -64,6 +68,31 @@ jobs:
             echo "::error::Missing services/functions/.env.$PROJECT_ID (see services/functions/.env.example)"
             exit 1
           }
+      - name: Check that the variables belong to this project
+        # A variable missing from the GitHub environment silently takes the repository's value, which is staging's.
+        # Stop before one project's site is built with the settings of another.
+        env:
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+        run: |
+          if [ -z "$HOSTING_SITE" ]; then
+            echo "::warning::HOSTING_SITE is not set in this environment: the landing page and the app are not deployed"
+            exit 0
+          fi
+          fail() { echo "::error::$1. Set it in this GitHub environment (docs/runbooks/staging-setup.md)"; exit 1; }
+          test -n "$VITE_FIREBASE_API_KEY" || fail "VITE_FIREBASE_API_KEY is missing"
+          test "$VITE_FIREBASE_PROJECT_ID" = "$PROJECT_ID" ||
+            fail "VITE_FIREBASE_PROJECT_ID ($VITE_FIREBASE_PROJECT_ID) must be $PROJECT_ID"
+          test "$VITE_FIREBASE_AUTH_DOMAIN" = "$PROJECT_ID.firebaseapp.com" ||
+            fail "VITE_FIREBASE_AUTH_DOMAIN ($VITE_FIREBASE_AUTH_DOMAIN) must be $PROJECT_ID.firebaseapp.com"
+          # Both carry the project number: 1:<number>:web:<id> and projects/<number>/locations/...
+          app_number=$(cut -d: -f2 <<< "$VITE_FIREBASE_APP_ID")
+          wif_number=$(cut -d/ -f2 <<< "$GCP_WIF_PROVIDER")
+          test -n "$app_number" && test "$app_number" = "$wif_number" ||
+            fail "VITE_FIREBASE_APP_ID (project number $app_number) and GCP_WIF_PROVIDER ($wif_number) must be of the same project"
       - name: Build the functions and the packages they bundle
         run: pnpm turbo run build --filter=@rdvia/functions...
       - name: Build the app
@@ -76,17 +105,20 @@ jobs:
           VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
           VITE_USE_EMULATORS: "false"
           VITE_APPCHECK_DEBUG: "false"
-        run: |
-          test "$VITE_FIREBASE_PROJECT_ID" = "$PROJECT_ID" || {
-            echo "::error::VITE_FIREBASE_PROJECT_ID ($VITE_FIREBASE_PROJECT_ID) must be $PROJECT_ID in this environment"
-            exit 1
-          }
-          pnpm turbo run build --filter=@rdvia/dashboard
-      - name: Put the app in the site at /app/, stamp the landing page's asset versions
+        run: pnpm turbo run build --filter=@rdvia/dashboard
+      - name: Put the app in the site at /app/, point the landing page at this project, stamp its asset versions
         if: env.HOSTING_SITE != ''
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
         run: |
           node infra/scripts/assemble-site.mjs
-          sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
+          node infra/scripts/landing-config.mjs
+          # Browsers keep these files for a year. They depend on the variables as well as the commit, so a new run of the
+          # same commit needs a new stamp.
+          stamp="${GITHUB_SHA::7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sed -i "s/__VERSION__/$stamp/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       - name: Check the deploy identity
         env:
           GCP_DEPLOY_SA: ${{ vars.GCP_DEPLOY_SA }}
@@ -99,7 +131,7 @@ jobs:
       # Short-lived credentials through workload identity federation; the action writes an external_account
       # credentials file (git-ignored: gha-creds-*.json) and exports GOOGLE_APPLICATION_CREDENTIALS, which the Firebase
       # CLI reads. https://github.com/google-github-actions/auth
-      - uses: google-github-actions/auth@v3
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
@@ -117,6 +149,7 @@ jobs:
           firebase deploy --only "$only" --project "$PROJECT_ID" --non-interactive
           echo "Deployed \`$only\` to \`$PROJECT_ID\` at ${GITHUB_SHA::7}." >> "$GITHUB_STEP_SUMMARY"
       - name: Smoke tests
+        shell: bash # adds pipefail: without it, `smoke.mjs | tee` reports tee's status and a failed check passes
         run: |
           args=(--project "$PROJECT_ID")
           if [ -n "$HOSTING_SITE" ]; then args+=(--dashboard "https://$HOSTING_SITE.web.app/app/"); fi

@@ -44,7 +44,7 @@ updates:
       actions:
         patterns: ["*"]
 
-  - package-ecosystem: terraform # infra/terraform provider pin and lock file
-    directory: /infra/terraform
+  - package-ecosystem: terraform # provider pins and lock files; both modules keep the same versions
+    directories: [/infra/terraform, /infra/terraform/bootstrap]
     schedule:
       interval: monthly

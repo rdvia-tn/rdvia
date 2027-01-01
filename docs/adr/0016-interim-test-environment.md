@@ -7,6 +7,8 @@ decision-makers: [Rdvia tech lead]
 # Interim test environment on the production project
 
 > Amended by [ADR-0018](0018-one-address.md): the dashboard is served at `/app/` of the landing page's site, and the `rdvia-dashboard` site only redirects there.
+>
+> Amended by [ADR-0025](0025-staging-and-keyless-bootstrap.md): `rdvia-b824f` becomes staging itself, and production will be a new project. Where this page says "until staging exists", read "until the [runbook](../runbooks/staging-setup.md) has been followed". "End of the interim" below no longer applies: never set `FUNCTIONS_PROD_PROJECT_ID` to `rdvia-b824f`.
 
 ## Context and problem statement
 

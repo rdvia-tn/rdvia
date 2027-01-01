@@ -1,8 +1,9 @@
-# Build the voice worker image (services/voice) and push it to Artifact Registry. Does nothing until configured:
-# repository variables VOICE_IMAGE (e.g. europe-west1-docker.pkg.dev/<project>/rdvia/voice) and GCP_WIF_PROVIDER and,
-# in the `staging` environment, the variable GCP_VOICE_PUSHER_SA (service account with Artifact Registry Writer on the
-# repository). Authentication is workload identity federation (ADR-0014): no key. Pushing does not deploy: the VM
-# pulls a tag by hand (docs/voice-deploy.md).
+# Build the voice worker image (services/voice) and push it to Artifact Registry, from main only. Does nothing until
+# configured: repository variables VOICE_IMAGE (e.g. europe-west1-docker.pkg.dev/<project>/rdvia/voice) and
+# GCP_WIF_PROVIDER and, in the `staging` environment, the variables GCP_WIF_PROVIDER and GCP_VOICE_PUSHER_SA (service
+# account with Artifact Registry Writer on the repository, both from infra/terraform/bootstrap). Authentication is
+# workload identity federation (ADR-0014): no key. Pushing does not deploy: the VM pulls a tag by hand
+# (docs/voice-deploy.md).
 name: Voice worker image
 
 on:
@@ -21,7 +22,7 @@ concurrency:
 
 jobs:
   ci:
-    if: vars.VOICE_IMAGE != '' && vars.GCP_WIF_PROVIDER != ''
+    if: github.ref == 'refs/heads/main' && vars.VOICE_IMAGE != '' && vars.GCP_WIF_PROVIDER != ''
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -32,9 +33,11 @@ jobs:
     timeout-minutes: 30
     environment: staging
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: auth
-        uses: google-github-actions/auth@v3 # https://github.com/google-github-actions/auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_VOICE_PUSHER_SA }}

@@ -1,8 +1,9 @@
 # On push to main: CI, then deploy live to FIREBASE_PROJECT_ID: Firestore rules and the Hosting site, which serves the
 # landing page at / and the owner app at /app/ (one address, ADR-0018), plus the redirect of the old dashboard address.
-# Only while production has no platform pipeline (FUNCTIONS_PROD_PROJECT_ID unset, ADR-0016); after that, deploy.yml
-# ships the rules and the site with the functions, staging first, so production rules and the app never run ahead of
-# production functions.
+# Only until deploy.yml deploys this project (ADR-0025), that is until FUNCTIONS_STAGING_PROJECT_ID names it and
+# GCP_WIF_PROVIDER is set: from then on deploy.yml ships the rules and the site with the functions, so they never run
+# ahead of them. The redirect of the old address then stays as last deployed. Also off once FUNCTIONS_PROD_PROJECT_ID
+# is set.
 name: Deploy to Firebase (live)
 
 on:
@@ -19,21 +20,24 @@ concurrency:
 
 jobs:
   ci:
+    # Skipped on main once deploy.yml runs it for the same project, which also skips `deploy` below.
+    if: github.ref != 'refs/heads/main' || vars.FUNCTIONS_STAGING_PROJECT_ID == '' || vars.GCP_WIF_PROVIDER == '' || (vars.FIREBASE_PROJECT_ID != '' && vars.FUNCTIONS_STAGING_PROJECT_ID != vars.FIREBASE_PROJECT_ID)
     uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: ci
     # Live deploys only from main (a manual run can pick any ref); skipped until the project variable is set, and
-    # once deploy.yml owns production.
-    if: github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT_ID != '' && vars.FUNCTIONS_PROD_PROJECT_ID == ''
+    # once deploy.yml deploys the same project: two deploys at once would race.
+    if: github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT_ID != '' && (vars.FUNCTIONS_STAGING_PROJECT_ID != vars.FIREBASE_PROJECT_ID || vars.GCP_WIF_PROVIDER == '') && vars.FUNCTIONS_PROD_PROJECT_ID == ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
       checks: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # pnpm version: "packageManager" in package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -67,7 +71,7 @@ jobs:
         run: node infra/scripts/assemble-site.mjs
       - name: Stamp asset versions (cache busting)
         run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -76,7 +80,7 @@ jobs:
           target: landing
           firebaseToolsVersion: 15.38.1
       # The old dashboard address (rdvia-dashboard.web.app) only redirects to /app/ of the site above.
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

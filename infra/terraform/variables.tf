@@ -19,13 +19,14 @@ variable "region" {
 }
 
 variable "firestore_location" {
-  description = "Location of the existing (default) Firestore database, exactly as the console shows it (e.g. eur3 or europe-west1). It cannot change: a different value is ignored, never applied."
+  description = "Location of the existing (default) Firestore database, exactly as the console shows it (europe-west1, as in firebase.json and ADR-0003). It cannot change: a different value is ignored, never applied."
   type        = string
 }
 
 variable "alert_emails" {
   description = "Addresses that receive alerts and budget notices. Keep them in the untracked tfvars file, not in the repo."
   type        = list(string)
+  sensitive   = true
   default     = []
 }
 
@@ -109,6 +110,7 @@ variable "voice_worker_host" {
 variable "billing_account_id" {
   description = "Billing account id (XXXXXX-XXXXXX-XXXXXX) for the monthly budget. Empty skips the budget. Needs Billing Account Costs Manager on that account."
   type        = string
+  sensitive   = true
   default     = ""
 }
 

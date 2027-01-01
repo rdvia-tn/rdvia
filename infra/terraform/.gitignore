@@ -2,6 +2,7 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
 crash.log
-envs/*.tfvars
-envs/*.backend.hcl
+**/envs/*.tfvars
+**/envs/*.backend.hcl

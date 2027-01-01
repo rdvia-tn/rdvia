@@ -1,13 +1,15 @@
+# Plan and apply logs are public with the repository: the addresses are sensitive, so they must not become resource
+# keys or display names (ADR-0025).
 resource "google_monitoring_notification_channel" "email" {
-  for_each     = toset(var.alert_emails)
-  display_name = "${local.name} alerts: ${each.value}"
+  count        = nonsensitive(length(local.alert_emails))
+  display_name = "${local.name} alerts ${count.index + 1}"
   type         = "email"
-  labels       = { email_address = each.value }
+  labels       = { email_address = local.alert_emails[count.index] }
   user_labels  = local.labels
 }
 
 locals {
-  runbook = "https://github.com/mohamedalibenchiekh/rdvia/blob/main/docs/runbooks/alerts.md"
+  runbook = "https://github.com/rdvia-tn/rdvia/blob/main/docs/runbooks/alerts.md"
 
   # Threshold alerts on log-based counters: fire when the sum over `window` is above `above`.
   counter_alerts = {
