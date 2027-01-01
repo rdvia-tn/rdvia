@@ -37,7 +37,7 @@ pnpm --filter @rdvia/infra exec firebase login
 Environments with required reviewers and branch protection need a public repository or a paid plan ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)).
 
 1. **Merge the PR that added this page first.** It keeps email addresses and the billing account out of the logs.
-2. **Scan the whole history for secrets**, from a full clone, for example with [gitleaks](https://github.com/gitleaks/gitleaks). The only expected hit is the Firebase web API key in `apps/landing/firebase-config.js`, which is [public by design](https://firebase.google.com/docs/projects/api-keys). Revoke anything else before you continue: deleting the commit is not enough.
+2. **Scan the whole history for secrets**, from a full clone, for example with [gitleaks](https://github.com/gitleaks/gitleaks). Expect three hits, all public by design: the [Firebase web API key](https://firebase.google.com/docs/projects/api-keys) twice (`firebase-config.js`, `apps/dashboard/.env.production`) and the reCAPTCHA site key of App Check. Revoke anything else before you continue: deleting the commit is not enough.
 
    ```bash
    gitleaks git .
@@ -78,7 +78,9 @@ These commands only read. Fix what is missing before you go on.
    gcloud billing projects describe rdvia-b824f
    ```
 
-2. **Database location.** Write down `locationId` for step 7:
+   "Quota exceeded" (429) comes from a limit that all `gcloud` users share: try again later, or look at **Blaze** at the bottom left of the Firebase console.
+
+2. **Database location.** It should be `eur3`, as in `infra/terraform/envs/staging.tfvars.example`. Delete protection is off until step 7:
 
    ```bash
    gcloud firestore databases describe --project=rdvia-b824f --format="value(locationId,type,deleteProtectionState)"
@@ -100,6 +102,12 @@ These commands only read. Fix what is missing before you go on.
 
    ```bash
    gcloud iam service-accounts list --project=rdvia-b824f --format="value(email)" | while read -r sa; do echo "== $sa"; gcloud iam service-accounts get-iam-policy "$sa" --project=rdvia-b824f --flatten="bindings[].members" --format="value(bindings.role,bindings.members)" < /dev/null; done
+   ```
+
+   `github-deploy` was made by hand, before bootstrap. Bootstrap leaves it alone and creates `github-firebase-deploy` next to it. If this lists a key, it is most likely the one in `FIREBASE_SERVICE_ACCOUNT` (step 8.5):
+
+   ```bash
+   gcloud iam service-accounts keys list --iam-account=github-deploy@rdvia-b824f.iam.gserviceaccount.com --managed-by=user --project=rdvia-b824f
    ```
 
    Write down every `principal://…` and `principalSet://…` member with its account and role. Step 4 changes the provider's mapping: some of them stop working, others (`/*`, `attribute.repository_id`, `subject`) would still let other workflows on `main` in. Step 4.5 removes them all.
@@ -264,7 +272,7 @@ pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rd
 
 After the backend deploy, because the uptime check would report `/health` as down before it.
 
-1. Fill in the two files: `firestore_location` from step 3.2, `alert_emails` and `billing_account_id`. The last two are personal: never commit them.
+1. Fill in the two files: `alert_emails` and `billing_account_id` (and `firestore_location`, if step 3.2 did not say `eur3`). The first two are personal: never commit them.
 
    ```bash
    cd infra/terraform
@@ -328,14 +336,14 @@ After the backend deploy, because the uptime check would report `/health` as dow
    - make yourself an operator (**Actions → Platform admin**, target `staging`), approve the account, create a business and book an appointment.
 
 4. At the next merge, check that **Deploy** ran and that the `deploy` job of **Deploy to Firebase (live)** was skipped.
-5. **Reduce the old deploy key.** Every branch can use the JSON key of the previews (`FIREBASE_SERVICE_ACCOUNT`), and it can still change the rules that protect the waitlist. `deploy.yml` deploys the rules now. Find the key's account: this must list it next to `github-deploy`, which keeps the role:
+5. **Reduce the old deploy key.** Every branch can use the JSON key of the previews (`FIREBASE_SERVICE_ACCOUNT`), and it can still change the rules that protect the waitlist. `deploy.yml` deploys the rules now. List the accounts that can: `github-firebase-deploy` (new) keeps the role, the key's account loses it. That should be `github-deploy`, if step 3.4 showed a key on it:
 
    ```bash
    gcloud projects get-iam-policy rdvia-b824f --flatten="bindings[].members" --filter="bindings.role=roles/firebaserules.admin" --format="value(bindings.members)"
    ```
 
    ```bash
-   gcloud projects remove-iam-policy-binding rdvia-b824f --role=roles/firebaserules.admin --member="<the key's account>"
+   gcloud projects remove-iam-policy-binding rdvia-b824f --role=roles/firebaserules.admin --member=serviceAccount:github-deploy@rdvia-b824f.iam.gserviceaccount.com
    ```
 
    Previews only publish the site, so they keep working. If the account isn't listed, look for a broader role (`roles/editor`, `roles/firebase.admin`) and replace it with the roles of [infra/README.md](../../infra/README.md#deploy-cicd), without Firebase Rules Admin.
@@ -345,7 +353,7 @@ After the backend deploy, because the uptime check would report `/health` as dow
 **To go back:** give the old key's account its role again, or its deploy stops at the rules, then delete the switch. The next merge deploys the rules, the landing page and the app the old way; the functions are deployed by hand:
 
 ```bash
-gcloud projects add-iam-policy-binding rdvia-b824f --role=roles/firebaserules.admin --member="<the key's account>"
+gcloud projects add-iam-policy-binding rdvia-b824f --role=roles/firebaserules.admin --member=serviceAccount:github-deploy@rdvia-b824f.iam.gserviceaccount.com
 ```
 
 ```bash

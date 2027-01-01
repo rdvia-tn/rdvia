@@ -47,7 +47,9 @@ locals {
   # One account per workflow. `variable` is the GitHub variable that holds its email.
   accounts = {
     deploy = {
-      account_id = "github-deploy"
+      # Not "github-deploy": rdvia-b824f already has an older account with that name, made by hand. The JSON key of the
+      # pull request previews probably belongs to it, and every branch can use that key: it must not get these roles.
+      account_id = "github-firebase-deploy"
       workflow   = "deploy.yml"
       variable   = "GCP_DEPLOY_SA"
       title      = "GitHub: Firebase deploy"

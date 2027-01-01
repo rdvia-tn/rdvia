@@ -50,12 +50,14 @@ For the identity pool:
 
 **Who may sign in.** The provider accepts a token only from this repository, by numeric id (a name can be taken over), and only from `main`. Each service account then trusts one value of `attribute.deployment`, `<environment>/<workflow file>`:
 
-| Account              | Trusts                       | May                                                                                                      |
-| -------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `github-deploy`      | `staging/deploy.yml`         | deploy functions, rules, indexes and Hosting; act as the functions' runtime account only                 |
-| `github-terraform`   | `staging/terraform.yml`      | change monitoring, log metrics, backups, TTL and database settings; not read documents, not grant a role |
-| `github-voice-image` | `staging/voice-image.yml`    | push to one image repository                                                                             |
-| `operator-admin`     | `staging/platform-admin.yml` | read and write accounts and documents (ADR-0015)                                                         |
+| Account                  | Trusts                       | May                                                                                                      |
+| ------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `github-firebase-deploy` | `staging/deploy.yml`         | deploy functions, rules, indexes and Hosting; act as the functions' runtime account only                 |
+| `github-terraform`       | `staging/terraform.yml`      | change monitoring, log metrics, backups, TTL and database settings; not read documents, not grant a role |
+| `github-voice-image`     | `staging/voice-image.yml`    | push to one image repository                                                                             |
+| `operator-admin`         | `staging/platform-admin.yml` | read and write accounts and documents (ADR-0015)                                                         |
+
+`github-deploy`, without `firebase`, is an older account of `rdvia-b824f`, made by hand and outside this module. The JSON key of the pull request previews probably belongs to it (the runbook checks). Bootstrap does not adopt it: any key it has would get the deploy roles, and every branch can use the previews' key.
 
 So code that runs in the deploy job, a compromised npm package for example, cannot sign in as the Terraform or the operator account. It can still deploy a function, which then runs with the runtime account's rights: see the consequences.
 
