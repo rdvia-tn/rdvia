@@ -113,7 +113,10 @@ jobs:
         run: |
           node infra/scripts/assemble-site.mjs
           node infra/scripts/landing-config.mjs
-          sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
+          # Browsers keep these files for a year. They depend on the variables as well as the commit, so a new run of the
+          # same commit needs a new stamp.
+          stamp="${GITHUB_SHA::7}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sed -i "s/__VERSION__/$stamp/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       - name: Check the deploy identity
         env:
           GCP_DEPLOY_SA: ${{ vars.GCP_DEPLOY_SA }}
