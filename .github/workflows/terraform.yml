@@ -1,8 +1,10 @@
-# Plan, and on request apply, infra/terraform for one environment (ADR-0013). Manual only. Configure first
-# (infra/terraform/README.md):
-# - repository variables GCP_WIF_PROVIDER (workload identity provider resource name) and TF_STATE_BUCKET;
-# - in each GitHub environment (`staging`, `production`): variables GCP_PROJECT_ID and GCP_TERRAFORM_SA (service
-#   account email) and the secret TFVARS (the content of envs/<env>.tfvars, which holds email addresses).
+# Plan, and on request apply, infra/terraform for one environment (ADR-0013). Manual only, from main only. Configure
+# first (docs/runbooks/staging-setup.md):
+# - in each GitHub environment (`staging`, `production`): variables GCP_WIF_PROVIDER, TF_STATE_BUCKET, GCP_PROJECT_ID and
+#   GCP_TERRAFORM_SA (service account email) and the secret TFVARS (the content of envs/<env>.tfvars, which holds email
+#   addresses);
+# - GCP_WIF_PROVIDER and TF_STATE_BUCKET also as repository variables: a job-level `if` only sees those.
+# It never applies infra/terraform/bootstrap: that one grants roles, so the project owner applies it by hand (ADR-0025).
 # Give `production` required reviewers so nothing applies there without a second look.
 name: Terraform
 
@@ -29,9 +31,9 @@ concurrency:
 
 jobs:
   terraform:
-    if: vars.GCP_WIF_PROVIDER != '' && vars.TF_STATE_BUCKET != ''
+    if: github.ref == 'refs/heads/main' && vars.GCP_WIF_PROVIDER != '' && vars.TF_STATE_BUCKET != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60 # the first apply turns on a TTL policy per collection group, which takes minutes each
     environment: ${{ inputs.target }}
     defaults:
       run:
@@ -39,12 +41,6 @@ jobs:
     env:
       ENV_NAME: ${{ inputs.target == 'production' && 'prod' || 'staging' }}
     steps:
-      - name: Production only from main
-        if: inputs.target == 'production' && github.ref != 'refs/heads/main'
-        working-directory: .
-        run: |
-          echo "::error::Run production from main."
-          exit 1
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-terraform
       - uses: google-github-actions/auth@v3 # https://github.com/google-github-actions/auth
@@ -62,8 +58,12 @@ jobs:
           { grep -oE '[^"[:space:]<>]+@[^"[:space:]<>]+|[0-9A-Fa-f]{6}(-[0-9A-Fa-f]{6}){2}' <<< "$TFVARS" || true; } |
             while IFS= read -r value; do echo "::add-mask::$value"; done
           printf '%s\n' "$TFVARS" > "envs/$ENV_NAME.tfvars"
-          grep -q "project_id *= *\"$GCP_PROJECT_ID\"" "envs/$ENV_NAME.tfvars" || {
+          grep -Eq "^ *project_id *= *\"$GCP_PROJECT_ID\"" "envs/$ENV_NAME.tfvars" || {
             echo "::error::TFVARS project_id does not match GCP_PROJECT_ID of this environment"
+            exit 1
+          }
+          grep -Eq "^ *environment *= *\"$ENV_NAME\"" "envs/$ENV_NAME.tfvars" || {
+            echo "::error::TFVARS environment must be $ENV_NAME for this target"
             exit 1
           }
       - name: Init

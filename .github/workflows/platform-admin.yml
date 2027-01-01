@@ -2,9 +2,9 @@
 # anyone's machine. Runs infra/scripts/platform-admin.mjs, the same command as the runbook
 # (docs/runbooks/billing-payments.md, section 5). Manual only, from main only. Configure first (infra/README.md →
 # "Operators (billing)"):
-# - repository variable GCP_WIF_PROVIDER (shared with deploy.yml and terraform.yml);
-# - in each GitHub environment (`staging`, `production`): variables GCP_PROJECT_ID (shared with terraform.yml) and
-#   GCP_OPERATOR_ADMIN_SA (a service account of that project with Firebase Authentication Admin and Cloud Datastore
+# - repository variable GCP_WIF_PROVIDER (a job-level `if` only sees repository variables);
+# - in each GitHub environment (`staging`, `production`): variables GCP_WIF_PROVIDER and GCP_PROJECT_ID (shared with
+#   terraform.yml) and GCP_OPERATOR_ADMIN_SA (a service account of that project with Firebase Authentication Admin and Cloud Datastore
 #   User, and nothing else).
 # Give `production` required reviewers: an operator can approve accounts and record payments for every business.
 # Without "confirm", grant and revoke only show the account they would change, as the command does without --yes.
@@ -50,6 +50,8 @@ jobs:
     env:
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       OPERATOR_SA: ${{ vars.GCP_OPERATOR_ADMIN_SA }}
+      TARGET: ${{ inputs.target }}
+      STAGING_PROJECT_ID: ${{ vars.FUNCTIONS_STAGING_PROJECT_ID }}
       ACTION: ${{ inputs.action }}
       CONFIRM: ${{ inputs.confirm }}
     steps:
@@ -61,6 +63,12 @@ jobs:
           EMAIL=$(jq -r '.inputs.email // ""' "$GITHUB_EVENT_PATH")
           if [ -n "$EMAIL" ]; then echo "::add-mask::$EMAIL"; fi
           test -n "$PROJECT_ID" || { echo "::error::Missing the GCP_PROJECT_ID variable in this environment"; exit 1; }
+          # Before staging had its own project, the `staging` target acted on production (ADR-0016).
+          if [ "$TARGET" = staging ] && [ -n "$STAGING_PROJECT_ID" ] && [ "$PROJECT_ID" != "$STAGING_PROJECT_ID" ]; then
+            echo "::error::GCP_PROJECT_ID of the staging environment ($PROJECT_ID) is not the staging project ($STAGING_PROJECT_ID)"
+            exit 1
+          fi
+          echo "::notice::Target $TARGET acts on the project $PROJECT_ID"
           test -n "$OPERATOR_SA" || { echo "::error::Missing the GCP_OPERATOR_ADMIN_SA variable in this environment"; exit 1; }
           case "$OPERATOR_SA" in
             *"@$PROJECT_ID.iam.gserviceaccount.com") ;;
