@@ -104,10 +104,15 @@ jobs:
           VITE_USE_EMULATORS: "false"
           VITE_APPCHECK_DEBUG: "false"
         run: pnpm turbo run build --filter=@rdvia/dashboard
-      - name: Put the app in the site at /app/, stamp the landing page's asset versions
+      - name: Put the app in the site at /app/, point the landing page at this project, stamp its asset versions
         if: env.HOSTING_SITE != ''
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_APPCHECK_SITE_KEY: ${{ vars.VITE_APPCHECK_SITE_KEY }}
         run: |
           node infra/scripts/assemble-site.mjs
+          node infra/scripts/landing-config.mjs
           sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" apps/landing/index.html apps/landing/script.js apps/landing/firebase-client.js
       - name: Check the deploy identity
         env:
