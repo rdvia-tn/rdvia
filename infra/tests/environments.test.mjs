@@ -183,7 +183,16 @@ describe("infra/terraform/bootstrap", () => {
   });
 
   // Remove this once the waitlist has moved to production (docs/runbooks/staging-setup.md, section 9).
-  it("keeps point-in-time recovery on while the real waitlist is in staging", () => {
-    expect(read("infra/terraform/envs/staging.tfvars.example")).toMatch(/^enable_pitr\s+= true$/m);
+  it("keeps point-in-time recovery and weekly backups on while the real waitlist is in staging", () => {
+    const example = read("infra/terraform/envs/staging.tfvars.example");
+    expect(example).toMatch(/^enable_pitr\s+= true$/m);
+    // 8 weeks: the limit in docs/privacy/processing-register.md.
+    expect(example).toMatch(/^weekly_backup_retention_days\s+= 56$/m);
+  });
+
+  // `terraform import` fails on keys taken from a resource that doesn't exist yet. A mocked plan doesn't show it.
+  it("takes the keys of the uptime alert from the static targets", () => {
+    const alert = read("infra/terraform/uptime.tf").split('resource "google_monitoring_alert_policy" "uptime"')[1];
+    expect(alert).toMatch(/^\s+for_each\s+= local\.uptime_targets\b/m);
   });
 });
