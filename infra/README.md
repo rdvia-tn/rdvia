@@ -89,8 +89,10 @@ Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM
 | ---------------------- | ----------------------------------------- | -------------------------------- |
 | Firebase Hosting Admin | `roles/firebasehosting.admin`             | deploy live + preview channels   |
 | Firebase Rules Admin   | `roles/firebaserules.admin`               | deploy `firestore.rules`         |
-| API Keys Viewer        | `roles/serviceusage.apiKeysViewer`        | required by CLI deploys          |
+| API Keys Viewer        | `roles/serviceusage.apiKeysViewer`        | listed by the action (see below) |
 | Service Usage Consumer | `roles/serviceusage.serviceUsageConsumer` | CLI checks that APIs are enabled |
+
+API Keys Viewer is in the [action's list](https://github.com/FirebaseExtended/action-hosting-deploy/blob/main/docs/service-account.md). Hosting Admin [already includes](https://firebase.google.com/docs/projects/iam/permissions) the same read permissions, so the account of `deploy.yml` (`infra/terraform/bootstrap`) does without it.
 
 No Firestore data roles: the deploy account can't read sign-ups or create the database. Firebase Authentication Admin, which `firebase init hosting:github` also grants, is left out because the site uses no Auth (the CLI only logs a warning). Cloud Run Viewer is only needed for Hosting rewrites to Cloud Run/Functions.
 

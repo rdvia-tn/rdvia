@@ -52,6 +52,7 @@ locals {
       variable   = "GCP_DEPLOY_SA"
       title      = "GitHub: Firebase deploy"
       # Firebase CLI: https://firebase.google.com/docs/projects/iam/permissions
+      # No API Keys Viewer: every predefined Firebase role, Hosting Admin included, already holds apikeys.keys.get.
       roles = [
         "roles/cloudfunctions.admin",
         "roles/cloudscheduler.admin",   # the `sweep` schedule

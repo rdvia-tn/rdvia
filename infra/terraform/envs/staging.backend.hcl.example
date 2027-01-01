@@ -1,3 +1,4 @@
-# Copy to envs/staging.backend.hcl (untracked). The bucket is created once by hand (infra/terraform/README.md).
-bucket = "<state-bucket>"
+# Copy to envs/staging.backend.hcl (untracked). infra/terraform/bootstrap creates the bucket
+# (docs/runbooks/staging-setup.md, section 4).
+bucket = "rdvia-staging-tfstate"
 prefix = "rdvia/staging"

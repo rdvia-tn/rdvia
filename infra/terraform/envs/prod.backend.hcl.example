@@ -1,3 +1,4 @@
-# Copy to envs/prod.backend.hcl (untracked). The bucket is created once by hand (infra/terraform/README.md).
+# Copy to envs/prod.backend.hcl (untracked). infra/terraform/bootstrap creates the bucket, once
+# production is imported into it (ADR-0025).
 bucket = "<state-bucket>"
 prefix = "rdvia/prod"

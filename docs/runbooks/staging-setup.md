@@ -314,7 +314,7 @@ After the backend deploy, because the uptime check would report `/health` as dow
    cp envs/staging.tfvars.example envs/staging.tfvars && cp envs/staging.backend.hcl.example envs/staging.backend.hcl
    ```
 
-   In `staging.backend.hcl`, set `bucket = "rdvia-staging-tfstate"`, the bucket bootstrap created.
+   `staging.backend.hcl` needs no change: it names `rdvia-staging-tfstate`, the bucket bootstrap created.
 
 2. 💰 Plan, read it, apply. The plan must **import** `google_firestore_database.default`, never replace or destroy it:
 
