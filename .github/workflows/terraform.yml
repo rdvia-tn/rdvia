@@ -57,6 +57,10 @@ jobs:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
         run: |
           test -n "$TFVARS" || { echo "::error::Missing the TFVARS secret in this environment"; exit 1; }
+          # Logs are public with the repository. The secret is masked as a whole; also mask each address and the
+          # billing account on their own, in case an API error message repeats one.
+          { grep -oE '[^"[:space:]<>]+@[^"[:space:]<>]+|[0-9A-Fa-f]{6}(-[0-9A-Fa-f]{6}){2}' <<< "$TFVARS" || true; } |
+            while IFS= read -r value; do echo "::add-mask::$value"; done
           printf '%s\n' "$TFVARS" > "envs/$ENV_NAME.tfvars"
           grep -q "project_id *= *\"$GCP_PROJECT_ID\"" "envs/$ENV_NAME.tfvars" || {
             echo "::error::TFVARS project_id does not match GCP_PROJECT_ID of this environment"

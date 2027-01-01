@@ -26,6 +26,7 @@ variable "firestore_location" {
 variable "alert_emails" {
   description = "Addresses that receive alerts and budget notices. Keep them in the untracked tfvars file, not in the repo."
   type        = list(string)
+  sensitive   = true
   default     = []
 }
 
@@ -109,6 +110,7 @@ variable "voice_worker_host" {
 variable "billing_account_id" {
   description = "Billing account id (XXXXXX-XXXXXX-XXXXXX) for the monthly budget. Empty skips the budget. Needs Billing Account Costs Manager on that account."
   type        = string
+  sensitive   = true
   default     = ""
 }
 

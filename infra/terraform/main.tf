@@ -13,6 +13,7 @@ locals {
   run_resource       = "resource.type=\"cloud_run_revision\""
   webhook_service    = "whatsappwebhook"
   public_services    = ["whatsappwebhook", "flouciwebhook", "health", "api", "voiceagent"]
+  alert_emails       = distinct(var.alert_emails)
   notification_chans = [for c in google_monitoring_notification_channel.email : c.id]
 }
 
