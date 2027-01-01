@@ -44,14 +44,14 @@ The emulators use the `demo-rdvia` project ID, which never touches real Firebase
 
 `firebase.json` defines two Hosting targets, mapped to sites in `.firebaserc`:
 
-| Target               | Public dir                         | `rdvia-b824f` (prod)         | `demo-rdvia` (emulators) |
+| Target               | Public dir                         | `rdvia-b824f` (staging)      | `demo-rdvia` (emulators) |
 | -------------------- | ---------------------------------- | ---------------------------- | ------------------------ |
 | `landing`            | `apps/landing`                     | `rdvia-b824f` (default site) | `demo-rdvia`             |
 | `dashboard-redirect` | `infra/hosting/dashboard-redirect` | `rdvia-dashboard`            | `demo-rdvia-dashboard`   |
 
 One address for the whole product (ADR-0018): the `landing` site serves the landing page at `/` and the dashboard at `/app/`. Before each deploy, `infra/scripts/assemble-site.mjs` copies the dashboard build (`apps/dashboard/dist`, built with `base: "/app/"`) into `apps/landing/app/` (git-ignored). Each part keeps its own Content-Security-Policy: the app's rule matches `^/app(/.*)?$` and the landing page's rule matches every other path, so no path gets both (`tests/hosting-config.test.mjs`). `dashboard-redirect` only sends the first dashboard address (`rdvia-dashboard.web.app/…`) to `/app/…`; `pnpm dev` leaves it out.
 
-Until the staging project exists, `rdvia-b824f` is also the team's test environment (ADR-0016): the landing workflows deploy the dashboard with the landing page (a preview per pull request, live on `main`), built with the `VITE_*` repository variables. Creating the site, turning on sign-in and deploying the functions are manual steps: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy the site by hand, build and assemble the app first, then `--only hosting:landing`: a deploy without `apps/landing/app/` takes the dashboard offline.
+`rdvia-b824f` is staging, and serves the public landing page until production exists (ADR-0025). Until `deploy.yml` is switched on, the landing workflows deploy the dashboard with the landing page (a preview per pull request, live on `main`), built with the `VITE_*` repository variables. Creating the site, turning on sign-in and deploying the functions are manual steps: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy the site by hand, build and assemble the app first, then `--only hosting:landing`: a deploy without `apps/landing/app/` takes the dashboard offline.
 
 ## Environment variables
 
@@ -81,7 +81,7 @@ GitHub settings (**Settings → Secrets and variables → Actions**):
 | Secret   | `FIREBASE_SERVICE_ACCOUNT` | the deploy service account's JSON key (whole file) |
 | Variable | `FIREBASE_PROJECT_ID`      | your Firebase project ID                           |
 
-The landing workflows still use a JSON key: `FirebaseExtended/action-hosting-deploy` requires one (`firebaseServiceAccount` is `required: true` in its [action.yml](https://github.com/FirebaseExtended/action-hosting-deploy/blob/main/action.yml)) and does not document workload identity federation. Keep that key's account to Hosting only: once `FUNCTIONS_PROD_PROJECT_ID` is set, rules ship from `deploy.yml`, and the landing account no longer needs **Firebase Rules Admin**. Moving the landing to the Firebase CLI with federation is a follow-up (ADR-0014).
+The landing workflows still use a JSON key: `FirebaseExtended/action-hosting-deploy` requires one (`firebaseServiceAccount` is `required: true` in its [action.yml](https://github.com/FirebaseExtended/action-hosting-deploy/blob/main/action.yml)) and does not document workload identity federation. Keep that key's account to Hosting only: once `deploy.yml` is switched on, rules ship from there, and the landing account no longer needs **Firebase Rules Admin**. Moving the landing to the Firebase CLI with federation is a follow-up (ADR-0014).
 
 Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM**):
 
@@ -98,7 +98,7 @@ No Firestore data roles: the deploy account can't read sign-ups or create the da
 
 ### Environments (dev, staging, prod)
 
-Prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Staging is `rdvia-staging`: the repo is ready for it, and [docs/runbooks/staging-setup.md](../docs/runbooks/staging-setup.md) creates it, step by step (ADR-0025). Each project needs, in the repo:
+Staging (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. [docs/runbooks/staging-setup.md](../docs/runbooks/staging-setup.md) turns on keyless deploys for staging, step by step. Production will be a new project, created before the first pilot business (ADR-0025). Each project needs, in the repo:
 
 1. an alias and a `landing` target in `.firebaserc`;
 2. its `https://<projectId>.firebaseapp.com/__/auth/` in the app's `frame-src` (`firebase.json`);
@@ -112,7 +112,7 @@ Prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Staging is `rdvia-s
 
 - `functions`, `firestore:rules`, `firestore:indexes`;
 - `storage` when the environment variable `DEPLOY_STORAGE_RULES` is `true`. The default bucket must exist first (Phase 4 setup).
-- `hosting:landing` (landing page and dashboard at `/app/`, ADR-0018) when `HOSTING_SITE` is set. It must be the site `.firebaserc` names for that project. `scripts/landing-config.mjs` first points the landing page at the project being deployed. Set it in `production` when you set `FUNCTIONS_PROD_PROJECT_ID`: from then on the landing workflow no longer deploys the site.
+- `hosting:landing` (landing page and dashboard at `/app/`, ADR-0018) when `HOSTING_SITE` is set. It must be the site `.firebaserc` names for that project. `scripts/landing-config.mjs` first points the landing page at the project being deployed. Set it in `staging` before `FUNCTIONS_STAGING_PROJECT_ID`: from then on `firebase-hosting-merge.yml` no longer deploys the site. The `dashboard-redirect` site then stays as last deployed.
 
 Targets:
 
@@ -140,9 +140,9 @@ The checks write nothing. Run them by hand with `pnpm --filter @rdvia/infra smok
 
 **Rollback**: revert the commit on `main`, which redeploys staging, then run production again. Firestore data is not rolled back: see `docs/runbooks/restore.md`.
 
-**GitHub variables, sign-in and roles.** [docs/runbooks/staging-setup.md](../docs/runbooks/staging-setup.md) has the list (section 6) and the order. In short:
+**GitHub variables, sign-in and roles.** [docs/runbooks/staging-setup.md](../docs/runbooks/staging-setup.md) has the list (section 5) and the order. In short:
 
-- each GitHub environment (`staging`, `production`) holds its own `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `HOSTING_SITE`, `DEPLOY_STORAGE_RULES` (`true` once the default Storage bucket exists) and all five `VITE_*` (`apps/dashboard/.env.example`);
+- each GitHub environment (`staging`, `production`) holds its own `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `HOSTING_SITE`, `DEPLOY_STORAGE_RULES` (`true` once the default Storage bucket exists) and `VITE_*` (`apps/dashboard/.env.example`). The repository's `VITE_*` are staging's, so `staging` needs none and `production` needs all five;
 - repository variables `GCP_WIF_PROVIDER` and `FUNCTIONS_STAGING_PROJECT_ID` / `FUNCTIONS_PROD_PROJECT_ID` only switch the workflow on;
 - `production` has required reviewers;
 - the job fails early if `services/functions/.env.<projectId>` is missing, or if a variable belongs to another project.
@@ -181,8 +181,8 @@ GOOGLE_APPLICATION_CREDENTIALS=… pnpm --filter @rdvia/infra platform-admin -- 
 - It uses the emulators only when both emulator hosts are set. With one, it refuses: half of a grant would reach the real project.
 - The first operator on a project, click by click: `docs/runbooks/billing-payments.md`, section 5.
 - From GitHub, with no key on anyone's machine: **Actions → Platform admin → Run workflow** (`.github/workflows/platform-admin.yml`, from `main` only). Pick the environment, the action and the email; leave **confirm** unchecked to see the account first, then run it again checked. The run summary shows the output. Addresses are shortened in the log and the summary, which are public with the repository. Setup, once per environment:
-  1. the service account `operator-admin` of `infra/terraform/bootstrap`, with **Firebase Authentication Admin** (custom claims, revoke sessions) and **Cloud Datastore User** (`platformAdmins`) only. Firestore IAM has no per-collection roles, so this account can read and write every document: keep it out of the deploy account. On `rdvia-b824f` it was created by hand ([staging runbook, step 2](../docs/runbooks/staging-setup.md#2-github-two-environments-and-move-the-operator-role-to-production));
-  2. in the GitHub environment, the variables `GCP_WIF_PROVIDER`, `GCP_OPERATOR_ADMIN_SA` (that account's email) and `GCP_PROJECT_ID` (shared with `terraform.yml`). `rdvia-b824f` belongs in `production`;
+  1. the service account `operator-admin` of `infra/terraform/bootstrap`, with **Firebase Authentication Admin** (custom claims, revoke sessions) and **Cloud Datastore User** (`platformAdmins`) only. Firestore IAM has no per-collection roles, so this account can read and write every document: keep it out of the deploy account. On `rdvia-b824f` it was created by hand, and bootstrap adopts it ([staging runbook, step 4](../docs/runbooks/staging-setup.md#4-bootstrap-identity-service-accounts-state-bucket));
+  2. in the GitHub environment, the variables `GCP_WIF_PROVIDER`, `GCP_OPERATOR_ADMIN_SA` (that account's email) and `GCP_PROJECT_ID` (shared with `terraform.yml`). `rdvia-b824f` belongs in `staging`;
   3. required reviewers on `production`. Anyone who can run workflows can otherwise make themselves an operator.
 - The logic is in `scripts/platform-admin-lib.mjs`, tested on the emulators (`tests/platform-admin.test.mjs`).
 

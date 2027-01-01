@@ -52,7 +52,7 @@ Recordings are personal data. Before turning them on for real clients, confirm w
   ```
 - **Build and push.** Use either:
   - the `Voice worker image` workflow (`.github/workflows/voice-image.yml`). It needs:
-    - repository variables `VOICE_IMAGE`, e.g. `europe-west1-docker.pkg.dev/<project>/rdvia/voice`, and `GCP_WIF_PROVIDER` (already set, `docs/runbooks/staging-setup.md` section 6);
+    - repository variables `VOICE_IMAGE`, e.g. `europe-west1-docker.pkg.dev/<project>/rdvia/voice`, and `GCP_WIF_PROVIDER` (already set, `docs/runbooks/staging-setup.md` section 5);
     - in the `staging` environment, variables `GCP_WIF_PROVIDER` and `GCP_VOICE_PUSHER_SA`: `infra/terraform/bootstrap` creates the account, with **Artifact Registry Writer** on the repository only, and the repository itself. No key (ADR-0014): the job logs in with a short-lived access token ([Artifact Registry: access token](https://cloud.google.com/artifact-registry/docs/docker/authentication#token)).
 
     Changing GitHub settings is the owner's call.

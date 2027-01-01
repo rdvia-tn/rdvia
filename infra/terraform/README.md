@@ -48,18 +48,18 @@ Each account trusts one workflow file in one GitHub environment: renaming a work
 
 ## One-time setup per environment (manual, costs money)
 
-Follow [docs/runbooks/staging-setup.md](../../docs/runbooks/staging-setup.md): sections 4 (bootstrap), 6 (GitHub variables) and 8 (this module). It creates billable resources and changes IAM.
+Follow [docs/runbooks/staging-setup.md](../../docs/runbooks/staging-setup.md): sections 4 (bootstrap), 5 (GitHub variables) and 7 (this module). It creates billable resources and changes IAM.
 
 - `firestore_location` must be the location the Firestore console shows for `(default)`.
 - The plan must show `google_firestore_database.default` as **import**, never replace or destroy (`prevent_destroy` stops it anyway).
 - Actions → Terraform plans from `main`, and applies only when "apply" is ticked. Its account changes settings but cannot read a document or enable an API: a new API goes in `bootstrap/main.tf`.
 - `alert_emails` and `billing_account_id` are `sensitive`, because the workflow's logs are public. Don't copy them into a resource name, a display name or an output.
 
-For production, the identity pool already exists (`github` / `rdvia` in `rdvia-b824f`): import it into the bootstrap module instead of creating it, and keep both states in a separate project (ADR-0025).
+On `rdvia-b824f` (staging) the identity pool, its provider and `operator-admin` already exist: `adopt_existing = true` imports them. Leave it out for a new project. For production, keep both states in a separate project (ADR-0025).
 
 ## What it costs
 
-Cloud Monitoring bills by volume, and log-based metrics, uptime checks and alerting conditions each have their own lines and free allotments. Check them on the [pricing page](https://cloud.google.com/stackdriver/pricing) before the first apply: the free tiers change, so this README does not quote them. PITR and backups are billed as Firestore storage ([Firestore pricing](https://cloud.google.com/firestore/pricing)). The staging example turns PITR and weekly backups off.
+Cloud Monitoring bills by volume, and log-based metrics, uptime checks and alerting conditions each have their own lines and free allotments. Check them on the [pricing page](https://cloud.google.com/stackdriver/pricing) before the first apply: the free tiers change, so this README does not quote them. PITR and backups are billed as Firestore storage ([Firestore pricing](https://cloud.google.com/firestore/pricing)). The staging example turns weekly backups off. It keeps PITR on, because the real waitlist is there for now.
 
 ## Changing a log line
 
