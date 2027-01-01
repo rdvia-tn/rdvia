@@ -153,7 +153,7 @@ run "state_bucket_is_private_and_versioned" {
   }
 }
 
-# The names are the ones the workflows read; infra/tests/staging-config.test.mjs checks them against the workflow files.
+# The names are the ones the workflows read; infra/tests/environments.test.mjs checks them against the workflow files.
 run "outputs_match_the_github_variables" {
   command = plan
 

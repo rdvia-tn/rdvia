@@ -2,6 +2,7 @@
   "projects": {
     "default": "rdvia-b824f",
     "prod": "rdvia-b824f",
+    "staging": "rdvia-staging",
     "demo": "demo-rdvia"
   },
   "targets": {
@@ -12,6 +13,13 @@
         ],
         "dashboard-redirect": [
           "rdvia-dashboard"
+        ]
+      }
+    },
+    "rdvia-staging": {
+      "hosting": {
+        "landing": [
+          "rdvia-staging"
         ]
       }
     },
