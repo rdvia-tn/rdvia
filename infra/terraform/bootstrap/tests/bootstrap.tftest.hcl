@@ -38,9 +38,9 @@ override_resource {
   target          = google_service_account.github["deploy"]
   override_during = plan
   values = {
-    email  = "github-deploy@demo-project.iam.gserviceaccount.com"
-    member = "serviceAccount:github-deploy@demo-project.iam.gserviceaccount.com"
-    name   = "projects/demo-project/serviceAccounts/github-deploy@demo-project.iam.gserviceaccount.com"
+    email  = "github-firebase-deploy@demo-project.iam.gserviceaccount.com"
+    member = "serviceAccount:github-firebase-deploy@demo-project.iam.gserviceaccount.com"
+    name   = "projects/demo-project/serviceAccounts/github-firebase-deploy@demo-project.iam.gserviceaccount.com"
   }
 }
 
@@ -112,6 +112,12 @@ run "only_main_of_this_repository_signs_in" {
 
 run "least_privilege" {
   command = plan
+
+  # rdvia-b824f already has that account, made by hand: creating it again fails, and its keys would get these roles.
+  assert {
+    condition     = alltrue([for a in google_service_account.github : a.account_id != "github-deploy"])
+    error_message = "github-deploy is an older account of rdvia-b824f, made by hand. Use another name."
+  }
 
   # Exact lists, so that every new role is a change here too. Never add one that grants roles, changes who may sign in,
   # acts as any account, or reads secrets or documents.
@@ -205,7 +211,7 @@ run "outputs_match_the_github_variables" {
 
   assert {
     condition = output.github_environment_variables == {
-      GCP_DEPLOY_SA         = "github-deploy@demo-project.iam.gserviceaccount.com"
+      GCP_DEPLOY_SA         = "github-firebase-deploy@demo-project.iam.gserviceaccount.com"
       GCP_OPERATOR_ADMIN_SA = "operator-admin@demo-project.iam.gserviceaccount.com"
       GCP_PROJECT_ID        = "demo-project"
       GCP_TERRAFORM_SA      = "github-terraform@demo-project.iam.gserviceaccount.com"

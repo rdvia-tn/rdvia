@@ -75,8 +75,8 @@ describe("deploy.yml, the deploy identity", () => {
   const step = findStep("deploy.yml", "deploy", "Check the deploy identity");
 
   it.each([
-    ["github-deploy@rdvia-b824f.iam.gserviceaccount.com", 0],
-    ["github-deploy@rdvia-prod.iam.gserviceaccount.com", 1],
+    ["github-firebase-deploy@rdvia-b824f.iam.gserviceaccount.com", 0],
+    ["github-firebase-deploy@rdvia-prod.iam.gserviceaccount.com", 1],
     ["", 1],
   ])("%j exits %i", (account, expected) => {
     expect(runStep(step, { PROJECT_ID: "rdvia-b824f", GCP_DEPLOY_SA: account }).status).toBe(expected);
