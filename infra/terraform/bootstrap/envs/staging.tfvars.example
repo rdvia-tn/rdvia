@@ -1,0 +1,7 @@
+# Copy to envs/staging.tfvars (untracked: it holds the billing account id).
+environment  = "staging"
+project_id   = "rdvia-staging"
+state_bucket = "rdvia-staging-tfstate"
+
+# Optional. Lets the Terraform workflow manage the budget; you need to be an administrator of that billing account.
+# billing_account_id = "XXXXXX-XXXXXX-XXXXXX"

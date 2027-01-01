@@ -1,0 +1,208 @@
+# `terraform test` with a mocked Google provider: no credentials, no network, no state bucket.
+# Run from infra/terraform/bootstrap: terraform init -backend=false && terraform test
+# These runs pin who may sign in and with which roles. They cannot prove that Google accepts the values.
+
+mock_provider "google" {
+  override_during = plan
+
+  mock_data "google_project" {
+    defaults = {
+      number = "123456789012"
+    }
+  }
+  mock_resource "google_iam_workload_identity_pool" {
+    defaults = {
+      name = "projects/123456789012/locations/global/workloadIdentityPools/github"
+    }
+  }
+  mock_resource "google_iam_workload_identity_pool_provider" {
+    defaults = {
+      name = "projects/123456789012/locations/global/workloadIdentityPools/github/providers/rdvia"
+    }
+  }
+  mock_resource "google_project_iam_custom_role" {
+    defaults = {
+      name = "projects/demo-project/roles/rdviaFirestoreSettings"
+    }
+  }
+}
+
+override_resource {
+  target          = google_service_account.github["deploy"]
+  override_during = plan
+  values = {
+    email  = "github-deploy@demo-project.iam.gserviceaccount.com"
+    member = "serviceAccount:github-deploy@demo-project.iam.gserviceaccount.com"
+    name   = "projects/demo-project/serviceAccounts/github-deploy@demo-project.iam.gserviceaccount.com"
+  }
+}
+
+override_resource {
+  target          = google_service_account.github["terraform"]
+  override_during = plan
+  values = {
+    email  = "github-terraform@demo-project.iam.gserviceaccount.com"
+    member = "serviceAccount:github-terraform@demo-project.iam.gserviceaccount.com"
+    name   = "projects/demo-project/serviceAccounts/github-terraform@demo-project.iam.gserviceaccount.com"
+  }
+}
+
+override_resource {
+  target          = google_service_account.github["voice"]
+  override_during = plan
+  values = {
+    email  = "github-voice-image@demo-project.iam.gserviceaccount.com"
+    member = "serviceAccount:github-voice-image@demo-project.iam.gserviceaccount.com"
+    name   = "projects/demo-project/serviceAccounts/github-voice-image@demo-project.iam.gserviceaccount.com"
+  }
+}
+
+override_resource {
+  target          = google_service_account.github["operators"]
+  override_during = plan
+  values = {
+    email  = "operator-admin@demo-project.iam.gserviceaccount.com"
+    member = "serviceAccount:operator-admin@demo-project.iam.gserviceaccount.com"
+    name   = "projects/demo-project/serviceAccounts/operator-admin@demo-project.iam.gserviceaccount.com"
+  }
+}
+
+variables {
+  environment  = "staging"
+  project_id   = "demo-project"
+  state_bucket = "demo-project-tfstate"
+}
+
+run "only_main_of_this_repository_signs_in" {
+  command = plan
+
+  assert {
+    condition     = google_iam_workload_identity_pool_provider.rdvia.attribute_condition == "assertion.repository_owner_id == '367409625' && assertion.repository_id == '1484861381' && assertion.ref == 'refs/heads/main'"
+    error_message = "The provider must check the owner, the repository and the branch."
+  }
+  assert {
+    condition     = google_iam_workload_identity_pool_provider.rdvia.attribute_mapping["attribute.deployment"] == "assertion.environment + '/' + assertion.workflow_ref.extract('/.github/workflows/{file}@')"
+    error_message = "attribute.deployment is <environment>/<workflow file>, the value each account trusts."
+  }
+  assert {
+    condition     = google_iam_workload_identity_pool_provider.rdvia.oidc[0].issuer_uri == "https://token.actions.githubusercontent.com"
+    error_message = "Only GitHub's issuer."
+  }
+  assert {
+    condition = { for name, b in google_service_account_iam_member.github : name => trimprefix(b.member, "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/github/attribute.deployment/") } == {
+      deploy    = "staging/deploy.yml"
+      operators = "staging/platform-admin.yml"
+      terraform = "staging/terraform.yml"
+      voice     = "staging/voice-image.yml"
+    }
+    error_message = "Each account trusts one workflow file in one GitHub environment."
+  }
+  assert {
+    condition     = alltrue([for name, b in google_service_account_iam_member.github : b.service_account_id == google_service_account.github[name].name && b.role == "roles/iam.workloadIdentityUser"])
+    error_message = "Each trust is on its own account."
+  }
+}
+
+run "least_privilege" {
+  command = plan
+
+  assert {
+    condition = length(setintersection(
+      toset(concat([for m in google_project_iam_member.github : m.role], [for m in google_project_iam_member.runtime : m.role])),
+      [
+        "roles/owner", "roles/editor", "roles/resourcemanager.projectIamAdmin", "roles/iam.securityAdmin",
+        "roles/iam.serviceAccountAdmin", "roles/iam.serviceAccountKeyAdmin", "roles/iam.serviceAccountTokenCreator",
+        "roles/iam.serviceAccountUser", "roles/iam.roleAdmin", "roles/datastore.owner", "roles/secretmanager.admin",
+        "roles/secretmanager.secretAccessor",
+      ]
+    )) == 0
+    error_message = "No project-wide role that grants roles, acts as any account, or reads secrets."
+  }
+  assert {
+    condition     = length([for m in google_project_iam_member.github : m if contains(["roles/datastore.user", "roles/datastore.viewer", "roles/firebaseauth.admin"], m.role) && m.member != google_service_account.github["operators"].member]) == 0
+    error_message = "Only the operator account reads documents and accounts."
+  }
+  assert {
+    condition     = toset([for m in google_project_iam_member.github : m.role if m.member == google_service_account.github["operators"].member]) == toset(["roles/datastore.user", "roles/firebaseauth.admin"])
+    error_message = "The operator account has these two roles and nothing else."
+  }
+  assert {
+    condition     = length([for m in google_project_iam_member.github : m if m.member == google_service_account.github["voice"].member]) == 0 && google_artifact_registry_repository_iam_member.voice.role == "roles/artifactregistry.writer"
+    error_message = "The voice account only writes to the image repository."
+  }
+  assert {
+    condition     = alltrue([for m in google_service_account_iam_member.act_as_runtime : m.service_account_id == "projects/demo-project/serviceAccounts/123456789012-compute@developer.gserviceaccount.com"])
+    error_message = "actAs only on the functions' runtime account."
+  }
+  assert {
+    condition     = toset(google_project_iam_custom_role.database_settings.permissions) == toset(["datastore.databases.getMetadata", "datastore.databases.list", "datastore.databases.update"])
+    error_message = "The custom role changes settings and never reads documents."
+  }
+  assert {
+    condition     = google_storage_bucket_iam_member.state.member == google_service_account.github["terraform"].member && google_project_iam_member.database_settings.member == google_service_account.github["terraform"].member
+    error_message = "Only the Terraform account reads the state and changes database settings."
+  }
+}
+
+run "state_bucket_is_private_and_versioned" {
+  command = plan
+
+  assert {
+    condition     = google_storage_bucket.state.public_access_prevention == "enforced" && google_storage_bucket.state.uniform_bucket_level_access && google_storage_bucket.state.versioning[0].enabled
+    error_message = "State: no public access, versioned."
+  }
+}
+
+# The names are the ones the workflows read; infra/tests/staging-config.test.mjs checks them against the workflow files.
+run "outputs_match_the_github_variables" {
+  command = plan
+
+  assert {
+    condition = output.github_environment_variables == {
+      GCP_DEPLOY_SA         = "github-deploy@demo-project.iam.gserviceaccount.com"
+      GCP_OPERATOR_ADMIN_SA = "operator-admin@demo-project.iam.gserviceaccount.com"
+      GCP_PROJECT_ID        = "demo-project"
+      GCP_TERRAFORM_SA      = "github-terraform@demo-project.iam.gserviceaccount.com"
+      GCP_VOICE_PUSHER_SA   = "github-voice-image@demo-project.iam.gserviceaccount.com"
+      GCP_WIF_PROVIDER      = "projects/123456789012/locations/global/workloadIdentityPools/github/providers/rdvia"
+      TF_STATE_BUCKET       = "demo-project-tfstate"
+    }
+    error_message = "Outputs carry the GitHub variable names and values."
+  }
+  assert {
+    condition     = output.github_environment == "staging" && output.voice_image == "europe-west1-docker.pkg.dev/demo-project/rdvia/voice"
+    error_message = "Environment name and image path."
+  }
+  assert {
+    condition     = length(google_billing_account_iam_member.budget) == 0
+    error_message = "No grant on a billing account unless one is given."
+  }
+}
+
+run "production_uses_its_own_github_environment" {
+  command = plan
+
+  variables {
+    environment        = "prod"
+    billing_account_id = "000000-000000-000000"
+  }
+
+  assert {
+    condition     = output.github_environment == "production" && alltrue([for b in google_service_account_iam_member.github : strcontains(b.member, "/attribute.deployment/production/")])
+    error_message = "A staging run must never reach a production account."
+  }
+  assert {
+    condition     = google_billing_account_iam_member.budget[0].role == "roles/billing.costsManager" && issensitive(var.billing_account_id)
+    error_message = "Budget rights only, and the billing account stays hidden."
+  }
+}
+
+run "rejects_a_repository_name_instead_of_its_id" {
+  command = plan
+
+  variables {
+    github_repository_id = "rdvia-tn/rdvia"
+  }
+
+  expect_failures = [var.github_repository_id]
+}

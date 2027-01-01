@@ -1,0 +1,4 @@
+# Copy to envs/staging.backend.hcl (untracked). Created once by hand, only the owner has access
+# (docs/runbooks/staging-setup.md). Not the same bucket as `state_bucket`.
+bucket = "rdvia-staging-tfstate-bootstrap"
+prefix = "rdvia/staging-bootstrap"

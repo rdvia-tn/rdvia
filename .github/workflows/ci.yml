@@ -59,6 +59,13 @@ jobs:
       - run: terraform init -backend=false -input=false -lockfile=readonly
       - run: terraform validate
       - run: terraform test
+      # The module the project owner applies by hand (ADR-0025): same checks, its own lock file.
+      - name: Bootstrap module
+        working-directory: infra/terraform/bootstrap
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          terraform test
 
   audit:
     name: dependency audit
