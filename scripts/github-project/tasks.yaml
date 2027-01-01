@@ -159,8 +159,8 @@ issues:
       - "Fill `infra/terraform/envs/staging` from the `.example` and run `terraform apply`"
       - Add the `staging` alias and hosting targets to `.firebaserc`
     refs:
-      - "`docs/status.md` §6 step 1, §7 Firebase/GCP"
-      - "`infra/terraform`, ADR-0013"
+      - "`docs/runbooks/staging-setup.md`"
+      - "`infra/terraform`, ADR-0013, ADR-0025"
 
   - id: wif-first-deploy
     title: "WIF + GitHub variables → first deploy to staging"
@@ -176,13 +176,13 @@ issues:
       - A `production` environment with required reviewers gates the prod job.
     checklist:
       - Create the WIF pool, provider and deploy service accounts
-      - "Repository variables: `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `HOSTING_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`"
-      - "Repository secrets: `TFVARS`, `EXPO_TOKEN` (values never in issues)"
+      - "GitHub variables, per environment and repository: the tables of `docs/runbooks/staging-setup.md` section 6 (also says which to leave unset)"
+      - "`TFVARS` secret in the `staging` environment (value never in issues)"
       - "`production` environment with required reviewers"
       - Trigger the first staging deploy and run the smoke tests
     refs:
       - "`docs/status.md` §1 (biggest blocker), §7 GitHub settings"
-      - "`.github/workflows/deploy.yml`, ADR-0014"
+      - "`docs/runbooks/staging-setup.md`, `.github/workflows/deploy.yml`, ADR-0014, ADR-0025"
 
   - id: runtime-secrets
     title: "Load runtime secrets into Secret Manager (staging)"

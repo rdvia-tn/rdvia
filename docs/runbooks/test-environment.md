@@ -1,6 +1,6 @@
 # Runbook: the deployed test environment (`rdvia-b824f`)
 
-How to put the dashboard and its backend online on `rdvia-b824f`, keep them up to date, and test there. The dashboard is served at `/app/` of the landing page's address ([ADR-0018](../adr/0018-one-address.md)). Why it lives on the production project for now: [ADR-0016](../adr/0016-interim-test-environment.md). It ends when the staging project exists (#19, #20, #43).
+How to put the dashboard and its backend online on `rdvia-b824f`, keep them up to date, and test there. The dashboard is served at `/app/` of the landing page's address ([ADR-0018](../adr/0018-one-address.md)). Why it lives on the production project for now: [ADR-0016](../adr/0016-interim-test-environment.md). It ends when the staging project exists (#19, #20, #43): [create staging](staging-setup.md).
 
 **What deploys how**
 

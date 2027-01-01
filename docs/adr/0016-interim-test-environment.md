@@ -7,6 +7,8 @@ decision-makers: [Rdvia tech lead]
 # Interim test environment on the production project
 
 > Amended by [ADR-0018](0018-one-address.md): the dashboard is served at `/app/` of the landing page's site, and the `rdvia-dashboard` site only redirects there.
+>
+> [ADR-0025](0025-staging-and-keyless-bootstrap.md) prepares the staging project that ends this interim. Until its [runbook](../runbooks/staging-setup.md) has been followed, this ADR still applies.
 
 ## Context and problem statement
 

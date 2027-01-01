@@ -6,7 +6,7 @@ Audit of `main` at `188b1f0` (merge of PR #14, Phase 7), 2026-12-10. Read-only: 
 
 - **Current phase:** all planned phases (0–7) are merged to `main` (PRs #5–#11, #14). Only the waitlist landing page is live. Everything else is built and tested locally but has never been deployed.
 - **Health: 🟢 code / 🟡 delivery.** Install, lint, typecheck, all 542 tests, build and format check pass locally, and CI on `main` is green. No TODO/FIXME in the repo, no secrets committed, and every Firestore collection has rules tests.
-- **Biggest blocker:** no environment to deploy to. The `deploy.yml`, `terraform.yml`, `voice-image.yml` and `mobile-build.yml` workflows are skipped because no staging project, workload identity federation (WIF) or GitHub variables are set up. Meta/WhatsApp, Flouci and legal (INPDP) setup is also not done. The pilot depends on these manual steps, not on code.
+- **Biggest blocker:** no environment to deploy to. The `deploy.yml`, `terraform.yml`, `voice-image.yml` and `mobile-build.yml` workflows are skipped because no staging project, workload identity federation (WIF) or GitHub variables are set up. Since 2027-01-01 the code and the steps are ready: `docs/runbooks/staging-setup.md` (ADR-0025). Meta/WhatsApp, Flouci and legal (INPDP) setup is also not done. The pilot depends on these manual steps, not on code.
 - **Biggest code gap for the pilot:** owners cannot export or delete a client from any UI. The API supports it, but the pilot runbook says it is done "from the dashboard".
 
 ## 2. Phase checklist
@@ -78,7 +78,7 @@ Audit of `main` at `188b1f0` (merge of PR #14, Phase 7), 2026-12-10. Read-only: 
 | No secrets in repo                      | ✅     | Pattern scan over tracked files: only the public Firebase web config (`apps/landing/firebase-config.js:5`), which CLAUDE.md allows                                                  | Runtime secrets declared with `defineSecret` (`services/functions/src/index.ts`)                                                                                              |
 | Structured logging with correlation IDs | 🟡     | `services/functions/src/log.ts` (JSON, `correlationId`, `businessId`, `conversationId`, no PII); `services/voice/rdvia_voice/log.py`; `src/log-contract.test.ts`                    | Each function invocation creates a new `correlationId`. Task payloads carry only ids (`deps.ts:11-30`), so one message can't be traced across webhook → task with a single id |
 | Health endpoint                         | ✅     | `health` function, `services/functions/src/health.ts`; uptime check in `infra/terraform/uptime.tf`                                                                                  | Checks Firestore only                                                                                                                                                         |
-| dev/staging/prod config                 | 🟡     | `docs/architecture.md` (Environments), `infra/terraform/envs/*.example`, `deploy.yml` (staging first, then prod)                                                                    | Only `rdvia-b824f` (prod) and `demo-rdvia` exist. No dev or staging project, no `staging` alias in `.firebaserc`                                                              |
+| dev/staging/prod config                 | 🟡     | `docs/architecture.md` (Environments), `infra/terraform/envs/*.example`, `deploy.yml` (staging first, then prod)                                                                    | Only `rdvia-b824f` (prod) and `demo-rdvia` exist. No dev or staging project, but the repo is ready for `rdvia-staging` (ADR-0025)                                             |
 | Data export/deletion per client         | 🟡     | `client.export` / `client.delete` (`services/functions/src/handlers/clients.ts`; deletion covers messages, calls, recordings, reminders and webhook events, and anonymises history) | **No UI calls them** (dashboard or mobile). Account and business deletion do have UI (Phase 7)                                                                                |
 | Consent recording                       | ✅     | Waitlist `consent == true` enforced by rules; client `consent.whatsapp {granted, at, source}` (`services/functions/src/domain/booking.ts:93`); reminders skip on `no_consent`       |                                                                                                                                                                               |
 
@@ -189,7 +189,7 @@ Checked and fine:
 
 In order, each tagged `[phase][package]`. They are ready to become GitHub issues.
 
-1. **[Ops][infra] Create the staging Firebase project (Blaze) and wire `deploy.yml`.** Set up WIF and the `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `HOSTING_SITE` and `VITE_*` variables, add a `staging` alias to `.firebaserc`, then `terraform apply` for staging. Nothing has been deployed beyond the landing page.
+1. **[Ops][infra] Create the staging Firebase project (Blaze) and wire `deploy.yml`.** Follow `docs/runbooks/staging-setup.md` from top to bottom. Nothing has been deployed beyond the landing page.
 2. **[3/7][dashboard, i18n] Client data page with export and delete.** Call `client.export` (download JSON) and `client.delete` (confirm dialog), owner-only, with en/fr/ar strings. Fixes the runbook mismatch (§5 #1).
 3. **[7][docs/privacy] Finish the processing register with counsel.** Settle cross-border transfers and the INPDP declaration before the first pilot business (§5 #2).
 4. **[2/3][infra/whatsapp] Link a test WABA number to staging and get `appointment_reminder` approved.** Use `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`, then run the full chat, reminder and deposit flow end to end on staging with `pilot-readiness`.
@@ -203,15 +203,11 @@ In order, each tagged `[phase][package]`. They are ready to become GitHub issues
 ## 7. Manual steps waiting on you
 
 - **Firebase/GCP:**
-  - Create the staging (and optional dev) project on the Blaze plan with a budget.
-  - Enable Cloud Tasks, Cloud Scheduler, Secret Manager, App Check (reCAPTCHA Enterprise site key) and the dashboard Hosting site.
-  - Create the Terraform state bucket and run `terraform apply` for staging, then prod.
-  - Set up the WIF pool, provider and deploy service accounts.
+  - Staging, WIF, service accounts and Terraform: `docs/runbooks/staging-setup.md`. Then the same for prod.
 - **Secrets (Secret Manager, per project):** `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`.
 - **GitHub settings:**
-  - Repository variables `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_TERRAFORM_SA`, `GCP_VOICE_PUSHER_SA`, `FUNCTIONS_STAGING_PROJECT_ID`, `FUNCTIONS_PROD_PROJECT_ID`, `HOSTING_SITE`, `VITE_*`, `TF_STATE_BUCKET`, `VOICE_IMAGE`, `EAS_PROJECT_ID`, `EXPO_OWNER`.
-  - Secrets `TFVARS` and `EXPO_TOKEN`.
-  - A `production` environment with required reviewers.
+  - Variables, secrets and the two environments: section 6 of the same runbook, including which ones to leave unset for now.
+  - Make the repository public (section 1) and fix the Actions billing block.
   - Remove the leftover `github-pages` environment.
 - **Meta / WhatsApp:**
   - Business verification and a WhatsApp Business Account.

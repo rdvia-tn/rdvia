@@ -9,8 +9,8 @@ terraform {
     }
   }
 
-  # Its own bucket, which only the project owner can read: this state decides who may act as whom, so no CI account
-  # may write it. Given at init time:
+  # Its own bucket: this state decides who may act as whom, so the Terraform account of CI has no access to it
+  # (ADR-0025 names the one indirect way in). Given at init time:
   #   terraform init -backend-config=envs/staging.backend.hcl
   backend "gcs" {}
 }

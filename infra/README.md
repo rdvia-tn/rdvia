@@ -8,6 +8,7 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 - `firestore.indexes.json`: composite indexes
 - `tests/waitlist.rules.test.mjs`, `tests/tenant.rules.test.mjs`, `tests/storage.rules.test.mjs`: rules tests for every collection on the Firestore emulator (Vitest)
 - `scripts/dev-config.mjs`: writes `firebase.dev.json` (git-ignored) for `pnpm dev`: `firebase.json` + the local emulators (Firestore, Auth, Functions) in each Hosting site's CSP (`connect-src`, and the Auth emulator's helper iframe in `frame-src`)
+- `scripts/landing-config.mjs`: points the landing page at the project being deployed (`deploy.yml`; nothing to do for production)
 - `scripts/export-waitlist.mjs`: export `waitlist` to CSV
 - `scripts/link-whatsapp-number.mjs`: connect a WhatsApp phone number id to a business (routing for the webhook)
 - `scripts/smoke.mjs`, `scripts/smoke-checks.mjs`: read-only smoke tests of a deployed environment (`tests/smoke.test.mjs`)
@@ -15,6 +16,7 @@ Firebase configuration and tooling for the Rdvia monorepo (workspace package `@r
 - `scripts/whatsapp-templates.mjs`, `scripts/whatsapp-lib.mjs`: template status, and submission of missing ones (`--submit --yes`)
 - `scripts/pilot-readiness.mjs`, `scripts/readiness-checks.mjs`: read-only readiness check of one business before the pilot (`tests/pilot.test.mjs`, [runbook](../docs/runbooks/pilot-onboarding.md))
 - `terraform/`: monitoring, SLOs, alerts, Firestore PITR, backups and TTL ([README](terraform/README.md), ADR-0013)
+- `terraform/bootstrap/`: the identity, service accounts and roles of GitHub Actions, applied by hand (ADR-0025)
 - `package.json`: pins `firebase-tools`, `firebase-admin`, `firebase` and `@firebase/rules-unit-testing`
 
 ## Commands (from the repo root)
@@ -94,12 +96,13 @@ No Firestore data roles: the deploy account can't read sign-ups or create the da
 
 ### Environments (dev, staging, prod)
 
-Today only prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Creating the dev and staging projects is a manual, approved step (each needs Blaze for Functions, Cloud Tasks and Cloud Scheduler). Once created:
+Prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Staging is `rdvia-staging`: the repo is ready for it, and [docs/runbooks/staging-setup.md](../docs/runbooks/staging-setup.md) creates it, step by step (ADR-0025). Each project needs, in the repo:
 
-1. `firebase use --add <dev-project-id> --alias dev` and the same for `staging` (writes `.firebaserc`; commit it).
-2. Copy `services/functions/.env.example` to `services/functions/.env.<projectId>` for each project and fill in the values (no secrets; committed). Firebase loads `.env` plus the project-specific file at deploy ([docs](https://firebase.google.com/docs/functions/config-env)).
-3. Set the secrets per project: `firebase functions:secrets:set <NAME> --project <projectId>` for each name in `services/functions/.secret.local.example`.
-4. Dashboard: one Firebase web app per project; its `VITE_*` values go in CI variables or a git-ignored `.env.<mode>.local`.
+1. an alias and a `landing` target in `.firebaserc`;
+2. its `https://<projectId>.firebaseapp.com/__/auth/` in the app's `frame-src` (`firebase.json`);
+3. `services/functions/.env.<projectId>` with a value for every parameter (no secrets; committed). Never name one after an alias: Firebase refuses a project with both files ([docs](https://firebase.google.com/docs/functions/config-env)).
+
+`tests/environments.test.mjs` checks the three.
 
 ### Deploy pipeline
 
@@ -107,7 +110,7 @@ Today only prod (`rdvia-b824f`) and the emulators (`demo-rdvia`) exist. Creating
 
 - `functions`, `firestore:rules`, `firestore:indexes`;
 - `storage` when the environment variable `DEPLOY_STORAGE_RULES` is `true`. The default bucket must exist first (Phase 4 setup).
-- `hosting:landing` (landing page and dashboard at `/app/`, ADR-0018) when `HOSTING_SITE` is set. The run maps the `landing` target to that site with `firebase target:apply`, so `.firebaserc` needs no entry per project. Set it in `production` when you set `FUNCTIONS_PROD_PROJECT_ID`: from then on the landing workflow no longer deploys the site.
+- `hosting:landing` (landing page and dashboard at `/app/`, ADR-0018) when `HOSTING_SITE` is set. It must be the site `.firebaserc` names for that project. `scripts/landing-config.mjs` first points the landing page at the project being deployed. Set it in `production` when you set `FUNCTIONS_PROD_PROJECT_ID`: from then on the landing workflow no longer deploys the site.
 
 Targets:
 
@@ -135,34 +138,18 @@ The checks write nothing. Run them by hand with `pnpm --filter @rdvia/infra smok
 
 **Rollback**: revert the commit on `main`, which redeploys staging, then run production again. Firestore data is not rolled back: see `docs/runbooks/restore.md`.
 
-GitHub settings per environment (**Settings → Environments → staging / production**):
+**GitHub variables, sign-in and roles.** [docs/runbooks/staging-setup.md](../docs/runbooks/staging-setup.md) has the list (section 6) and the order. In short:
 
-| Kind     | Name                                                                                                                               | Value                                                                           |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Variable | `GCP_DEPLOY_SA`                                                                                                                    | that project's deploy service account email (no key: see below)                 |
-| Variable | `HOSTING_SITE`                                                                                                                     | Hosting site id that serves the landing page and `/app/` (e.g. `rdvia-staging`) |
-| Variable | `DEPLOY_STORAGE_RULES`                                                                                                             | `true` once the default Storage bucket exists                                   |
-| Variable | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_APPCHECK_SITE_KEY` | the dashboard web app config (public, see `apps/dashboard/.env.example`)        |
+- each GitHub environment (`staging`, `production`) holds its own `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `HOSTING_SITE`, `DEPLOY_STORAGE_RULES` (`true` once the default Storage bucket exists) and all five `VITE_*` (`apps/dashboard/.env.example`);
+- repository variables `GCP_WIF_PROVIDER` and `FUNCTIONS_STAGING_PROJECT_ID` / `FUNCTIONS_PROD_PROJECT_ID` only switch the workflow on;
+- `production` has required reviewers;
+- the job fails early if `services/functions/.env.<projectId>` is missing, or if a variable belongs to another project.
 
-Repository variable (**Settings → Secrets and variables → Actions → Variables**): `GCP_WIF_PROVIDER`, the workload identity provider shared with `terraform.yml`.
+**No service-account key** (ADR-0014). The job exchanges GitHub's OIDC token for a short-lived token of `GCP_DEPLOY_SA` ([google-github-actions/auth](https://github.com/google-github-actions/auth)). The Firebase CLI reads the credentials file the action writes; it supports these credentials from firebase-tools 15.22.3 (the repo pins 15.39.0, see [firebase-tools#10716](https://github.com/firebase/firebase-tools/issues/10716)). The identity pool, the service accounts and their roles are in `infra/terraform/bootstrap` (ADR-0025): change a role there, not in the console.
 
-Also set **required reviewers** on `production`. The job fails early if `services/functions/.env.<projectId>` is missing, or if `VITE_FIREBASE_PROJECT_ID` is not the project being deployed.
-
-**No service-account key** (ADR-0014). The job exchanges GitHub's OIDC token for a short-lived token of `GCP_DEPLOY_SA` through workload identity federation ([google-github-actions/auth](https://github.com/google-github-actions/auth)). The Firebase CLI reads the credentials file the action writes; it supports these credentials from firebase-tools 15.22.3 (the repo pins 15.39.0, see [firebase-tools#10716](https://github.com/firebase/firebase-tools/issues/10716)). Set up once per project, by you:
-
-1. the pool and the GitHub OIDC provider (one for all environments, the same as Terraform's: `infra/terraform/README.md` step 3), restricted with `assertion.repository=='rdvia-tn/rdvia'`;
-2. a deploy service account in each project, with the roles below;
-3. `roles/iam.workloadIdentityUser` on that service account for the principal of this repository, as in the [auth README](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account). To stop a staging run from using the production account, restrict that binding to the environment: the provider must map `attribute.environment=assertion.environment`, and the member is `principalSet://iam.googleapis.com/<pool>/attribute.environment/production`. Check the attribute names in [GitHub's OIDC token reference](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect) before you create it;
-4. delete the old JSON key of that account and the `FIREBASE_SERVICE_ACCOUNT` secret of the environment.
+The **first** deploy of each project is done by hand by an owner: it grants roles to Google's service agents and to the functions, which CI may not do.
 
 If the deploy fails with `Failed to authenticate, have you run firebase login?`, rerun with `--debug` to see the real error ([firebase-tools#10726](https://github.com/firebase/firebase-tools/issues/10726)).
-
-IAM for the deploy account:
-
-- Firebase documents **Cloud Functions Admin** (`roles/cloudfunctions.admin`) and **Service Account User** (`roles/iam.serviceAccountUser`) ([Firebase IAM permissions](https://firebase.google.com/docs/projects/iam/permissions#functions), [Cloud Functions roles](https://cloud.google.com/functions/docs/reference/iam/roles)).
-- Add the Hosting, Rules and Service Usage roles listed above. Firebase Rules Admin releases both Firestore and Storage rules.
-- Those pages do not list the roles for the other resources this deploy touches: Secret Manager secrets, Cloud Scheduler jobs for `sweep`, Cloud Tasks queues and Firestore indexes. Do the **first** deploy of each project by hand as an owner. It enables the APIs and creates the queues and the scheduler job. Then check in the IAM console which roles the CI account is missing before you switch it on.
-- Not verified here: confirm against the Google Cloud docs for each product.
 
 Manual deploy from your machine (after `firebase login`):
 
@@ -191,11 +178,10 @@ GOOGLE_APPLICATION_CREDENTIALS=… pnpm --filter @rdvia/infra platform-admin -- 
 - The project is always named (`--project`, or `FIREBASE_PROJECT_ID`): the command never takes it from the credentials.
 - It uses the emulators only when both emulator hosts are set. With one, it refuses: half of a grant would reach the real project.
 - The first operator on a project, click by click: `docs/runbooks/billing-payments.md`, section 5.
-- From GitHub, with no key on anyone's machine: **Actions → Platform admin → Run workflow** (`.github/workflows/platform-admin.yml`, from `main` only). Pick the environment, the action and the email; leave **confirm** unchecked to see the account first, then run it again checked. The run summary shows the output. Setup, once per environment:
-  1. a service account in the project, with **Firebase Authentication Admin** (`roles/firebaseauth.admin`: custom claims, revoke sessions) and **Cloud Datastore User** (`roles/datastore.user`: `platformAdmins`) only. Firestore IAM has no per-collection roles, so this account can read and write every document: keep it out of the deploy account;
-  2. `roles/iam.workloadIdentityUser` on it for this repository, through the pool of `GCP_WIF_PROVIDER`, restricted to the environment as for the deploy account ([Deploy pipeline](#deploy-pipeline), step 3);
-  3. in the GitHub environment, the variables `GCP_OPERATOR_ADMIN_SA` (that account's email) and `GCP_PROJECT_ID` (shared with `terraform.yml`). While `rdvia-b824f` is the only project (ADR-0016), that is `production` with `GCP_PROJECT_ID=rdvia-b824f`;
-  4. required reviewers on `production`. Anyone who can run workflows can otherwise make themselves an operator.
+- From GitHub, with no key on anyone's machine: **Actions → Platform admin → Run workflow** (`.github/workflows/platform-admin.yml`, from `main` only). Pick the environment, the action and the email; leave **confirm** unchecked to see the account first, then run it again checked. The run summary shows the output. Addresses are shortened in the log and the summary, which are public with the repository. Setup, once per environment:
+  1. the service account `operator-admin` of `infra/terraform/bootstrap`, with **Firebase Authentication Admin** (custom claims, revoke sessions) and **Cloud Datastore User** (`platformAdmins`) only. Firestore IAM has no per-collection roles, so this account can read and write every document: keep it out of the deploy account. On `rdvia-b824f` it was created by hand ([staging runbook, step 2](../docs/runbooks/staging-setup.md#2-github-two-environments-and-move-the-operator-role-to-production));
+  2. in the GitHub environment, the variables `GCP_WIF_PROVIDER`, `GCP_OPERATOR_ADMIN_SA` (that account's email) and `GCP_PROJECT_ID` (shared with `terraform.yml`). `rdvia-b824f` belongs in `production`;
+  3. required reviewers on `production`. Anyone who can run workflows can otherwise make themselves an operator.
 - The logic is in `scripts/platform-admin-lib.mjs`, tested on the emulators (`tests/platform-admin.test.mjs`).
 
 Deploy `infra/firestore.indexes.json` before the sweep runs: invoice issuing queries `businesses` on `subscription.openInvoiceId` + `subscription.coveredUntil`.

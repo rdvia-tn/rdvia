@@ -127,10 +127,10 @@ Run one package: `pnpm --filter @rdvia/shared test`. The mobile app runs on a ph
 
 ## CI/CD
 
-- `.github/workflows/ci.yml` (reusable): `pnpm install --frozen-lockfile`, `uv sync --locked` for the voice worker, `prettier --check`, `turbo run lint typecheck check test build`; Terraform `fmt`, `validate`, `test` (mocked provider); `pnpm audit` (fails on critical).
+- `.github/workflows/ci.yml` (reusable): `pnpm install --frozen-lockfile`, `uv sync --locked` for the voice worker, `prettier --check`, `turbo run lint typecheck check test build`; Terraform `fmt`, `validate`, `test` (mocked provider) for both modules; `pnpm audit` (fails on critical).
 - `firebase-hosting-pr.yml`: CI on every PR, then a Hosting preview channel of the landing page (7 days).
 - `firebase-hosting-merge.yml`: CI on push to `main`, then the landing page live (and Firestore rules, until the production platform pipeline is configured).
-- `deploy.yml`: on push to `main`, functions, Firestore rules and indexes, Storage rules and the dashboard to **staging**, then smoke tests; **production** by manual run from `main`, behind the `production` environment. Off until `FUNCTIONS_STAGING_PROJECT_ID` / `FUNCTIONS_PROD_PROJECT_ID` are set.
+- `deploy.yml`: on push to `main`, functions, Firestore rules and indexes, Storage rules and the dashboard to **staging**, then smoke tests; **production** by manual run from `main`, behind the `production` environment. Off until `FUNCTIONS_STAGING_PROJECT_ID` / `FUNCTIONS_PROD_PROJECT_ID` are set: `docs/runbooks/staging-setup.md`.
 - `terraform.yml`: by hand, plan (and optionally apply) `infra/terraform` for one environment through workload identity federation. Off until `GCP_WIF_PROVIDER` and `TF_STATE_BUCKET` are set.
 - Dependabot (`.github/dependabot.yml`): weekly npm and uv, monthly Actions and Terraform.
 
