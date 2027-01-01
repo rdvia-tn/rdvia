@@ -27,6 +27,16 @@
     },
     "@rdvia/infra#test": {
       "dependsOn": ["^build", "@rdvia/functions#test"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.firebaserc",
+        "$TURBO_ROOT$/firebase.json",
+        "$TURBO_ROOT$/.github/workflows/**",
+        "$TURBO_ROOT$/apps/landing/**",
+        "$TURBO_ROOT$/services/functions/.env.rdvia-*",
+        "$TURBO_ROOT$/services/functions/scripts/**",
+        "$TURBO_ROOT$/services/functions/src/**"
+      ],
       "outputs": []
     }
   }
