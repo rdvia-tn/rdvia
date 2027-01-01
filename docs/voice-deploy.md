@@ -46,7 +46,7 @@ Recordings are personal data. Before turning them on for real clients, confirm w
 
 ## 4. Worker image
 
-- **Registry.** Create an Artifact Registry repository:
+- **Registry.** `infra/terraform/bootstrap` creates the repository on staging. It deletes images older than 30 days, except the 10 newest: if the VM runs an older one, deploy a recent tag before you recreate the VM. In a project without bootstrap, create it by hand:
   ```bash
   gcloud artifacts repositories create rdvia --repository-format=docker --location=europe-west1 --project <project>
   ```

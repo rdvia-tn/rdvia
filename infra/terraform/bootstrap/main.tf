@@ -77,5 +77,23 @@ resource "google_artifact_registry_repository" "rdvia" {
   format        = "DOCKER"
   description   = "Voice worker images"
 
+  # Each push to main that touches services/voice adds an image. Keep the 10 newest, delete the others after 30 days;
+  # an image that matches both rules is kept. https://docs.cloud.google.com/artifact-registry/docs/repositories/cleanup-policy
+  cleanup_policies {
+    id     = "keep-newest"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 10
+    }
+  }
+  cleanup_policies {
+    id     = "delete-old"
+    action = "DELETE"
+    condition {
+      tag_state  = "ANY"
+      older_than = "2592000s" # 30 days
+    }
+  }
+
   depends_on = [google_project_service.apis]
 }

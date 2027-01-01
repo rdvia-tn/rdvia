@@ -169,6 +169,30 @@ run "state_bucket_is_private_and_versioned" {
 }
 
 # The names are the ones the workflows read; infra/tests/environments.test.mjs checks them against the workflow files.
+run "old_voice_images_are_deleted" {
+  command = plan
+
+  assert {
+    condition = { for p in google_artifact_registry_repository.rdvia.cleanup_policies : p.id => p.action } == {
+      "keep-newest" = "KEEP"
+      "delete-old"  = "DELETE"
+    }
+    error_message = "One rule keeps images, one deletes them."
+  }
+  assert {
+    condition     = one(flatten([for p in google_artifact_registry_repository.rdvia.cleanup_policies : p.most_recent_versions[*].keep_count])) == 10
+    error_message = "The 10 newest images stay, whatever their age."
+  }
+  assert {
+    condition     = one(flatten([for p in google_artifact_registry_repository.rdvia.cleanup_policies : p.condition[*].older_than])) == "2592000s"
+    error_message = "The others go after 30 days."
+  }
+  assert {
+    condition     = google_artifact_registry_repository.rdvia.cleanup_policy_dry_run != true
+    error_message = "A dry run deletes nothing."
+  }
+}
+
 run "outputs_match_the_github_variables" {
   command = plan
 
