@@ -45,7 +45,7 @@ For the identity pool:
 | `github-voice-image` | `staging/voice-image.yml`    | push to one image repository                                                                             |
 | `operator-admin`     | `staging/platform-admin.yml` | read and write accounts and documents (ADR-0015)                                                         |
 
-So code that runs in the deploy job, a compromised npm package for example, cannot sign in as the Terraform or the operator account.
+So code that runs in the deploy job, a compromised npm package for example, cannot sign in as the Terraform or the operator account. It can still deploy a function, which then runs with the runtime account's rights: see the consequences.
 
 **Production** keeps its pool, which has the same ids (`github` / `rdvia`), so it can be imported into the bootstrap module later.
 
@@ -58,8 +58,8 @@ So code that runs in the deploy job, a compromised npm package for example, cann
 - Good, because staging can be rebuilt from one runbook, and a role change is a reviewed diff.
 - Good, because no long-lived key is created, and a pull request or a fork cannot sign in at all.
 - Good, because tests pin the trust rule, the roles, and that accounts, workflow files and variable names agree.
-- Bad, because the deploy account can run code as the functions' runtime account, and so can do what that account can: read and write Firestore. Firebase deploys need this.
-- Bad, because the runtime account also builds the functions, and the builder role [reads and writes every bucket of the project](https://docs.cloud.google.com/build/docs/cloud-build-service-account), both Terraform states included. The states hold no secret, and the owner reads each plan before applying it. For production, keep the states in a separate project.
+- Bad, because the deploy account can run code as the functions' runtime account, and so can do what that account can: read and write Firestore, manage every Firebase Auth account (the operator claim included) and read the functions' secrets. That is at least as much as `operator-admin`. Firebase deploys need this. On staging it is test data.
+- Bad, because the runtime account also builds the functions, and the builder role [reads and writes every bucket of the project](https://docs.cloud.google.com/build/docs/cloud-build-service-account), both Terraform states included. The states hold no credential, but they do hold the alert addresses and the billing account id in clear: `sensitive` hides a value from the output, not from the state. The owner reads each plan before applying it. For production, keep the states in a separate project.
 - Bad, because a new secret, or a new kind of trigger, needs one deploy by the owner: CI may not grant roles.
 - Bad, because renaming a workflow file breaks its sign-in until bootstrap is applied again. A test fails first.
 - Bad, because the history, the issues and the authors' email addresses become public with the repository.
@@ -92,5 +92,5 @@ So code that runs in the deploy job, a compromised npm package for example, cann
 
 - Google: [federation with deployment pipelines](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines), [Firestore roles](https://docs.cloud.google.com/firestore/native/docs/security/iam), [default service accounts](https://docs.cloud.google.com/iam/docs/service-account-types). GitHub: [OIDC claims](https://docs.github.com/en/actions/reference/security/oidc). Firebase: [roles](https://firebase.google.com/docs/projects/iam/permissions).
 - Staging being live ends most of ADR-0016: testing moves there. Production still deploys as ADR-0016 describes until `FUNCTIONS_PROD_PROJECT_ID` is set.
-- Follow-ups: move the landing deploy off its JSON key (ADR-0014), import production into the bootstrap module, a dedicated runtime account for the functions.
+- Follow-ups: move the landing deploy off its JSON key (ADR-0014), import production into the bootstrap module. Before that import, give the functions a dedicated runtime account with only the rights they need, apart from the account that builds them.
 - Numbers 0020, 0021 and 0024 are used by open pull requests.
