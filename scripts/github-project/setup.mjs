@@ -68,7 +68,7 @@ export function renderBody(issue) {
   if (issue.refs?.length) parts.push(`**Refs**\n\n${list(issue.refs)}`);
   parts.push(
     `---\nOwner role: \`${issue.role}\` · Created from \`scripts/github-project/tasks.yaml\`. ` +
-      `Done only after someone else checks it in the UI (CONTRIBUTING.md).\n\n${MARKER(issue.id)}`,
+      `Close it only when it meets the definition of done in CONTRIBUTING.md.\n\n${MARKER(issue.id)}`,
   );
   return parts.join("\n\n");
 }

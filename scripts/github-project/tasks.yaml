@@ -77,9 +77,9 @@ project:
     - { name: This week, color: BLUE, description: "Planned for the current iteration" }
     - { name: In progress, color: YELLOW, description: "Someone is working on it" }
     - { name: In review, color: PURPLE, description: "PR open, waiting for review" }
-    - { name: QA / UAT, color: ORANGE, description: "Merged; someone else checks it in the UI" }
+    - { name: QA / UAT, color: ORANGE, description: "Merged; waiting for the check (CONTRIBUTING.md)" }
     - { name: Blocked, color: RED, description: "Waiting on an external account, person or decision" }
-    - { name: Done, color: GREEN, description: "Checked in the UI by someone other than the owner" }
+    - { name: Done, color: GREEN, description: "Meets the definition of done (CONTRIBUTING.md)" }
   singleSelectFields:
     - name: Priority
       options:
