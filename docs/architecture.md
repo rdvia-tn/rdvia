@@ -6,8 +6,8 @@ This document is the target design. Each section says what exists today and what
 
 | Status      | Meaning                                                       |
 | ----------- | ------------------------------------------------------------- |
-| **Live**    | Deployed today                                                |
-| **Built**   | Implemented and tested locally on the emulators, not deployed |
+| **Live**    | In public use today                                           |
+| **Built**   | Implemented and tested, at most on staging, not in production |
 | **Phase N** | Planned for that phase (one PR per phase)                     |
 
 ## System context
@@ -368,11 +368,11 @@ Timeliness is decided in code (`reminderTimeliness`, `REMINDER_ON_TIME_MS` in `@
 
 ## Environments
 
-| Environment | Firebase project              | Use                                                                                                                                                                                                   |
-| ----------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| local       | `demo-rdvia` (emulators only) | `pnpm dev`, tests, CI                                                                                                                                                                                 |
-| dev         | to create (needs approval)    | Integration with real providers in test mode                                                                                                                                                          |
-| staging     | `rdvia-b824f`                 | Every merge to `main` deploys here, then smoke tests (`deploy.yml`, once `docs/runbooks/staging-setup.md` is done). Also serves the public landing page and the waitlist until prod exists (ADR-0025) |
-| prod        | to create, before the pilot   | Platform and landing page, by manual promotion from `main` after staging (`deploy.yml`)                                                                                                               |
+| Environment | Firebase project              | Use                                                                                                                                                                                      |
+| ----------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| local       | `demo-rdvia` (emulators only) | `pnpm dev`, tests, CI                                                                                                                                                                    |
+| dev         | to create (needs approval)    | Integration with real providers in test mode                                                                                                                                             |
+| staging     | `rdvia-b824f`                 | Every merge to `main` deploys here, then smoke tests (`deploy.yml`, `docs/runbooks/staging-setup.md`). Also serves the public landing page and the waitlist until prod exists (ADR-0025) |
+| prod        | to create, before the pilot   | Platform and landing page, by manual promotion from `main` after staging (`deploy.yml`)                                                                                                  |
 
 Every variable a service needs is documented in a `.env.example` next to it: `apps/dashboard/.env.example`, `services/functions/.env.example` (parameters) and `services/functions/.secret.local.example` (secret names, dev placeholders). Local development uses `apps/dashboard/.env.emulator` and the functions' dev placeholders (demo project, no real keys). Production secrets live in Secret Manager; secrets never go in committed files.

@@ -6,7 +6,7 @@ Do the steps in order. 💰 = can cost money. 🔒 = cannot be undone.
 
 **This is a live project.** Until production exists, `rdvia-b824f` serves the public landing page and holds the real waitlist. Test with test emails and test numbers only, and never delete the database or the `waitlist` collection.
 
-**Sections 1 to 6, and most of section 7, were run on the real project on 2027-01-01.** What is still unproven is listed in [section 11](#11-not-proven-yet). When a step differs from what you see, fix this page in the same PR.
+**Sections 1 to 7 and steps 8.1, 8.2 and 8.5 were run on the real project on 2027-01-01.** Automatic deploys are on. What is still unproven is listed in [section 11](#11-not-proven-yet). When a step differs from what you see, fix this page in the same PR.
 
 ## 0. Tools
 
@@ -308,7 +308,9 @@ After the backend deploy, because the uptime check would report `/health` as dow
    terraform apply tfplan
    ```
 
-   It takes 20 minutes or more: one TTL policy per collection group. `waitlist` is not one of them. "Cannot find metric(s) that match type": new log-based metrics take up to 10 minutes to be usable. Wait, then plan and apply again.
+   An adopted schedule changes new backups only: the existing ones keep their old expiry. Once newer backups are `READY`, 🔒 delete those that would outlive the 8 weeks of the [privacy register](../privacy/processing-register.md) (`gcloud firestore backups list`, then `gcloud firestore backups delete`). On `rdvia-b824f` these are the four of December 2026, the first one by 2027-01-31.
+
+   It takes 10 minutes or more: one TTL policy per collection group. `waitlist` is not one of them. "Cannot find metric(s) that match type": new log-based metrics take up to 10 minutes to be usable. Wait, then plan and apply again.
 
 3. Give the workflow the same file, then check that CI agrees:
 
@@ -408,7 +410,8 @@ Before the first pilot business, in a PR and a runbook of its own. What it has t
 
 The tests check what we ask Google and GitHub for, not what they answer. Watch these on the first run, then delete the line:
 
-- each service account's roles, above all the deploy account's (`generateServiceIdentity`) and the custom Firestore role;
-- the sign-in of the deploy, Terraform and voice accounts (Platform admin's works);
+- whether the deploy account may **update a function**. The first run skipped all 12, because nothing in them had changed. The first merge that changes their code shows it ([section 10](#10-if-something-fails));
+- the Terraform account's right to change something: its first run only planned;
+- the sign-in of the voice image account (the deploy, Terraform and operator accounts work);
 - that an environment variable wins over a repository variable of the same name. `deploy.yml` stops if it doesn't;
 - whether the organization's policies refuse a **new** public function: service accounts, grants and the functions already deployed are fine.

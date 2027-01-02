@@ -1,15 +1,15 @@
 # Runbook: the deployed test environment (`rdvia-b824f`)
 
-How to put the dashboard and its backend online on `rdvia-b824f`, keep them up to date, and test there. The dashboard is served at `/app/` of the landing page's address ([ADR-0018](../adr/0018-one-address.md)). This project is staging ([ADR-0025](../adr/0025-staging-and-keyless-bootstrap.md)). This page describes it **before** the switch to `deploy.yml` ([staging runbook](staging-setup.md), #19, #20); after it, the table below and section 2 no longer apply, and the rest does.
+How to put the dashboard and its backend online on `rdvia-b824f`, keep them up to date, and test there. The dashboard is served at `/app/` of the landing page's address ([ADR-0018](../adr/0018-one-address.md)). This project is staging ([ADR-0025](../adr/0025-staging-and-keyless-bootstrap.md)). Since 2027-01-01 `deploy.yml` deploys it ([staging runbook](staging-setup.md)). Section 2 is for a deploy by hand, when that workflow can't do it.
 
 **What deploys how**
 
-| Part                         | How                                                              | When                                       |
-| ---------------------------- | ---------------------------------------------------------------- | ------------------------------------------ |
-| Landing page + dashboard     | `firebase-hosting-merge.yml`                                     | every merge to `main`                      |
-| Preview of both              | `firebase-hosting-pr.yml`, URL posted on the PR                  | every push to a PR                         |
-| Firestore rules              | `firebase-hosting-merge.yml`                                     | every merge to `main`                      |
-| Functions, Firestore indexes | by hand, from your computer ([section 2](#2-deploy-the-backend)) | after a backend change is merged to `main` |
+| Part                        | How                                             | When                  |
+| --------------------------- | ----------------------------------------------- | --------------------- |
+| Landing page + dashboard    | `deploy.yml`                                    | every merge to `main` |
+| Preview of both             | `firebase-hosting-pr.yml`, URL posted on the PR | every push to a PR    |
+| Firestore rules and indexes | `deploy.yml`                                    | every merge to `main` |
+| Functions                   | `deploy.yml`, those that changed                | every merge to `main` |
 
 - **Address:** `https://rdvia-b824f.web.app` (landing page, with a **Log in** button) and `https://rdvia-b824f.web.app/app/` (dashboard). One Hosting site, the `landing` target. The first address, `https://rdvia-dashboard.web.app`, redirects to `/app/`.
 - **Costs:** the project is on the Blaze plan. Functions, Secret Manager and Cloud Tasks are billed by use; at test volume this stays within or close to the free quotas ([pricing](https://firebase.google.com/pricing)).
@@ -75,7 +75,7 @@ Never paste a real key into a chat, an issue or a commit.
 
 ## 2. Deploy the backend
 
-Do this once after the setup, then again each time a change under `services/functions`, `packages/` or `infra/firestore.indexes.json` is merged to `main`.
+`deploy.yml` does this on every merge to `main`. Do it by hand once after the setup, and when that workflow can't deploy. It deploys the functions with the rules and indexes they need. For the site, see [infra/README.md](../../infra/README.md#deploy-cicd).
 
 ```bash
 git checkout main
@@ -94,7 +94,7 @@ pnpm turbo run build --filter=@rdvia/functions...
 ```
 
 ```bash
-pnpm --filter @rdvia/infra exec firebase deploy --only functions,firestore:indexes --project rdvia-b824f
+pnpm --filter @rdvia/infra exec firebase deploy --only functions,firestore:rules,firestore:indexes --project rdvia-b824f
 ```
 
 The parameters come from `services/functions/.env.rdvia-b824f`. The first deploy takes several minutes: it turns on the Google Cloud APIs the functions need and may ask how long to keep build images (accept the default). If it stops on a permission that was just granted, wait a few minutes and run the same command again.
@@ -108,7 +108,7 @@ pnpm --filter @rdvia/infra smoke -- --project rdvia-b824f --dashboard https://rd
 ## 3. Test
 
 - **Live:** open `https://rdvia-b824f.web.app`, click **Log in**, create an account with a test email and set up a test business.
-- **A PR:** open the preview URL posted on the PR and add `/app/` for the dashboard. The preview is that PR's dashboard against the backend deployed from `main`: a PR that also changes the functions shows the new screens against the old backend until it is merged and section 2 is run again.
+- **A PR:** open the preview URL posted on the PR and add `/app/` for the dashboard. The preview is that PR's dashboard against the backend deployed from `main`: a PR that also changes the functions shows the new screens against the old backend until it is merged and `deploy.yml` has run.
 - **Google sign-in on a preview URL** needs the preview domain in Authentication → Settings → Authorized domains. The preview deploy tries to add it; the deploy account is Hosting-only, so it can't, and the run logs a warning. Add the domain by hand for the PRs where you test Google sign-in, or test it on the live site.
 
 Bugs go in a `type:bug` issue, with ids and blurred screenshots, never client data (CONTRIBUTING.md).

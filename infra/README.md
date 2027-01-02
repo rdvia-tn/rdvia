@@ -51,7 +51,7 @@ The emulators use the `demo-rdvia` project ID, which never touches real Firebase
 
 One address for the whole product (ADR-0018): the `landing` site serves the landing page at `/` and the dashboard at `/app/`. Before each deploy, `infra/scripts/assemble-site.mjs` copies the dashboard build (`apps/dashboard/dist`, built with `base: "/app/"`) into `apps/landing/app/` (git-ignored). Each part keeps its own Content-Security-Policy: the app's rule matches `^/app(/.*)?$` and the landing page's rule matches every other path, so no path gets both (`tests/hosting-config.test.mjs`). `dashboard-redirect` only sends the first dashboard address (`rdvia-dashboard.web.app/…`) to `/app/…`; `pnpm dev` leaves it out.
 
-`rdvia-b824f` is staging, and serves the public landing page until production exists (ADR-0025). Until `deploy.yml` is switched on, the landing workflows deploy the dashboard with the landing page (a preview per pull request, live on `main`), built with the `VITE_*` repository variables. Creating the site, turning on sign-in and deploying the functions are manual steps: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy the site by hand, build and assemble the app first, then `--only hosting:landing`: a deploy without `apps/landing/app/` takes the dashboard offline.
+`rdvia-b824f` is staging, and serves the public landing page until production exists (ADR-0025). Since 2027-01-01 `deploy.yml` deploys everything there on each merge to `main`; pull requests still get a preview of the landing page and the dashboard, built with the `VITE_*` repository variables. Creating the site, turning on sign-in and deploying by hand: see [`docs/runbooks/test-environment.md`](../docs/runbooks/test-environment.md). To deploy the site by hand, build and assemble the app first, then `--only hosting:landing`: a deploy without `apps/landing/app/` takes the dashboard offline.
 
 ## Environment variables
 
@@ -68,7 +68,7 @@ The dashboard's build-time variables (`VITE_FIREBASE_*`, `VITE_USE_EMULATORS`) a
 ## Deploy (CI/CD)
 
 - `.github/workflows/firebase-hosting-pr.yml`: on every PR, CI (`ci.yml`: format, lint, typecheck, checks, tests incl. Firestore rules, build), then a Hosting **preview channel** of the `landing` target, with the dashboard at `/app/` (it expires after 7 days; the URL is posted as a PR comment). Skipped for PRs from forks.
-- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then `firestore:rules` and Hosting **live** for the `landing` target (landing page and dashboard) and the `dashboard-redirect` target, to `FIREBASE_PROJECT_ID`. It stops, its CI included, once `deploy.yml` deploys the same project (ADR-0025): from then on the rules and the site ship with the functions on each merge, so they never run ahead of the code. Also off once `FUNCTIONS_PROD_PROJECT_ID` is set.
+- `.github/workflows/firebase-hosting-merge.yml`: on push to `main` (or manual run), CI, then `firestore:rules` and Hosting **live** for the `landing` target (landing page and dashboard) and the `dashboard-redirect` target, to `FIREBASE_PROJECT_ID`. Off, its CI included, while `deploy.yml` deploys the same project (ADR-0025), which it does since 2027-01-01: the rules and the site ship with the functions on each merge, so they never run ahead of the code. Also off once `FUNCTIONS_PROD_PROJECT_ID` is set.
 - Both stamp `?v=__VERSION__` in `apps/landing/index.html`, `script.js` and `firebase-client.js` with the commit SHA, so CSS/JS/SVG can be cached for a year (`immutable`) while `index.html` is `no-cache`.
 - Deploy jobs are skipped until `FIREBASE_PROJECT_ID` is set, so the tests still run before then.
 - `.github/workflows/deploy.yml`: the platform (functions, rules, indexes, Storage rules, dashboard) to staging, then to production on request, with smoke tests. See [Deploy pipeline](#deploy-pipeline).
@@ -81,16 +81,15 @@ GitHub settings (**Settings → Secrets and variables → Actions**):
 | Secret   | `FIREBASE_SERVICE_ACCOUNT` | the deploy service account's JSON key (whole file) |
 | Variable | `FIREBASE_PROJECT_ID`      | your Firebase project ID                           |
 
-The landing workflows still use a JSON key, which every branch of this repository can use through the PR previews. Once `deploy.yml` is switched on, rules ship from there: take **Firebase Rules Admin** away from the key's account ([staging runbook, section 8](../docs/runbooks/staging-setup.md#8-flip-the-switch)), and give it back before going back. Since v0.12.0 `FirebaseExtended/action-hosting-deploy` [supports workload identity federation](https://github.com/FirebaseExtended/action-hosting-deploy#authenticate-with-workload-identity-federation-recommended): moving the previews to it and deleting the key is a follow-up (ADR-0014). It needs a separate trust rule, because the provider accepts `main` only.
+The landing workflows still use a JSON key, which every branch of this repository can use through the PR previews. Rules ship from `deploy.yml`, so **Firebase Rules Admin** was taken away from the key's account. Give it back before going back to the old deploy ([staging runbook, section 8](../docs/runbooks/staging-setup.md#8-flip-the-switch)). Since v0.12.0 `FirebaseExtended/action-hosting-deploy` [supports workload identity federation](https://github.com/FirebaseExtended/action-hosting-deploy#authenticate-with-workload-identity-federation-recommended): moving the previews to it and deleting the key is a follow-up (ADR-0014). It needs a separate trust rule, because the provider accepts `main` only.
 
-Deploy service account IAM roles (Google Cloud console → **IAM & Admin → IAM**):
+Roles of the key's service account (Google Cloud console → **IAM & Admin → IAM**):
 
-| Role                   | ID                                        | Why                                               |
-| ---------------------- | ----------------------------------------- | ------------------------------------------------- |
-| Firebase Hosting Admin | `roles/firebasehosting.admin`             | deploy live + preview channels                    |
-| Firebase Rules Admin   | `roles/firebaserules.admin`               | deploy `firestore.rules`, until `deploy.yml` does |
-| API Keys Viewer        | `roles/serviceusage.apiKeysViewer`        | listed by the action (see below)                  |
-| Service Usage Consumer | `roles/serviceusage.serviceUsageConsumer` | CLI checks that APIs are enabled                  |
+| Role                   | ID                                        | Why                                                   |
+| ---------------------- | ----------------------------------------- | ----------------------------------------------------- |
+| Firebase Hosting Admin | `roles/firebasehosting.admin`             | deploy preview channels (it also allows live deploys) |
+| API Keys Viewer        | `roles/serviceusage.apiKeysViewer`        | listed by the action (see below)                      |
+| Service Usage Consumer | `roles/serviceusage.serviceUsageConsumer` | CLI checks that APIs are enabled                      |
 
 API Keys Viewer is in the [action's list](https://github.com/FirebaseExtended/action-hosting-deploy/blob/main/docs/service-account.md). Hosting Admin [already includes](https://firebase.google.com/docs/projects/iam/permissions) the same read permissions, so the account of `deploy.yml` (`infra/terraform/bootstrap`) does without it.
 

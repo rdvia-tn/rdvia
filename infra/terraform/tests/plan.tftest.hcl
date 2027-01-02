@@ -111,6 +111,10 @@ run "production_defaults" {
     error_message = "No voice check without a host."
   }
   assert {
+    condition     = toset(keys(google_monitoring_alert_policy.uptime)) == toset(["functions"]) && strcontains(google_monitoring_alert_policy.uptime["functions"].conditions[0].condition_threshold[0].filter, "metric.label.check_id=\"mock-check\"")
+    error_message = "The uptime alert watches the uptime check."
+  }
+  assert {
     condition     = length(jsondecode(google_monitoring_dashboard.overview.dashboard_json).mosaicLayout.tiles) == 7
     error_message = "Dashboard JSON renders and has its 7 tiles."
   }
@@ -202,6 +206,13 @@ run "staging_options" {
     alert_emails                 = ["oncall@example.com", "second@example.com", "oncall@example.com"]
   }
 
+  # Its own id: with the shared mock id, an alert on the wrong check would pass.
+  override_resource {
+    target          = google_monitoring_uptime_check_config.health["voice"]
+    override_during = plan
+    values          = { uptime_check_id = "mock-voice-check" }
+  }
+
   assert {
     condition     = length(google_monitoring_notification_channel.email) == 2 && issensitive(var.alert_emails) && issensitive(var.billing_account_id)
     error_message = "One channel per distinct address, and the addresses stay hidden in the plan."
@@ -218,6 +229,10 @@ run "staging_options" {
   assert {
     condition     = google_monitoring_uptime_check_config.health["voice"].monitored_resource[0].labels.host == "voice.example.com"
     error_message = "Voice check when a host is set."
+  }
+  assert {
+    condition     = toset(keys(google_monitoring_alert_policy.uptime)) == toset(["functions", "voice"]) && strcontains(google_monitoring_alert_policy.uptime["voice"].conditions[0].condition_threshold[0].filter, "metric.label.check_id=\"mock-voice-check\"")
+    error_message = "One uptime alert per check, each on its own check."
   }
   assert {
     condition     = google_billing_budget.monthly[0].amount[0].specified_amount[0].units == "20" && contains(google_billing_budget.monthly[0].budget_filter[0].projects, "projects/123456789012")
