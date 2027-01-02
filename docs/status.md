@@ -189,7 +189,7 @@ Checked and fine:
 
 In order, each tagged `[phase][package]`. They are ready to become GitHub issues.
 
-1. **[Ops][infra] Create production before the first pilot business** (`docs/runbooks/staging-setup.md`, section 9). Staging deploys by itself; steps 8.3 and 8.4 are left (§7).
+1. **[Ops][infra] Create production before the first pilot business** (`docs/runbooks/staging-setup.md`, section 9). Staging is done, except for what §7 lists.
 2. **[3/7][dashboard, i18n] Client data page with export and delete.** Call `client.export` (download JSON) and `client.delete` (confirm dialog), owner-only, with en/fr/ar strings. Fixes the runbook mismatch (§5 #1).
 3. **[7][docs/privacy] Finish the processing register with counsel.** Settle cross-border transfers and the INPDP declaration before the first pilot business (§5 #2).
 4. **[2/3][infra/whatsapp] Link a test WABA number to staging and get `appointment_reminder` approved.** Use `pnpm --filter @rdvia/infra whatsapp-templates -- --waba <id>`, then run the full chat, reminder and deposit flow end to end on staging with `pilot-readiness`.
@@ -203,7 +203,7 @@ In order, each tagged `[phase][package]`. They are ready to become GitHub issues
 ## 7. Manual steps waiting on you
 
 - **Firebase/GCP:**
-  - Staging: the hand tests (waitlist, sign-up with email and Google, approval, a booking) and the check at the next merge (`docs/runbooks/staging-setup.md`, steps 8.3 and 8.4).
+  - Staging: a budget alert (needs a billing account administrator; on hold), the App Check site key, and a check that the monitoring dashboard shows data (#19).
   - Staging: delete the four December 2026 backups by 2027-01-31, once newer ones are ready (`docs/runbooks/staging-setup.md`, step 7.2).
   - A new project for prod (section 9 of the same runbook).
 - **Secrets (Secret Manager, per project):** `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `ANTHROPIC_API_KEY`, `FLOUCI_PUBLIC_KEY`, `FLOUCI_PRIVATE_KEY`, `VOICE_SHARED_SECRET`, `EXPO_ACCESS_TOKEN`.
