@@ -21,7 +21,7 @@ Backlog → This week → In progress → In review → QA / UAT → Done
 | Done        | **Someone other than the owner** checked it in the UI         | the person who checked it    |
 | Blocked     | Waiting on something outside the team. Say what in a comment. | the owner                    |
 
-Closing an issue moves it to Done automatically. Close it only after the check in the UI.
+Closing an issue moves it to Done automatically. Close it only after the check in the UI, or under the [exception for the lead's infra issues](#definition-of-done).
 
 ## Issues
 
@@ -49,3 +49,5 @@ An issue is **Done** only when:
 1. its PR is merged,
 2. the "Done when" items in the issue are true, and
 3. **someone other than the owner** has checked it in the UI (emulator or staging), in en, fr and ar where it has UI text.
+
+**Exception to point 3: the lead's infra issues.** The lead can check their own issue when it has the `area:infra` label and changes nothing that users see (dashboard, mobile app, landing page, messages to clients), because other members may not have the Google Cloud or GitHub access the check needs. Before closing it, the lead comments on the issue with proof for each "Done when" item: a link to the workflow run, or a screenshot. The repository is public, so the proof shows no email address, account or billing id, secret or client data.
