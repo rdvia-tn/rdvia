@@ -58,6 +58,7 @@ test("renderBody has the sections, a checklist and the marker", async () => {
   for (const h of ["**Goal**", "**Done when**", "**Checklist**", "**Open questions**", "**Refs**"])
     assert.ok(body.includes(h), h);
   assert.match(body, /^- \[ \] /m);
+  assert.match(body, /definition of done in CONTRIBUTING\.md/);
   assert.ok(body.endsWith(MARKER("epic-billing")));
 });
 
