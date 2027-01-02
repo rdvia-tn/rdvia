@@ -6,7 +6,7 @@ Do the steps in order. 💰 = can cost money. 🔒 = cannot be undone.
 
 **This is a live project.** Until production exists, `rdvia-b824f` serves the public landing page and holds the real waitlist. Test with test emails and test numbers only, and never delete the database or the `waitlist` collection.
 
-**Sections 1 to 7 and steps 8.1, 8.2 and 8.5 were run on the real project on 2027-01-01.** Automatic deploys are on. What is still unproven is listed in [section 11](#11-not-proven-yet). When a step differs from what you see, fix this page in the same PR.
+**Sections 1 to 8 were run on the real project on 2027-01-01 and 2027-01-02**, except step 7.4: the budget needs a billing account administrator, and nobody has checked the dashboard's data yet. Automatic deploys are on. What is still unproven is listed in [section 11](#11-not-proven-yet). When a step differs from what you see, fix this page in the same PR.
 
 ## 0. Tools
 
@@ -410,8 +410,7 @@ Before the first pilot business, in a PR and a runbook of its own. What it has t
 
 The tests check what we ask Google and GitHub for, not what they answer. Watch these on the first run, then delete the line:
 
-- whether the deploy account may **update a function**. The first run skipped all 12, because nothing in them had changed. The first merge that changes their code shows it ([section 10](#10-if-something-fails));
 - the Terraform account's right to change something: its first run only planned;
 - the sign-in of the voice image account (the deploy, Terraform and operator accounts work);
 - that an environment variable wins over a repository variable of the same name. `deploy.yml` stops if it doesn't;
-- whether the organization's policies refuse a **new** public function: service accounts, grants and the functions already deployed are fine.
+- whether CI may **create** a function, and whether the organization's policies let a new one be public. Updating the 12 existing ones works.
